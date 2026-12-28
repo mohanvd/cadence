@@ -64,7 +64,8 @@ public static extern int AssocQueryString(int flags, int what, string assoc, str
 function Asks($what, $assoc) {
   $length = 1024
   $text = New-Object System.Text.StringBuilder $length
-  if ([Win32.Assoc]::AssocQueryString(0, $what, $assoc, $null, $text, [ref] $length) -ne 0) { return $null }
+  # PowerShell hands $null to a string as '', which asks about a verb called ''.
+  if ([Win32.Assoc]::AssocQueryString(0, $what, $assoc, [NullString]::Value, $text, [ref] $length) -ne 0) { return $null }
   return $text.ToString()
 }
 $EXECUTABLE = 2
@@ -73,6 +74,10 @@ $FRIENDLYAPPNAME = 4
 function Check($what, $ok) {
   if ($ok) { Write-Host "  ok    $what" }
   else { Write-Host "  FAIL  $what"; $script:failures++ }
+}
+
+function Same($what, $is, $wanted) {
+  Check $(if ($is -eq $wanted) { $what } else { "$what (it is '$is')" }) ($is -eq $wanted)
 }
 
 function Run($file, [string[]] $arguments) {
@@ -142,7 +147,7 @@ Check 'and it says Terso' ((Entries)[0].DisplayName -eq 'Terso')
 Check 'by Mohanad Tarek' ((Entries)[0].Publisher -eq 'Mohanad Tarek')
 Check 'nothing is installed in a folder called Terso' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Terso')))
 Check 'the program says it is Terso' ((Get-Item $exe).VersionInfo.FileDescription -eq 'Terso')
-Check '"Open with" says Terso' ((Asks $FRIENDLYAPPNAME 'Cadence.Video') -eq 'Terso')
+Same '"Open with" says Terso' (Asks $FRIENDLYAPPNAME 'Cadence.Video') 'Terso'
 Check 'Default apps says Terso' ((Value 'HKCU:\Software\Auva\Cadence\Capabilities' 'ApplicationName') -eq 'Terso')
 Check 'Cadence.Video opens Terso, with its path quoted' ((Value "$classes\Cadence.Video\shell\open\command") -eq $quoted)
 Check 'Cadence.Audio opens Terso, with its path quoted' ((Value "$classes\Cadence.Audio\shell\open\command") -eq $quoted)
@@ -165,8 +170,8 @@ if ($Old) {
   Check 'the desktop shortcut is called Terso, and opens it' ((Target "$desktop\Terso.lnk") -eq $exe)
   Check 'the Start menu shortcut is called Terso, and opens it' ((Target "$startMenu\Terso.lnk") -eq $exe)
   Check 'no Cadence shortcut is left' (-not (Test-Path "$desktop\Cadence.lnk") -and -not (Test-Path "$startMenu\Cadence.lnk"))
-  Check '.mkv still opens' ((Asks $EXECUTABLE '.mkv') -eq $exe)
-  Check '.mp3 still opens' ((Asks $EXECUTABLE '.mp3') -eq $exe)
+  Same '.mkv still opens' (Asks $EXECUTABLE '.mkv') $exe
+  Same '.mp3 still opens' (Asks $EXECUTABLE '.mp3') $exe
   Check 'saved work is untouched' ((Get-Content (Join-Path $data 'kept.txt')) -eq 'kept')
 
   Write-Host "`nInstalling again where the shortcuts were deleted, and one is not ours"
