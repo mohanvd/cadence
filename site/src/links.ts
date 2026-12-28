@@ -16,7 +16,7 @@ export const ISSUES_URL = `${REPO}/issues/new/choose`;
 export const SECURITY_URL = `${REPO}/security/policy`;
 export const BRAND_URL = `${REPO}/tree/main/brand`;
 export const LICENCE_URL = `${REPO}/blob/main/LICENSE`;
-export const CONTACT_EMAIL = 'cadence@auva.dev';
+export const CONTACT_EMAIL = 'me@mohanadtarek.com';
 export const CONTACT_URL = `mailto:${CONTACT_EMAIL}`;
 
 /**

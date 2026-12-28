@@ -10,7 +10,7 @@ import react from '@astrojs/react';
 const { version } = createRequire(import.meta.url)('./package.json');
 
 /**
- * cadence.auva.dev.
+ * terso.mohanadtarek.com.
  *
  * Astro rather than a second React application, for one reason: this page has
  * no state and no interaction beyond its links, and the previous build shipped
@@ -27,7 +27,7 @@ const { version } = createRequire(import.meta.url)('./package.json');
  * is not worth that.
  */
 export default defineConfig({
-  site: 'https://cadence.auva.dev',
+  site: 'https://terso.mohanadtarek.com',
   integrations: [react()],
   vite: {
     define: {
