@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Email **cadence@auva.dev**, not the issue tracker: an issue is public from the
+Email **me@mohanadtarek.com**, not the issue tracker: an issue is public from the
 moment it is opened, and a report should not be before it is fixed. Please
 include the file that triggers it if there is one.
 
