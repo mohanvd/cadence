@@ -60,8 +60,12 @@ function Target($shortcut) {
 Add-Type -Namespace Win32 -Name Assoc -MemberDefinition @'
 [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
 public static extern int AssocQueryString(int flags, int what, string assoc, string extra, System.Text.StringBuilder text, ref int length);
+[DllImport("shell32.dll")]
+public static extern void SHChangeNotify(int what, int flags, System.IntPtr a, System.IntPtr b);
 '@
 function Asks($what, $assoc) {
+  # Windows remembers its answers until it is told that the associations changed.
+  [Win32.Assoc]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero)
   $length = 1024
   $text = New-Object System.Text.StringBuilder $length
   # PowerShell hands $null to a string as '', which asks about a verb called ''.
@@ -121,6 +125,14 @@ if ($Old) {
     }
   }
   Check 'the bare Video class is there to be upgraded' ((Value "$classes\Video\shell\open\command") -like "*cadence.exe*")
+
+  <# What a double-click runs before the upgrade. It need not be the player:
+     Windows has the last word on a default, and an upgrade must not move it. #>
+  $opened = @{}
+  foreach ($ext in '.mkv', '.mp3') {
+    $opened[$ext] = Asks $EXECUTABLE $ext
+    Write-Host "  ..    before the upgrade $ext opens '$($opened[$ext])'"
+  }
 }
 
 # Two file types that belong to somebody else, claimed after the player was
@@ -170,8 +182,14 @@ if ($Old) {
   Check 'the desktop shortcut is called Terso, and opens it' ((Target "$desktop\Terso.lnk") -eq $exe)
   Check 'the Start menu shortcut is called Terso, and opens it' ((Target "$startMenu\Terso.lnk") -eq $exe)
   Check 'no Cadence shortcut is left' (-not (Test-Path "$desktop\Cadence.lnk") -and -not (Test-Path "$startMenu\Cadence.lnk"))
-  Same '.mkv still opens' (Asks $EXECUTABLE '.mkv') $exe
-  Same '.mp3 still opens' (Asks $EXECUTABLE '.mp3') $exe
+  foreach ($ext in '.mkv', '.mp3') {
+    Check "something opens $ext" ([bool] $opened[$ext])
+    Same "$ext still opens what it opened" (Asks $EXECUTABLE $ext) $opened[$ext]
+  }
+  # And somebody whose default is one of the player's classes gets the player.
+  foreach ($class in 'Video', 'Audio', 'Cadence.Video', 'Cadence.Audio') {
+    Same "a file of class $class opens in Terso" (Asks $EXECUTABLE $class) $exe
+  }
   Check 'saved work is untouched' ((Get-Content (Join-Path $data 'kept.txt')) -eq 'kept')
 
   Write-Host "`nInstalling again where the shortcuts were deleted, and one is not ours"
