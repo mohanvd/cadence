@@ -6,7 +6,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
 import { addFolder, openFile } from '@/features/pick';
-import { apart, count, formatLength, formatSpeed } from '@/lib/format';
+import { apart, count, timeLeft } from '@/lib/format';
 import { addedThisWeek, goingOn, playedLately, type Fresh, type Going } from '@/lib/home';
 import { episodeName, lessonTitle } from '@/lib/kinds';
 import { titleOf } from '@/lib/videos';
@@ -81,10 +81,7 @@ const FirstRun = () => (
 /** What a thing is called, where it belongs, and how much of it is left. */
 function useWords({ kind, name, shelf, number, position, duration }: Going) {
   const rate = useSpeedIn(kind === 'course' ? shelf!.id : null);
-  const left = duration > 0 ? formatLength((duration - position) / rate) : '';
-  const time = [left, position > 0 && left && 'left', rate !== 1 && left && `at ${formatSpeed(rate)}`]
-    .filter(Boolean)
-    .join(' ');
+  const time = timeLeft(duration, position, rate);
   if (kind === 'course') {
     return {
       title: lessonTitle(name),

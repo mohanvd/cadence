@@ -6,7 +6,6 @@ import { shortFolder } from '@/lib/identity';
 import { useLibraryStore } from '@/store/libraryStore';
 import { notify, reasonOf } from '@/store/noticeStore';
 import { usePlaylistStore, type Playlist } from '@/store/playlistStore';
-import { useSession } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';
 import { EditDetails } from './EditDetails';
 
@@ -21,8 +20,7 @@ type Asked =
   | { kind: 'new-playlist'; paths: string[] }
   | { kind: 'rename-playlist'; list: Playlist }
   | { kind: 'delete-playlist'; list: Playlist }
-  | { kind: 'remove-folder'; folder: string }
-  | { kind: 'open-link' };
+  | { kind: 'remove-folder'; folder: string };
 
 const useDialogs = create<{ asked: Asked | null }>(() => ({ asked: null }));
 
@@ -42,8 +40,6 @@ export function Dialogs() {
       return <DeletePlaylist list={asked.list} />;
     case 'remove-folder':
       return <RemoveFolder folder={asked.folder} />;
-    case 'open-link':
-      return <OpenLink />;
     default:
       return null;
   }
@@ -141,32 +137,5 @@ function DeletePlaylist({ list }: { list: Playlist }) {
         });
       }}
     />
-  );
-}
-
-function OpenLink() {
-  const [link, setLink] = React.useState('');
-  const url = URL.canParse(link.trim()) ? new URL(link.trim()) : null;
-  const ready = url?.protocol === 'http:' || url?.protocol === 'https:';
-  return (
-    <Dialog
-      title="Open a link"
-      description="The address of a video or audio file, not of a page that has one on it."
-      confirm="Play"
-      ready={ready}
-      onCancel={close}
-      onConfirm={() => {
-        close();
-        useSession.getState().openUrl(link.trim());
-      }}
-    >
-      <DialogField
-        type="url"
-        aria-label="Link"
-        placeholder="https://"
-        value={link}
-        onChange={(event) => setLink(event.target.value)}
-      />
-    </Dialog>
   );
 }

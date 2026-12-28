@@ -42,6 +42,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The window buttons are Windows' own** in size, icon and colour, and resting
   on maximise offers Snap Layouts.
 - Opening Settings over a film pauses it, and closing Settings carries on.
+- **Ctrl+K searches everything**, over whatever is open: films, episodes, songs,
+  albums, lessons, playlists and commands, best first. Spelling does not have to
+  match, so اخر finds آخر. Paste a link into it to play the link.
 - **The film player is laid out afresh.** The title says what the picture is and
   how it is really being played, "1920 × 1080, H.264, played as is". The line is
   split at the film's chapters. Subtitles and audio share one panel, and the

@@ -116,3 +116,12 @@ export function formatAgo(then: number, now = Date.now()): string {
   if (days < 365) return ago.format(-Math.floor(days / 30), 'month');
   return ago.format(-Math.floor(days / 365), 'year');
 }
+
+/** What there is left to watch, at the speed it will be watched: "32 min left at 1.75×". */
+export function timeLeft(duration: number, position: number, rate: number): string {
+  if (duration <= 0) return '';
+  const words = [formatLength((duration - position) / rate)];
+  if (position > 0) words.push('left');
+  if (rate !== 1) words.push(`at ${formatSpeed(rate)}`);
+  return words.join(' ');
+}

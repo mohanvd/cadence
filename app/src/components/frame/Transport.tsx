@@ -3,7 +3,7 @@ import { Artwork } from '@/components/library/Artwork';
 import { Hit } from '@/components/ui/hit';
 import { Icon } from '@/components/ui/icons';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useRoomForQueue } from '@/features/useMedia';
+import { toggleQueue, useRoomForQueue } from '@/features/useMedia';
 import type { Song } from '@/lib/library';
 import { stemOf } from '@/lib/identity';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -38,7 +38,6 @@ export function Transport({
   const queue = useQueueControls();
   const room = useRoomForQueue();
   const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver));
-  const { toggleQueue, setQueueOver } = useViewStore.getState();
 
   return (
     <footer
@@ -82,7 +81,7 @@ export function Transport({
           label={queueOpen ? 'Hide the queue' : 'Show the queue'}
           icon="queue"
           pressed={queueOpen}
-          onClick={() => (room ? toggleQueue() : setQueueOver(!queueOpen))}
+          onClick={toggleQueue}
         />
         {extra}
         <VolumeBars className="ml-2" />

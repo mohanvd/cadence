@@ -63,20 +63,57 @@ export function score(index: Index, query: string): number {
   return total;
 }
 
+export interface Hit<T> {
+  entry: T;
+  score: number;
+}
+
 /** The entries that match, best first; equals keep the order they came in. */
 export function search<T>(
   entries: readonly T[],
   indexed: (entry: T) => Index,
   query: string,
   limit = Infinity,
-): T[] {
+): Hit<T>[] {
   const wanted = fold(query);
   if (!wanted) return [];
-  const hits: { entry: T; score: number }[] = [];
+  const hits: Hit<T>[] = [];
   for (const entry of entries) {
     const found = score(indexed(entry), wanted);
     if (found > 0) hits.push({ entry, score: found });
   }
   hits.sort((a, b) => b.score - a.score);
-  return hits.slice(0, limit).map((hit) => hit.entry);
+  return hits.slice(0, limit);
+}
+
+/** Entries of one kind, under one heading. */
+export interface Shelf<T> {
+  title: string;
+  entries: readonly T[];
+}
+
+/**
+ * Look in several kinds at once: the few best of each, and the kind with the
+ * best match first.
+ *
+ * Every index has to have the same number of fields, or a match in one kind is
+ * worth more than the same match in another.
+ */
+export function searchAll<T extends { index: Index }>(
+  shelves: readonly Shelf<T>[],
+  query: string,
+  limit: number,
+): Shelf<T>[] {
+  return shelves
+    .map(({ title, entries }) => ({ title, hits: search(entries, (entry) => entry.index, query, limit) }))
+    .filter(({ hits }) => hits.length > 0)
+    .sort((a, b) => b.hits[0]!.score - a.hits[0]!.score)
+    .map(({ title, hits }) => ({ title, entries: hits.map((hit) => hit.entry) }));
+}
+
+/** The address of something to play, if that is all that was typed. */
+export function linkIn(text: string): string | null {
+  const link = text.trim();
+  if (!/^https?:\/\/\S+$/i.test(link) || !URL.canParse(link)) return null;
+  return link;
 }

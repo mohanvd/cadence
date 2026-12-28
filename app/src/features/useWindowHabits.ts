@@ -17,6 +17,12 @@ export function useWindowHabits(): void {
         closeMenus();
         const { view, setSettings } = useViewStore.getState();
         setSettings(!view.settings);
+      } else if (event.key.toLowerCase() === 'k') {
+        const { searchOpen, setSearch } = useViewStore.getState();
+        // A question on the screen is answered first.
+        if (!searchOpen && document.querySelector('[aria-modal="true"]')) return;
+        closeMenus();
+        setSearch(!searchOpen);
       } else if (event.key.toLowerCase() === 'o') {
         void pickMediaFile().then((path) => path && useSession.getState().openPath(path));
       } else return;

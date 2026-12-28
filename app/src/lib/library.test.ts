@@ -149,7 +149,7 @@ test('search ranks names over albums and needs every word', () => {
     ['Light', 'Auva', 'First'],
     ['First Light', 'Auva', 'First'],
   ];
-  const find = (query: string) => search(rows, (r) => indexOf(...r), query).map((r) => r[0]);
+  const find = (query: string) => search(rows, (r) => indexOf(...r), query).map(({ entry }) => entry[0]);
   assert.deepEqual(find('light'), ['Light', 'First Light', 'Delighted', 'Other']);
   assert.deepEqual(find('auva light'), ['Light', 'First Light']);
   assert.deepEqual(find('auva missing'), []);

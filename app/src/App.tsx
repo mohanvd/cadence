@@ -4,6 +4,7 @@ import { PlayerSurface } from '@/components/player/PlayerSurface';
 import { Queue } from '@/components/frame/Queue';
 import { Sidebar } from '@/components/frame/Sidebar';
 import { Strip } from '@/components/frame/Strip';
+import { Search } from '@/components/search/Search';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
@@ -33,6 +34,7 @@ export default function App() {
   const playingMusic = isMusic(source);
   const room = useRoomForQueue();
   const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver)) && playingMusic;
+  const searchOpen = useViewStore((state) => state.searchOpen);
   const onAlbum = !settings && page.section === 'albums' && page.id !== null;
 
   useWindowHabits();
@@ -105,6 +107,7 @@ export default function App() {
         {dragging && (
           <div className="pointer-events-none fixed inset-2 z-[200] rounded-[10px] border-2 border-fg/70" aria-hidden />
         )}
+        {searchOpen && <Search />}
         <Dialogs />
         <Toaster toasts={notices} />
       </div>
