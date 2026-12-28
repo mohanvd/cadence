@@ -2,6 +2,7 @@
 //!
 //! What the page may ask for is in `commands`; the rest is what answers.
 
+use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::{Emitter, Manager};
@@ -52,8 +53,18 @@ fn take_launch_file(state: tauri::State<'_, PendingOpen>) -> Option<String> {
 /// argv[0] is the executable. Anything beginning with `-` is a flag, and
 /// WebView2 and Tauri both pass their own through in development, so the file is the
 /// first bare argument after the program name.
-fn file_from_args(args: &[String]) -> Option<String> {
-    args.iter().skip(1).find(|a| !a.starts_with('-')).cloned()
+///
+/// `cwd` is the folder the command was typed in. A relative path means nothing
+/// without it, and a running copy was started somewhere else.
+fn file_from_args(args: &[String], cwd: &Path) -> Option<String> {
+    let file = args.iter().skip(1).find(|a| !a.starts_with('-'))?;
+    if file.contains("://") || Path::new(file).is_absolute() {
+        return Some(file.clone());
+    }
+    let joined = cwd.join(file);
+    // Without the `..`, because a file's place is kept under its path.
+    let whole = std::path::absolute(&joined).unwrap_or(joined);
+    Some(whole.to_string_lossy().into_owned())
 }
 
 /// Tell Windows which application this process is.
@@ -141,7 +152,7 @@ pub fn run() {
     name_this_program();
 
     let argv: Vec<String> = std::env::args().collect();
-    let launch_file = file_from_args(&argv);
+    let launch_file = file_from_args(&argv, &std::env::current_dir().unwrap_or_default());
 
     let builder = tauri::Builder::default();
 
@@ -149,11 +160,11 @@ pub fn run() {
     // decide whether this process is the primary one before anything else
     // starts claiming resources.
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
         // A second launch is someone double-clicking another video while
         // Terso is already open. Opening a second window there would be
         // wrong. Hand the path to the running window and raise it instead.
-        if let Some(path) = file_from_args(&argv) {
+        if let Some(path) = file_from_args(&argv, Path::new(&cwd)) {
             let _ = app.emit("cadence://open-file", path);
         }
         if let Some(window) = app.get_webview_window("main") {
@@ -296,4 +307,36 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running Terso");
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    fn opened(args: &[&str]) -> Option<String> {
+        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+        file_from_args(&args, Path::new(r"D:\Films\Old"))
+    }
+
+    #[test]
+    fn a_relative_path_is_read_from_the_folder_it_was_typed_in() {
+        let film = |name| opened(&["cadence.exe", name]);
+        assert_eq!(film("Film.mkv").unwrap(), r"D:\Films\Old\Film.mkv");
+        assert_eq!(film(r".\a\Film.mkv").unwrap(), r"D:\Films\Old\a\Film.mkv");
+        assert_eq!(film("../آخر قطار.mp4").unwrap(), r"D:\Films\آخر قطار.mp4");
+        assert_eq!(film(r"\Film.mkv").unwrap(), r"D:\Film.mkv");
+    }
+
+    #[test]
+    fn a_whole_path_and_a_link_are_left_alone() {
+        for file in [
+            r"C:\Music\Song.flac",
+            r"\\server\share\Film.mkv",
+            "https://example.com/film.mp4",
+        ] {
+            assert_eq!(opened(&["cadence.exe", "--flag", file]).unwrap(), file);
+        }
+        assert_eq!(opened(&["cadence.exe", "--flag"]), None);
+        assert_eq!(opened(&["cadence.exe"]), None);
+    }
 }

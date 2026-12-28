@@ -80,6 +80,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   is unplugged keeps what it had.
 - **Opening the installer goes straight to the player**, with no questions on the
   way. It was meant to, but the usual wizard still appeared.
+- A file opened from a command line by a relative path is found, whether or not
+  Terso is already running.
 - Space presses the button that was reached with Tab, where it used to play or
   pause whatever had the focus.
 - **Two files with the same name no longer share a position or bookmarks.** Both
