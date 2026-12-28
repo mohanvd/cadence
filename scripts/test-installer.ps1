@@ -158,6 +158,7 @@ Check 'there is one entry in Installed apps' ((Entries).Count -eq 1)
 Check 'and it says Terso' ((Entries)[0].DisplayName -eq 'Terso')
 Check 'by Mohanad Tarek' ((Entries)[0].Publisher -eq 'Mohanad Tarek')
 Check 'nothing is installed in a folder called Terso' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Terso')))
+Check 'FFmpeg is where the program looks for it' ((Test-Path "$dir\ffmpeg\ffmpeg.exe") -and (Test-Path "$dir\ffmpeg\ffprobe.exe"))
 Check 'the program says it is Terso' ((Get-Item $exe).VersionInfo.FileDescription -eq 'Terso')
 Same '"Open with" says Terso' (Asks $FRIENDLYAPPNAME 'Cadence.Video') 'Terso'
 Check 'Default apps says Terso' ((Value 'HKCU:\Software\Auva\Cadence\Capabilities' 'ApplicationName') -eq 'Terso')
