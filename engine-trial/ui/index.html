@@ -210,10 +210,14 @@ addEventListener('keydown', (event) => {
 /* Hidden once the pointer has been still for a while, and only after it has
    moved at all: nobody is at the mouse on the build machine. */
 let timer = 0;
+/* The subtitles belong to libmpv, which does not know there are controls over
+   its picture, so it is told to lift them while there are. */
+const controls = (on) => { document.body.classList.toggle('idle', !on); set('sub-pos', on ? 84 : 100); };
+listen('loaded', () => controls(true));
 addEventListener('mousemove', () => {
-  document.body.classList.remove('idle');
+  if (document.body.classList.contains('idle')) controls(true);
   clearTimeout(timer);
-  timer = setTimeout(() => { if (now.path && now.pause !== 'yes' && $('panel').hidden) document.body.classList.add('idle'); }, 2500);
+  timer = setTimeout(() => { if (now.path && now.pause !== 'yes' && $('panel').hidden) controls(false); }, 2500);
 });
 
 let result = '';

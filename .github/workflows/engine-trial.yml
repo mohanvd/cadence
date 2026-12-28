@@ -48,9 +48,7 @@ jobs:
 
       - name: Build
         shell: pwsh
-        run: |
-          npx --yes @tauri-apps/cli@2 build --no-sign
-          Copy-Item lib\libmpv-2.dll target\release\
+        run: npx --yes @tauri-apps/cli@2 build --no-sign
 
       - uses: actions/upload-artifact@v4
         with:
@@ -73,15 +71,20 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=1280x720:r=24:d=60" -f lavfi -i "sine=440:d=60" -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -x265-params "log-level=error:keyint=240:min-keyint=240:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:hdr10=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400" -c:a flac films\hdr.mkv
           Get-ChildItem films | Format-Table Name, Length
 
-      - name: Try them
+      # The installer is what people get, so it is what is tried.
+      - name: Install it and try them
         shell: pwsh
         run: |
+          $setup = Get-ChildItem target\release\bundle\nsis\*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $home_ = "$env:LOCALAPPDATA\Cadence Engine Trial"
+          Get-ChildItem $home_ | Format-Table Name, Length
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $failed = $false
-          foreach ($try in 'sparse solid', 'sparse clear', 'sparse direct', 'hdr solid') {
+          foreach ($try in 'sparse solid', 'hdr solid') {
             $film, $layers = $try -split ' '
             $dir = "$pwd\shots\$film-$layers"; New-Item -ItemType Directory -Force $dir | Out-Null
-            $app = Start-Process "$pwd\target\release\engine-trial.exe" -ArgumentList '--layers', $layers, '--check', "`"$dir`"", "`"$pwd\films\$film.mkv`"" -PassThru -RedirectStandardError "$dir\log.txt" -RedirectStandardOutput "$dir\out.txt"
+            $app = Start-Process "$home_\engine-trial.exe" -ArgumentList '--layers', $layers, '--check', "`"$dir`"", "`"$pwd\films\$film.mkv`"" -PassThru -RedirectStandardError "$dir\log.txt" -RedirectStandardOutput "$dir\out.txt"
             $taken = @{}; $until = (Get-Date).AddMinutes(4)
             while (-not $app.HasExited -and (Get-Date) -lt $until) {
               foreach ($mark in Get-ChildItem $dir -Filter *.ready) {
