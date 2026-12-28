@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { showDialog } from '@/components/library/dialogs';
+import { Hit } from '@/components/ui/hit';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { MenuSlider } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
@@ -8,6 +10,7 @@ import {
   SettingRow,
   SettingsGroup,
   Segmented,
+  onRadioKeys,
   Switch,
   type Choice,
 } from '@/components/settings/controls';
@@ -35,6 +38,7 @@ import { FILTER_PRESETS } from '@/hooks/useVideoFilters';
 import { SUBTITLE_OPTIONS, type SubtitleStyle } from '@/lib/subtitleStyle';
 import {
   BINDINGS,
+  FIXED_KEYS,
   chordLabel,
   chordOf,
   chordsOf,
@@ -43,21 +47,19 @@ import {
   labelOf,
   type Binding,
 } from '@/features/keyboard/useKeyboardShortcuts';
-import { isDesktop, pickFolder } from '@/desktop';
+import { isDesktop } from '@/desktop';
+import { addFolder } from '@/features/pick';
+import { count } from '@/lib/format';
+import { fold } from '@/lib/search';
+import { notify, reasonOf } from '@/store/noticeStore';
 
 /**
  * Settings: everything Terso can be told, in one place.
  *
- * It used to be spread across the player's gear menu, which only exists while
- * something is playing, the library's folder dialog, and a dozen choices that
- * were only ever made by using the feature and could not be looked at or
- * undone. This screen is reachable from anywhere, by the gear in the window's
- * bar or Ctrl+comma, and sits over whatever is open, so a subtitle size can be
- * chosen with the film it is for paused behind it.
- *
- * The player's gear menu stays, as the quick way to change the file that is
- * playing now. Both read and write the same stores, so neither can disagree
- * with the other.
+ * It lies over whatever is open, so the size of the subtitles can be chosen
+ * with the film they are for waiting behind it. The player's own menu stays, as
+ * the quick way to change the file that is playing. Both work the same stores,
+ * so neither can disagree with the other.
  */
 
 type SectionId =
@@ -79,29 +81,22 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
   { id: 'video', label: 'Video', icon: 'filters' },
   { id: 'audio', label: 'Audio', icon: 'equalizer' },
   { id: 'subtitles', label: 'Subtitles', icon: 'captions' },
-  { id: 'library', label: 'Music library', icon: 'music' },
+  { id: 'library', label: 'Library', icon: 'folder' },
   { id: 'keyboard', label: 'Keyboard', icon: 'keyboard' },
   { id: 'discord', label: 'Discord', icon: 'chat' },
   { id: 'about', label: 'About', icon: 'info' },
 ];
 
-/* ── Search ──
- *
- * Every row carries the words it can be found by. While a search is running,
- * the screen shows every section at once and each row decides for itself
- * whether it matches; a group or a section with no row left in it is hidden by
- * the stylesheet, with `:has`, so nothing here has to count. */
+/* Every row carries the words it can be found by. While a search runs every
+   section is drawn and each row decides for itself, and a group or a section
+   with no row left is hidden by its own style, so nothing here has to count. */
 
 const QueryContext = React.createContext('');
 
 function matches(query: string, ...texts: (string | undefined)[]): boolean {
-  if (!query) return true;
-  const haystack = texts.filter(Boolean).join(' ').toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => haystack.includes(word));
+  const words = fold(query).split(' ').filter(Boolean);
+  const all = fold(texts.filter(Boolean).join(' '));
+  return words.every((word) => all.includes(word));
 }
 
 /** A row that hides itself when a search is running and it is not what was asked for. */
@@ -168,8 +163,8 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
       <SettingsGroup title="Starting up">
         <Row
           label="Open on"
-          description="Which tab the window shows when Terso starts. A file opened from Explorer always goes straight to the player."
-          keywords="start launch home files music tab"
+          description="What Terso shows when it starts. A file opened from Explorer plays straight away."
+          keywords="start launch home music page"
           onReset={useResetter('startScreen')}
         >
           <Segmented
@@ -177,7 +172,7 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
             value={startScreen}
             onChange={(value) => set({ startScreen: value })}
             options={[
-              { value: 'home', label: 'Files' },
+              { value: 'home', label: 'Home' },
               { value: 'music', label: 'Music' },
             ]}
           />
@@ -235,23 +230,24 @@ function AppearanceSection() {
           keywords="colour color accent bone ember blue theme"
           stacked
         >
-          <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Accent">
+          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Accent" onKeyDown={onRadioKeys}>
             {ACCENTS.map((accent) => (
               <button
                 key={accent.id}
                 type="button"
                 role="radio"
                 aria-checked={accentId === accent.id}
+                tabIndex={accentId === accent.id ? 0 : -1}
                 onClick={() => setAccent(accent.id)}
                 className={cn(
-                  'flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[12.5px] transition-colors',
+                  'flex h-8 items-center gap-2 rounded-[6px] px-2.5 transition-colors duration-[120ms]',
                   accentId === accent.id
-                    ? 'border-line-strong bg-surface-3 text-fg'
-                    : 'border-line bg-surface-2 text-fg-muted hover:text-fg',
+                    ? 'bg-selected text-fg'
+                    : 'text-fg-muted hover:bg-hover hover:text-fg',
                 )}
               >
                 <span
-                  className="size-5 rounded-full ring-1 ring-white/15"
+                  className="size-4 rounded-full"
                   style={{ backgroundColor: accentSwatch(accent) }}
                 />
                 {accent.label}
@@ -571,7 +567,7 @@ function SubtitlesSection() {
       footnote="For plain subtitles. A styled ASS script keeps the fonts and colours its author chose."
     >
       <Row label="Preview" keywords="subtitles captions preview style" onReset={reset} stacked>
-        <div className="relative flex h-28 w-full items-end justify-center overflow-hidden rounded-[10px] border border-line bg-[linear-gradient(180deg,#22122a,#b44a37_70%,#2a1810)] pb-4">
+        <div className="relative flex h-28 w-full items-end justify-center overflow-hidden rounded-[8px] bg-[linear-gradient(180deg,#22122a,#b44a37_70%,#2a1810)] pb-4">
           <span
             className="max-w-[90%] rounded-[4px] px-2 py-0.5 text-center leading-snug font-medium"
             style={{
@@ -602,72 +598,59 @@ function SubtitlesSection() {
 }
 
 function LibrarySection() {
-  const folders = useLibraryStore((s) => s.folders);
-  const songs = useLibraryStore((s) => s.songs.length);
-  const scanning = useLibraryStore((s) => s.scanning);
-  const progress = useLibraryStore((s) => s.progress);
-  const addFolder = useLibraryStore((s) => s.addFolder);
-  const removeFolder = useLibraryStore((s) => s.removeFolder);
-  const scan = useLibraryStore((s) => s.scan);
-  const loaded = useLibraryStore((s) => s.loaded);
-  const load = useLibraryStore((s) => s.load);
-
-  // The library is read when the Music tab first opens. Settings can be
-  // opened before that, and should not report an empty library that is not.
-  React.useEffect(() => {
-    if (!loaded) void load();
-  }, [loaded, load]);
-
-  const add = async () => {
-    const folder = await pickFolder();
-    if (!folder) return;
-    await addFolder(folder);
-    void scan();
-  };
+  const { folders, songs, sorted, missing, scanning, progress, scan } = useLibraryStore();
+  const lessons = sorted.courses.reduce((sum, course) => sum + course.videos.length, 0);
+  const episodes = sorted.series.reduce((sum, series) => sum + series.videos.length, 0);
+  const held = [
+    [sorted.films.length, 'film'],
+    [episodes, 'episode'],
+    [lessons, 'lesson'],
+    [songs.length, 'song'],
+  ] as const;
+  const total = held.filter(([n]) => n > 0).map(([n, what]) => count(n, what));
 
   return (
     <SettingsGroup
       title="Folders"
-      footnote="Terso reads the tags in these folders once and remembers them. Removing a folder forgets what was in it; the files themselves stay where they are."
+      footnote="Terso reads what is in these folders and remembers it. Removing one forgets what was in it. The files stay where they are."
     >
       <Row
         label="Watched folders"
         description={
           scanning
-            ? `Reading${progress ? ` ${progress.done} of ${progress.total}` : ''}…`
-            : `${songs} ${songs === 1 ? 'track' : 'tracks'} in ${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}.`
+            ? progress
+              ? `Reading ${progress.done} of ${progress.total}`
+              : 'Looking through your folders'
+            : total.join(', ') || 'Nothing in the library yet'
         }
-        keywords="library folders music scan watch"
+        keywords="library folders films series courses music scan watch add remove"
         stacked
       >
-        <div className="flex w-full flex-col gap-2">
+        <div className="w-full">
           {folders.map((folder) => (
-            <div
-              key={folder}
-              className="flex items-center gap-3 rounded-[10px] border border-line bg-surface-2 px-3 py-2"
-            >
-              <Icon name="folder" size={15} className="shrink-0 text-fg-subtle" />
-              <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg" title={folder}>
+            <div key={folder} className="flex h-10 items-center gap-3 rounded-[6px] pl-2.5 hover:bg-hover">
+              <Icon name="folder" size={18} className="shrink-0 text-fg-muted" />
+              <bdi className="min-w-0 flex-1 truncate text-fg" title={folder}>
                 {folder}
-              </span>
-              <button
-                type="button"
-                onClick={() => void removeFolder(folder)}
-                className="flex size-7 items-center justify-center rounded-md text-fg-subtle hover:bg-surface-3 hover:text-fg"
-                aria-label={`Stop watching ${folder}`}
-              >
-                <Icon name="close" size={14} />
-              </button>
+              </bdi>
+              {missing.includes(folder) && <span className="shrink-0 text-fg-muted">Not connected</span>}
+              <Hit
+                label={`Remove ${folder}`}
+                icon="close"
+                size={14}
+                onClick={() => showDialog({ kind: 'remove-folder', folder })}
+              />
             </div>
           ))}
-          <div className="flex gap-2">
-            <ActionButton onClick={() => void add()} disabled={!isDesktop()}>
-              <Icon name="folder" size={14} />
+          <div className="mt-2 flex gap-2">
+            <ActionButton onClick={() => void addFolder()} disabled={!isDesktop()}>
               Add a folder
             </ActionButton>
-            <ActionButton onClick={() => void scan()} disabled={scanning || folders.length === 0}>
-              <Icon name="refresh" size={14} />
-              Scan again
+            <ActionButton
+              onClick={() => void scan().catch((err: unknown) => notify(reasonOf(err)))}
+              disabled={scanning || folders.length === 0}
+            >
+              Look for changes
             </ActionButton>
           </div>
         </div>
@@ -682,6 +665,14 @@ const GROUP_TITLES: Record<Binding['group'], string> = {
   audio: 'Sound',
   view: 'The picture and the window',
 };
+
+function Key({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-[4px] bg-surface-2 px-2 font-sans text-[12px] text-fg">
+      {children}
+    </kbd>
+  );
+}
 
 function KeyboardSection() {
   const keys = useSettings((s) => s.keys);
@@ -744,7 +735,7 @@ function KeyboardSection() {
   return (
     <>
       {notice && (
-        <p className="mb-4 rounded-[10px] border border-line bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-fg-muted">
+        <p role="status" className="mb-4 rounded-[6px] bg-surface-2 px-3 py-2.5 text-fg">
           {notice}
         </p>
       )}
@@ -772,16 +763,11 @@ function KeyboardSection() {
               >
                 <div className="flex items-center gap-1.5">
                   {chords.length === 0 && !listening && (
-                    <span className="text-[12px] text-fg-subtle">No key</span>
+                    <span className="text-fg-muted">No key</span>
                   )}
                   {!listening &&
                     chords.map((chord) => (
-                      <kbd
-                        key={chord}
-                        className="inline-flex h-7 min-w-7 items-center justify-center rounded-[6px] border border-b-2 border-line-strong bg-surface-2 px-2 font-mono text-[11.5px] font-semibold text-fg"
-                      >
-                        {chordLabel(chord)}
-                      </kbd>
+                      <Key key={chord}>{chordLabel(chord)}</Key>
                     ))}
                   <button
                     type="button"
@@ -790,14 +776,14 @@ function KeyboardSection() {
                       setRecording(listening ? null : binding.id);
                     }}
                     className={cn(
-                      'ml-1 h-7 rounded-[6px] px-2.5 text-[12px] font-medium transition-colors',
+                      'ml-1 h-7 rounded-[6px] px-2.5 transition-colors duration-[120ms]',
                       listening
                         ? 'bg-accent text-accent-fg'
-                        : 'text-fg-muted hover:bg-surface-3 hover:text-fg',
+                        : 'text-fg-muted hover:bg-hover hover:text-fg',
                     )}
                     aria-label={listening ? 'Press a key, or Escape to cancel' : `Change the key for ${label}`}
                   >
-                    {listening ? 'Press a key…' : 'Change'}
+                    {listening ? 'Press a key' : 'Change'}
                   </button>
                 </div>
               </Row>
@@ -805,6 +791,13 @@ function KeyboardSection() {
           })}
         </SettingsGroup>
       ))}
+      <SettingsGroup title="Always the same">
+        {FIXED_KEYS.map(({ label, hint }) => (
+          <Row key={label} label={label} keywords={`shortcut key keyboard ${hint}`}>
+            <Key>{hint}</Key>
+          </Row>
+        ))}
+      </SettingsGroup>
       <SettingsGroup>
         <Row label="Put every key back" keywords="reset shortcuts keys default">
           <ActionButton onClick={() => set({ keys: {} })} disabled={Object.keys(keys).length === 0}>
@@ -826,7 +819,7 @@ function DiscordSection() {
     >
       {/* Not a setting, so not a search result. */}
       {!query && (
-        <div className="px-4 pt-3">
+        <div className="py-3">
           <DiscordStatusLine />
         </div>
       )}
@@ -865,7 +858,7 @@ function AboutSection() {
   const query = React.useContext(QueryContext);
   if (!matches(query, 'about version licence license credits ffmpeg terso')) return null;
   return (
-    <div data-setting-row className="max-w-md rounded-[14px] border border-line/80 bg-surface-1 py-2">
+    <div data-setting-row className="-mx-2.5 max-w-md">
       <AboutPanel />
     </div>
   );
@@ -881,6 +874,7 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
   const [section, setSection] = React.useState<SectionId>('general');
   const [query, setQuery] = React.useState('');
   const searchRef = React.useRef<HTMLInputElement>(null);
+  const body = React.useRef<HTMLDivElement>(null);
   const close = React.useCallback(() => useViewStore.getState().setSettings(false), []);
 
   /* Escape clears a search first and closes the screen second, and Ctrl+F
@@ -930,60 +924,67 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
   const shown = searching ? SECTIONS : SECTIONS.filter((s) => s.id === section);
 
   return (
-    <div className="settings-screen" role="region" aria-label="Settings">
-      <aside className="settings-screen__nav">
-        <div className="relative mb-3">
-          <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle" />
+    <div
+      role="region"
+      aria-label="Settings"
+      className="absolute inset-0 flex bg-base max-[899px]:flex-col"
+    >
+      <aside className="scroll-slim flex w-[216px] shrink-0 flex-col gap-3 overflow-y-auto pt-2 pr-3 pb-4 pl-7 max-[899px]:w-full max-[899px]:overflow-visible max-[899px]:px-4 max-[899px]:pb-2">
+        <label className="flex h-8 shrink-0 items-center gap-2.5 rounded-[6px] bg-surface-2 px-2.5 text-fg-muted focus-within:outline-2 focus-within:outline-accent">
+          <Icon name="search" size={16} className="shrink-0" />
           <input
             ref={searchRef}
-            type="search"
+            type="text"
+            dir="auto"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search settings"
             aria-label="Search settings"
-            className="h-9 w-full rounded-[10px] border border-line bg-surface-2 pr-3 pl-8 text-[13px] text-fg placeholder:text-fg-subtle focus:border-line-strong focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-muted"
           />
-        </div>
-        <nav aria-label="Settings sections" className="flex flex-col gap-0.5">
-          {SECTIONS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSection(item.id);
-              }}
-              aria-current={!searching && section === item.id ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[13px] font-medium transition-colors',
-                !searching && section === item.id
-                  ? 'bg-surface-2 text-fg'
-                  : 'text-fg-muted hover:bg-surface-1 hover:text-fg',
-              )}
-            >
-              <Icon
-                name={item.icon}
-                size={15}
-                className={!searching && section === item.id ? 'text-accent' : undefined}
-              />
-              {item.label}
-            </button>
-          ))}
+        </label>
+        <nav
+          aria-label="Settings sections"
+          className="flex flex-col gap-px max-[899px]:-mx-4 max-[899px]:flex-row max-[899px]:overflow-x-auto max-[899px]:px-4 max-[899px]:py-0.5 max-[899px]:[scrollbar-width:none]"
+        >
+          {SECTIONS.map((item) => {
+            const current = !searching && section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={(event) => {
+                  setQuery('');
+                  setSection(item.id);
+                  body.current?.scrollTo({ top: 0 });
+                  event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
+                aria-current={current ? 'page' : undefined}
+                className={cn(
+                  'flex h-8 shrink-0 items-center gap-3 rounded-[6px] px-2.5 text-left transition-colors duration-[120ms]',
+                  current ? 'bg-selected text-fg' : 'text-fg-soft hover:bg-hover hover:text-fg',
+                )}
+              >
+                <Icon name={item.icon} size={18} className="shrink-0 max-[899px]:hidden" />
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
       </aside>
 
-      <div className="settings-screen__body custom-scroll">
+      <div ref={body} className="scroll-slim min-h-0 min-w-0 flex-1 overflow-y-auto">
         <QueryContext.Provider value={query.trim()}>
-          <div className="settings-screen__inner">
+          <div className="group/found max-w-[760px] px-7 pt-1 pb-12 max-[899px]:px-4">
             {shown.map((item) => (
-              <div key={item.id} className="settings-screen__section">
-                <h2 className="settings-screen__title">{item.label}</h2>
+              <div key={item.id} className="not-has-[[data-setting-row]]:hidden">
+                <h1 className="mb-5 font-display text-[28px] leading-[1.25] font-semibold text-fg">{item.label}</h1>
                 {render(item.id)}
               </div>
             ))}
             {searching && (
-              <p className="settings-screen__empty">
-                Nothing in Settings matches “{query.trim()}”.
+              <p role="status" className="py-12 text-center text-fg-muted group-has-[[data-setting-row]]/found:hidden">
+                No setting by that name
               </p>
             )}
           </div>

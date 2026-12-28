@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Icon } from '@/components/ui/icons';
+import { Hit } from '@/components/ui/hit';
 import { cn } from '@/lib/utils';
 
 /**
@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
  * kinds of control is a screen whose every row can be read the same way.
  */
 
-/** A titled card of rows: one subject, like "Skipping" or "Resume". */
+/** A titled run of rows: one subject, like "Skipping" or "Resume". */
 export function SettingsGroup({
   title,
   children,
@@ -21,16 +21,11 @@ export function SettingsGroup({
   footnote?: React.ReactNode;
 }) {
   return (
-    <section className="settings-group mb-7">
-      {title && (
-        <h3 className="mb-2 px-1 text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">
-          {title}
-        </h3>
-      )}
-      <div className="divide-y divide-line/70 overflow-hidden rounded-[14px] border border-line/80 bg-surface-1">
-        {children}
-      </div>
-      {footnote && <p className="mt-2 px-1 text-[12px] leading-relaxed text-fg-subtle">{footnote}</p>}
+    // A search leaves out the groups with no row left in them.
+    <section className="mb-9 not-has-[[data-setting-row]]:hidden">
+      {title && <h3 className="mb-1 text-[15px] font-semibold text-fg">{title}</h3>}
+      <div className="divide-y divide-line">{children}</div>
+      {footnote && <p className="mt-2 text-[12px] text-fg-muted">{footnote}</p>}
     </section>
   );
 }
@@ -62,27 +57,19 @@ export function SettingRow({
     <div
       id={id}
       className={cn(
-        'flex gap-4 px-4 py-3.5',
-        stacked ? 'flex-col' : 'items-center justify-between',
+        'flex gap-x-6 gap-y-3 py-3.5',
+        stacked ? 'flex-col' : 'items-center justify-between max-[699px]:flex-wrap',
       )}
     >
-      <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-medium text-fg">{label}</div>
+      <div className={cn('min-w-0 flex-1', !stacked && 'max-[699px]:min-w-60')}>
+        <div className="text-[14px] text-fg">{label}</div>
         {description && (
-          <div className="mt-0.5 text-[12.5px] leading-relaxed text-fg-subtle">{description}</div>
+          <div className="mt-0.5 text-fg-muted">{description}</div>
         )}
       </div>
       <div className={cn('flex items-center gap-2', stacked ? 'w-full' : 'shrink-0')}>
         {onReset && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg"
-            aria-label="Reset to default"
-            title="Reset to default"
-          >
-            <Icon name="rewind" size={14} />
-          </button>
+          <Hit label="Put back the default" icon="rewind" size={14} onClick={onReset} className="size-7 text-fg-muted" />
         )}
         {children}
       </div>
@@ -119,7 +106,7 @@ export function Switch({
     >
       <span
         className={cn(
-          'block size-4 rounded-full shadow-[0_1px_3px_oklch(0_0_0/0.4)] transition-transform duration-200 ease-[var(--cd-ease)]',
+          'block size-4 rounded-full transition-transform duration-200 ease-[var(--cd-ease)]',
           checked ? 'translate-x-[18px] bg-[var(--color-accent-fg)]' : 'translate-x-[2px] bg-fg-muted',
         )}
       />
@@ -130,6 +117,20 @@ export function Switch({
 export interface Choice<T extends string | number> {
   value: T;
   label: string;
+}
+
+/**
+ * One of several that belong together, by the arrow keys. Tab goes to the one
+ * that is on and then past them all, as it does everywhere else in Windows.
+ */
+export function onRadioKeys(event: React.KeyboardEvent<HTMLElement>): void {
+  const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (!by) return;
+  const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const next = radios[(radios.indexOf(document.activeElement as HTMLElement) + by + radios.length) % radios.length];
+  event.preventDefault();
+  next?.focus();
+  next?.click();
 }
 
 /** One of a handful, side by side, so every choice is visible at once. */
@@ -150,8 +151,9 @@ export function Segmented<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={label}
+      onKeyDown={onRadioKeys}
       className={cn(
-        'inline-flex gap-0.5 rounded-[6px] bg-surface-2 p-0.5',
+        'inline-flex max-w-full gap-0.5 rounded-[6px] bg-surface-2 p-0.5',
         wrap && 'flex-wrap',
       )}
     >
@@ -163,6 +165,7 @@ export function Segmented<T extends string | number>({
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={on || !options.some((other) => other.value === value) ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
               'h-7 rounded-[5px] px-3 whitespace-nowrap transition-colors duration-[120ms]',
@@ -197,11 +200,11 @@ export function ActionButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-[8px] px-3.5 text-[12.5px] font-semibold whitespace-nowrap transition-colors',
+        'inline-flex h-8 items-center gap-2 rounded-[6px] px-3 font-semibold whitespace-nowrap transition-colors',
         'disabled:pointer-events-none disabled:opacity-40',
         tone === 'accent' && 'bg-accent text-accent-fg hover:bg-accent-hover',
-        tone === 'danger' && 'border border-danger/40 text-danger hover:bg-danger/10',
-        tone === 'default' && 'border border-line-strong bg-surface-2 text-fg hover:bg-surface-3',
+        tone === 'danger' && 'bg-surface-2 text-danger hover:bg-hover',
+        tone === 'default' && 'bg-surface-2 text-fg hover:bg-hover',
       )}
     >
       {children}

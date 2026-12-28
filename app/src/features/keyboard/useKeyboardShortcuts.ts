@@ -274,6 +274,15 @@ export const BINDINGS: Binding[] = [
   },
 ];
 
+/** Keys that are the same for everybody, because Windows or the digits decide them. */
+export const FIXED_KEYS: { label: string; hint: string; group: Binding['group'] }[] = [
+  { label: 'Jump to 0–90% of the file', hint: '0 – 9', group: 'navigation' },
+  { label: 'Search and commands', hint: 'Ctrl + K', group: 'view' },
+  { label: 'Mini player', hint: 'Ctrl + M', group: 'view' },
+  { label: 'Open a file', hint: 'Ctrl + O', group: 'view' },
+  { label: 'Settings', hint: 'Ctrl + ,', group: 'view' },
+];
+
 /* ── Chords ──
  *
  * A chord is what a binding is matched against: a key, and `shift+` in front

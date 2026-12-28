@@ -593,7 +593,7 @@ export function AboutPanel() {
 
       <MenuSeparator />
 
-      <p className="pt-1 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">
+      <p className="pt-1 pb-1.5 font-semibold text-fg">
         Built on
       </p>
       <ul className="space-y-1">

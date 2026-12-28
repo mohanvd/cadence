@@ -48,6 +48,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A mini player, on Ctrl+M.** The window shrinks to the picture, or to the song
   and its sleeve, and stays above the others until you bring it back. It is the
   same player, so nothing stops on the way.
+- **Settings are drawn like the rest of the app**, with the sections along the
+  top in a narrow window. The arrow keys move between choices, and the keys that
+  never change are listed with the others.
 - **The film player is laid out afresh.** The title says what the picture is and
   how it is really being played, "1920 × 1080, H.264, played as is". The line is
   split at the film's chapters. Subtitles and audio share one panel, and the
