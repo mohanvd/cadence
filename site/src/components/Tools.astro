@@ -1,0 +1,127 @@
+---
+import { Image } from 'astro:assets';
+import search from '../screens/search.png';
+import mini from '../screens/mini-player.png';
+---
+
+<section class="tools" aria-label="Search and mini player">
+  <article>
+    <div class="sample">
+      <div class="crop results">
+        <Image src={search} quality={96} alt="The same Arabic search finds a film, a song and a lesson." />
+      </div>
+    </div>
+    <h2>Library search <span><kbd>Ctrl</kbd> <kbd>K</kbd></span></h2>
+    <p>Find a film, song or lesson in English or Arabic. Typing <bdi lang="ar">اخر</bdi> finds <bdi lang="ar">آخر</bdi>.</p>
+  </article>
+
+  <article>
+    <div class="sample">
+      <div class="mini" role="img" aria-label="The mini player showing a film, a song and album artwork.">
+        {['video', 'track', 'cover'].map((part) => (
+          <div class:list={['crop', part]}>
+            <Image src={mini} quality={96} alt="" />
+          </div>
+        ))}
+      </div>
+    </div>
+    <h2>Mini player <span><kbd>Ctrl</kbd> <kbd>M</kbd></span></h2>
+    <p>Keep a film or a song above your other windows. Switch back without stopping playback.</p>
+  </article>
+</section>
+
+<style>
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px clamp(24px, 4vw, 48px);
+    margin-block: var(--section);
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 24px 0 12px;
+    font-size: var(--cd-text-2xl);
+  }
+
+  span {
+    font: var(--cd-text-sm) var(--cd-font-text);
+    letter-spacing: normal;
+  }
+
+  p {
+    color: var(--cd-text-muted);
+    max-width: 50ch;
+    text-wrap: pretty;
+  }
+
+  .sample {
+    aspect-ratio: 820 / 422;
+    display: grid;
+    align-items: center;
+  }
+
+  /* Isolate the search panel and the three windows on the temporary contact sheet. */
+  .crop {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--cd-radius-md);
+  }
+
+  .crop img {
+    position: absolute;
+    height: auto;
+  }
+
+  .results {
+    aspect-ratio: 680 / 333;
+  }
+
+  .results img {
+    width: calc(1440 / 680 * 100%);
+    left: calc(-380 / 680 * 100%);
+    top: calc(-72 / 333 * 100%);
+  }
+
+  .mini {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: 480fr 280fr;
+    grid-template-rows: 270fr 112fr;
+    gap: calc(40 / 422 * 100%) calc(60 / 820 * 100%);
+  }
+
+  .video img, .track img {
+    width: calc(900 / 480 * 100%);
+    left: calc(-40 / 480 * 100%);
+  }
+
+  .video img { top: calc(-84 / 270 * 100%); }
+  .track img { top: calc(-394 / 112 * 100%); }
+
+  .cover {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    aspect-ratio: 280 / 390;
+    width: 100%;
+  }
+
+  .cover img {
+    width: calc(900 / 280 * 100%);
+    left: calc(-580 / 280 * 100%);
+    top: calc(-84 / 390 * 100%);
+  }
+
+  @media (max-width: 760px) {
+    .tools {
+      grid-template-columns: 1fr;
+      max-width: 560px;
+      margin-inline: auto;
+    }
+  }
+</style>

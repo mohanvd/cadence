@@ -1,0 +1,137 @@
+---
+const shortcuts = [
+  ['Play or pause', 'Space'],
+  ['Back or forward 10 seconds', '←', '→'],
+  ['Back or forward 30 seconds', 'J', 'L'],
+  ['Previous or next frame', ',', '.'],
+  ['Previous or next file', 'P', 'N'],
+  ['Full screen', 'F'],
+  ['Subtitles', 'C'],
+  ['Save frame as PNG', 'S'],
+];
+
+const questions = [
+  {
+    question: 'Which files can I play?',
+    answer: 'Terso comes with its own decoder. It plays MKV, MP4, AVI and MOV, including HEVC and AV1 video. For music, it plays FLAC, MP3, WAV, Opus and more.',
+  },
+  {
+    question: 'How do I add subtitles?',
+    answer: 'Choose a track inside the film or drop a subtitle file onto the window. Terso also finds matching files in the same folder, like Film.ar.srt beside Film.mkv.',
+  },
+  {
+    question: 'Do my files stay on my PC?',
+    answer: 'Yes. Terso plays files from your disk. It works offline, needs no account and collects no usage data.',
+  },
+  {
+    question: 'How do I install and update Terso?',
+    answer: 'Run the Windows installer. You don’t need administrator rights. Terso downloads updates in the background and applies them the next time you open it.',
+  },
+  {
+    question: 'How do I make Terso my default player?',
+    answer: 'Right-click a file in Windows and select “Open with”, then “Choose another app”. Pick Terso and choose “Always”. Repeat for each file type you want Terso to open.',
+  },
+];
+---
+
+<section id="shortcuts">
+  <div>
+    <h2>Keyboard shortcuts</h2>
+    <p>Press <kbd>?</kbd> in Terso to see all the shortcuts. You can change them in Settings.</p>
+  </div>
+  <dl>
+    {shortcuts.map(([action, ...keys]) => (
+      <div>
+        <dt>{action}</dt>
+        <dd>{keys.map((key) => <kbd>{key}</kbd>)}</dd>
+      </div>
+    ))}
+  </dl>
+</section>
+
+<section id="faq">
+  <h2>Questions</h2>
+  <div>
+    {questions.map(({ question, answer }) => (
+      <details>
+        <summary>{question}</summary>
+        <p>{answer}</p>
+      </details>
+    ))}
+  </div>
+</section>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 32px;
+    padding-block: var(--cd-space-8);
+    border-top: 1px solid var(--cd-line);
+  }
+
+  h2 + p {
+    margin-top: 16px;
+    max-width: 30ch;
+    color: var(--cd-text-muted);
+  }
+
+  dl > div, summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 8px 0;
+  }
+
+  dl > div {
+    font-size: var(--cd-text-lg);
+    color: var(--cd-ink-200);
+  }
+
+  dl > div + div, details + details {
+    border-top: 1px solid var(--cd-line);
+  }
+
+  dd {
+    display: flex;
+    gap: 4px;
+  }
+
+  summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 16px 0;
+    font-weight: 600;
+  }
+
+  summary::-webkit-details-marker { display: none; }
+
+  summary::after {
+    content: '+';
+    font: 400 22px/1 var(--cd-font-text);
+    color: var(--cd-text-muted);
+  }
+
+  details[open] summary::after { content: '−'; }
+  summary:hover, summary:hover::after { color: var(--cd-accent-hover); }
+
+  details p {
+    padding: 0 24px 20px 0;
+    color: var(--cd-text-muted);
+    max-width: 65ch;
+  }
+
+  @media (max-width: 880px) {
+    section {
+      grid-template-columns: 1fr;
+      padding-block: var(--cd-space-7);
+      gap: 24px;
+    }
+
+    h2 + p {
+      max-width: none;
+    }
+  }
+</style>

@@ -1,73 +1,19 @@
-/**
- * The document before anything on this page has had its say: the tokens, the
- * faces, the grain, focus, selection and the scrollbar.
- *
- * Every value comes from `brand-tokens.css`, which is a copy of
- * `brand/tokens/tokens.css` made by `npm run brand`. The site carries its own
- * copy rather than reading the player's because Vercel uploads only the
- * deployed root, so a build of `site/` cannot see anything outside it. The copy
- * is generated, so it cannot drift: change the master and rerun the script.
- */
-
 @import './fonts.css';
 @import './brand-tokens.css';
 
 :root {
-  /* The section step is the one measure allowed to scale with the viewport:
-     it is what separates one subject from the next. */
-  --section: clamp(80px, 12vh, 140px);
-}
-
-*,
-*::before,
-*::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html {
-  scroll-behavior: smooth;
-  /* An anchor otherwise lands under the fixed navigation. */
-  scroll-padding-top: 84px;
-  background: var(--cd-bg);
+  --section: clamp(64px, 8vw, 96px);
+  --gutter: clamp(16px, 4vw, 48px);
   color-scheme: dark;
-  /* A page, and it scrolls as one: one scrollbar, at the edge of the window,
-     treated like the player's own so the pale bar the browser draws is not the
-     brightest thing on screen. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--cd-line-strong) transparent;
-}
-
-html::-webkit-scrollbar {
-  width: 10px;
-}
-
-html::-webkit-scrollbar-thumb {
-  background: var(--cd-line-strong);
-  border-radius: 99px;
-  border: 3px solid transparent;
-  background-clip: content-box;
-}
-
-body {
-  position: relative;
   background: var(--cd-bg);
   color: var(--cd-text);
-  font-family: var(--cd-font-text);
-  font-size: var(--cd-text-md);
-  line-height: var(--cd-leading-text);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  font: 16px/1.55 var(--cd-font-text);
 }
 
-/* Tabular figures where numbers are read as numbers: versions, sizes, times.
-   Not on the body, because Schibsted Grotesk's tabular set also widens the
-   comma, the colon and the full stop, and in a heading that reads as a space
-   typed in front of each one. */
-.tnum {
-  font-variant-numeric: tabular-nums;
+*, *::before, *::after {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
 }
 
 a {
@@ -75,70 +21,64 @@ a {
   text-decoration: none;
 }
 
-ul {
-  list-style: none;
+a:hover {
+  color: var(--cd-accent-hover);
 }
 
-img,
-svg {
-  display: block;
-}
-
-/* ── Grain ──
-   A near-black page is a wall of one colour, and a wall of one colour is where
-   an 8-bit display shows its seams: the hero's light lands as visible steps
-   rather than as a gradient. A little noise over the whole page dithers them
-   away. Pinned to the viewport, so it reads as the light in the room rather
-   than a texture printed on the page, and generated, so it costs no request. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-body > * {
-  position: relative;
-  z-index: 1;
-}
-
-::selection {
-  background: var(--cd-accent-soft);
-  color: var(--cd-text);
-}
-
-/* `:focus-visible`, not `:focus`: a ring that also appears on every click is
-   the reason people turn them off. In the accent, because that is the one
-   colour here that means "this one". */
 :focus-visible {
-  outline: 2px solid var(--cd-accent);
-  outline-offset: 3px;
-  border-radius: 4px;
+  outline: 2px solid var(--cd-accent-ring);
+  outline-offset: 4px;
+  border-radius: var(--cd-radius-xs);
 }
 
-/* Every motion on this page is decoration on something already legible
-   without it, so all of it goes at once. The scroll-linked reveals need their
-   end state forced too: an animation that never runs would leave its subject
-   at the invisible first keyframe. */
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+.visually-hidden, .skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    animation-timeline: auto !important;
-  }
+.skip:focus {
+  position: absolute;
+  z-index: 1;
+  inset: 12px auto auto 12px;
+  padding: 8px 12px;
+  background: var(--cd-bone);
+  color: var(--cd-accent-ink);
+}
 
-  .rise {
-    opacity: 1 !important;
-    transform: none !important;
+h1, h2 {
+  font-family: var(--cd-font-display);
+  font-weight: 600;
+  line-height: var(--cd-leading-heading);
+  letter-spacing: var(--cd-tracking-display);
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(28px, 2.4vw, 36px);
+}
+
+kbd {
+  display: inline-grid;
+  place-content: center;
+  vertical-align: middle;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--cd-line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--cd-radius-sm);
+  color: var(--cd-text);
+  background: var(--cd-surface-2);
+  font: 600 var(--cd-text-sm)/1 var(--cd-font-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a, label, summary {
+    transition: color var(--cd-duration-1) var(--cd-ease),
+                background-color var(--cd-duration-1) var(--cd-ease);
   }
 }
