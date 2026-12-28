@@ -81,6 +81,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   are kept by the whole path. What older versions saved is taken over the first
   time a file of that name is opened, and the old copy is left where it was.
 
+### Security
+
+- **The window runs only what Terso shipped with it.** It can load pictures and
+  sound from this computer, play a link you paste, and look up album covers when
+  you have turned that on. Any other script, or a connection to anywhere else, is
+  refused.
+
 ## [0.10.2] - 2026-11-24
 
 ### Fixed

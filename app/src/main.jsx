@@ -14,6 +14,12 @@ if (import.meta.env.DEV) {
   });
 }
 
+/* An open menu locks scrolling with a `<style>` of its own, which the content
+   security policy refuses unless it carries the page's nonce. Tauri writes a new
+   one onto the `<style>` in index.html at every load, and this global is where
+   the library looks for it. The dev server has no policy and no nonce. */
+window.__webpack_nonce__ = document.querySelector('style')?.nonce;
+
 // Paint the saved theme onto the root before React's first render, so the app
 // never flashes the default accent on the way to the chosen one.
 initAppearance();
