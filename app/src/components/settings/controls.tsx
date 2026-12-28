@@ -151,7 +151,7 @@ export function Segmented<T extends string | number>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex gap-0.5 rounded-[10px] border border-line bg-surface-2 p-0.5',
+        'inline-flex gap-0.5 rounded-[6px] bg-surface-2 p-0.5',
         wrap && 'flex-wrap',
       )}
     >
@@ -165,9 +165,9 @@ export function Segmented<T extends string | number>({
             aria-checked={on}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors',
+              'h-7 rounded-[5px] px-3 whitespace-nowrap transition-colors duration-[120ms]',
               on
-                ? 'bg-surface-3 text-fg'
+                ? 'bg-selected text-fg'
                 : 'text-fg-muted hover:text-fg',
             )}
           >

@@ -6,6 +6,7 @@ import { forgotten, hasHistory, identified, moved, opened, reached, restored, re
 import { fileKey, nameOf, pathKey } from '@/lib/identity';
 import { isSoundOnly } from '@/lib/media';
 import { adoptable } from './adopted';
+import { usePlaysStore } from './playsStore';
 import { forget, readSaved, save } from './storage';
 
 const KEY = 'cadence-history';
@@ -89,6 +90,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => {
     const has = (wanted: string) => get().entries.some((entry) => entry.key === wanted);
     if (!from || !has(from.key) || !has(key)) return;
     commit(moved(get().entries, from.key, key));
+    usePlaysStore.getState().move(from.key, key);
     set({ found: { key, position: from.position } });
   };
 
@@ -125,6 +127,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => {
     clear: () => {
       commit([]);
       forgetOld();
+      usePlaysStore.getState().clear();
     },
   };
 });

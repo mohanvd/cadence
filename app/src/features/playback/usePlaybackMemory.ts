@@ -10,6 +10,9 @@ const SAVE_INTERVAL_MS = 4000;
 /* Seconds. Past this somebody is watching, and is asked before being taken elsewhere. */
 const BARELY_BEGUN = 10;
 
+/* Seconds. A mix or a recorded talk is worth going back into. A song is started again. */
+const LONG_TRACK = 900;
+
 /** The notice explains something that already happened, so it leaves by itself. */
 const NOTICE_MS = 8000;
 
@@ -73,6 +76,7 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
 
       // From the tracks: `videoWidth` is still zero while a film's metadata settles.
       const picture = tracks.some((track) => track.type === 'video' && track.playable);
+      if (!picture && duration < LONG_TRACK) return;
       const taken = picture && currentTime < BARELY_BEGUN;
       if (taken) seek(at);
       setResume({

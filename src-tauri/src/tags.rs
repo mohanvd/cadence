@@ -101,6 +101,43 @@ pub fn read(path: &Path) -> Option<Tags> {
     })
 }
 
+/// How a song is stored, for the line that says so.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct Format {
+    pub name: &'static str,
+    /// Only for the kinds that keep every sample. The others have no depth, and
+    /// their rate says nothing about how they sound.
+    pub bits: Option<u8>,
+    pub rate: Option<u32>,
+}
+
+pub fn format(path: &Path) -> Option<Format> {
+    use lofty::file::FileType;
+
+    let file = open(path)?;
+    let properties = file.properties();
+    let bits = properties.bit_depth();
+    let (name, lossless) = match file.file_type() {
+        FileType::Flac => ("FLAC", true),
+        FileType::Wav => ("WAV", true),
+        FileType::Aiff => ("AIFF", true),
+        FileType::Ape => ("APE", true),
+        FileType::WavPack => ("WavPack", true),
+        // An MP4 holds either, and only the lossless one has a depth.
+        FileType::Mp4 if bits.is_some() => ("ALAC", true),
+        FileType::Mp4 => ("AAC", false),
+        FileType::Mpeg => ("MP3", false),
+        FileType::Opus => ("Opus", false),
+        FileType::Vorbis => ("Vorbis", false),
+        _ => return None,
+    };
+    Some(Format {
+        name,
+        bits: bits.filter(|_| lossless),
+        rate: properties.sample_rate().filter(|_| lossless),
+    })
+}
+
 /// The sleeve inside a file, as it was stored.
 ///
 /// `Err` when the file is of a kind this cannot open, which is a different

@@ -11,7 +11,7 @@ import { useRows, useWidth } from '@/components/ui/scroller';
 import { count, formatLength } from '@/lib/format';
 import { progressOf, type Entry } from '@/lib/history';
 import { pathKey } from '@/lib/identity';
-import type { Album } from '@/lib/library';
+import type { Album, Artist } from '@/lib/library';
 import { cn } from '@/lib/utils';
 import { titleOf, type Shelf, type Video } from '@/lib/videos';
 import { useHistoryStore } from '@/store/historyStore';
@@ -275,6 +275,30 @@ export function AlbumCard({ album, under, wide = false }: {
         </div>
       </ContextMenuTrigger>
       <SongMenu songs={album.songs} onPlay={play} places={false} />
+    </ContextMenu>
+  );
+}
+
+/** An artist, by the sleeve of their newest album. */
+export function ArtistCard({ artist }: { artist: Artist }) {
+  const cover = artist.albums[0]!.cover;
+  const play = () =>
+    useSession.getState().playList(artist.songs.map((song) => song.path), 0, artist.name);
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div className="min-w-0">
+          <Card
+            name={artist.name}
+            under={count(artist.albums.length, 'album')}
+            shape="square"
+            picture={<Artwork path={cover} width={400} className="size-full" />}
+            onOpen={() => useViewStore.getState().visit('artists', artist.name)}
+            onPlay={play}
+          />
+        </div>
+      </ContextMenuTrigger>
+      <SongMenu songs={artist.songs} onPlay={play} places={false} />
     </ContextMenu>
   );
 }

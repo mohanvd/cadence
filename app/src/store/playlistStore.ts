@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { create } from 'zustand';
 import {
   pickPlaylist,
@@ -148,5 +149,5 @@ export function tracksOf(list: Playlist, library: ReadonlyMap<string, Song>): Tr
 
 export const usePlaylistTracks = (list: Playlist | undefined): Track[] => {
   const library = useLibraryStore((state) => state.songAt);
-  return list ? tracksOf(list, library) : [];
+  return React.useMemo(() => (list ? tracksOf(list, library) : []), [list, library]);
 };

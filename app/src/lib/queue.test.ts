@@ -70,7 +70,7 @@ test('jumping in a shuffle skips nothing', () => {
 });
 
 test('play next keeps its order and does not disturb a shuffle', () => {
-  const at: q.Queue = { items: songs, order: [4, 0, 3, 1, 2], cursor: 1, shuffle: true, repeat: 'off' };
+  const at: q.Queue = { ...queue(), order: [4, 0, 3, 1, 2], cursor: 1, shuffle: true, repeat: 'off' };
   const added = q.insertNext(at, ['x', 'y']);
   assert.equal(q.current(added), 'a');
   assert.deepEqual(q.upcoming(added).map((i) => added.items[i]), ['x', 'y', 'd', 'b', 'c']);
@@ -111,4 +111,21 @@ test('what is still to come can be put in another order', () => {
   assert.deepEqual(after.order, [1, 0, 2, 3, 4]);
   assert.equal(after.items, shuffled.items);
   assert.equal(q.moveUpcoming(plain, 0, 9), plain);
+});
+
+test('what somebody added is told apart, and stays so as the queue changes', () => {
+  const names = (at: q.Queue) => q.upcoming(at).map((place) => at.items[place]! + (at.own[place] ? '+' : ''));
+  let at = q.append(queue({}, 2), ['x', 'y']);
+  assert.deepEqual(names(at), ['d', 'e', 'x+', 'y+']);
+  at = q.insertNext(at, ['n']);
+  assert.deepEqual(names(at), ['n+', 'd', 'e', 'x+', 'y+']);
+  at = q.moveUpcoming(q.removeAt(at, at.items.indexOf('d')), 0, 1);
+  assert.deepEqual(names(at), ['e', 'n+', 'x+', 'y+']);
+  for (let seed = 1; seed < 20; seed += 1) {
+    const shuffled = names(q.setShuffle(at, true, seeded(seed)));
+    assert.deepEqual(shuffled.slice(-3), ['n+', 'x+', 'y+']);
+    assert.deepEqual(shuffled.slice(0, -3).sort(), ['a', 'b', 'e']);
+  }
+  assert.deepEqual(names(q.start(at, songs, 0)), ['b', 'c', 'd', 'e']);
+  assert.deepEqual(names(q.append(q.EMPTY, ['x'])), ['x+']);
 });

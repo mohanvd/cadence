@@ -8,6 +8,8 @@ use tauri::{Emitter, State};
 
 use super::media::{pipeline, MediaState};
 use crate::library::{self, Index, Library, Report, Song};
+use crate::measured::{Colour, Measured};
+use crate::tags::{self, Format};
 
 const SCAN_PROGRESS: &str = "library-scan";
 
@@ -73,6 +75,31 @@ pub async fn library_scan(
 pub async fn music_tags(state: State<'_, MediaState>, path: String) -> Result<Option<Song>, ()> {
     let media = pipeline(&state).await;
     Ok(library::read_one(media.as_deref(), &path).await)
+}
+
+/// How an album is stored, when every track of it is stored the same way.
+#[tauri::command(async)]
+pub fn music_format(paths: Vec<String>) -> Option<Format> {
+    let mut formats = paths
+        .iter()
+        .map(|path| tags::format(std::path::Path::new(path)));
+    let first = formats.next()??;
+    formats
+        .all(|format| format.as_ref() == Some(&first))
+        .then_some(first)
+}
+
+/// The colour of a song's sleeve, or nothing when it has no clear one.
+#[tauri::command]
+pub async fn music_colour(
+    state: State<'_, MediaState>,
+    measured: State<'_, Measured>,
+    path: String,
+) -> Result<Option<Colour>, ()> {
+    let Some(media) = pipeline(&state).await else {
+        return Ok(None);
+    };
+    Ok(measured.colour(&media, &path).await)
 }
 
 /// Change what tracks say they are.

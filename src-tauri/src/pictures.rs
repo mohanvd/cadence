@@ -118,18 +118,30 @@ pub fn key_of(bytes: &[u8], width: u32) -> String {
 
 /// A name for a picture made from this file, as the file is now.
 pub fn key_at(path: &Path, at: Option<f64>, width: u32) -> String {
-    let stamp = std::fs::metadata(path)
-        .map(|meta| (meta.len(), meta.modified().ok()))
-        .ok();
     // To the second. A frame either side is the same picture.
     let at = at.map(|seconds| seconds.round() as u64);
-    name(&("file", path, stamp, at), width)
+    name(&("file", path, stamp(path), at), width)
 }
 
 fn name(what: &impl Hash, width: u32) -> String {
+    format!("{}-{width}.jpg", mark(what))
+}
+
+/// A short name for anything, the same each time it is asked for.
+pub fn mark(what: &impl Hash) -> String {
     let mut hasher = DefaultHasher::new();
     what.hash(&mut hasher);
-    format!("{:016x}-{width}.jpg", hasher.finish())
+    format!("{:016x}", hasher.finish())
+}
+
+/// A short name for a file as it is now. A file that changes gets another.
+pub fn mark_at(path: &Path) -> String {
+    mark(&("file", path, stamp(path)))
+}
+
+fn stamp(path: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()))
 }
 
 #[cfg(test)]

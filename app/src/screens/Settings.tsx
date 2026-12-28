@@ -221,7 +221,8 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
 }
 
 function AppearanceSection() {
-  const { accentId, themeId, densityId, setAccent, setTheme, setDensity } = useAppearanceStore();
+  const { accentId, themeId, densityId, liveColour, setAccent, setTheme, setDensity, setLiveColour } =
+    useAppearanceStore();
   const motion = useSettings((s) => s.motion);
   const set = useSettings((s) => s.set);
 
@@ -269,6 +270,13 @@ function AppearanceSection() {
             onChange={setTheme}
             options={THEMES.map((theme) => ({ value: theme.id, label: theme.label }))}
           />
+        </Row>
+        <Row
+          label="Colour from what is playing"
+          description="Songs colour the bars, the album and the queue from their sleeve. The accent is used the rest of the time."
+          keywords="colour color music sleeve album cover tint accent"
+        >
+          <Switch label="Colour from what is playing" checked={liveColour} onChange={setLiveColour} />
         </Row>
       </SettingsGroup>
 

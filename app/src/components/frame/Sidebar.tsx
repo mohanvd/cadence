@@ -23,7 +23,8 @@ import type { Section } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useLibraryStore } from '@/store/libraryStore';
 import { notify, reasonOf } from '@/store/noticeStore';
-import { usePlaylistStore } from '@/store/playlistStore';
+import { usePlaylistStore, type Playlist } from '@/store/playlistStore';
+import { useSession } from '@/store/sessionStore';
 import { useView, useViewStore } from '@/store/viewStore';
 
 const PAGES = [
@@ -59,7 +60,7 @@ export function Sidebar() {
 
       {/* Settings stays where it is however long the list above it grows. The
           padding leaves room for a focus ring, which scrolling would clip. */}
-      <div className="scroll-slim -mx-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1 py-0.5">
+      <div className="scroll-slim max-[899px]:[scrollbar-width:none] max-[899px]:[&::-webkit-scrollbar]:hidden -mx-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1 py-0.5">
         <Row icon="home" label="Home" current={at('home')} onClick={go('home')} />
 
         <Group label="Library">
@@ -81,21 +82,25 @@ export function Sidebar() {
               icon="music"
               label="Music"
               count={songs.length}
-              current={!settings && MUSIC.includes(page.section)}
+              current={!settings && (MUSIC.includes(page.section) || (page.section === 'playlists' && !page.id))}
               onClick={go('albums')}
             />
           )}
         </Group>
 
-        <Group label="Playlists">
+        <Group
+          label="Playlists"
+          add={{ label: 'New playlist', run: () => showDialog({ kind: 'new-playlist', paths: [] }) }}
+        >
           {lists.map((list) => (
-            <Row
-              key={list.id}
-              icon="playlist"
-              label={list.name}
-              current={at('playlists', list.id)}
-              onClick={go('playlists', list.id)}
-            />
+            <PlaylistMenu key={list.id} list={list}>
+              <Row
+                icon="playlist"
+                label={list.name}
+                current={at('playlists', list.id)}
+                onClick={go('playlists', list.id)}
+              />
+            </PlaylistMenu>
           ))}
         </Group>
 
@@ -130,6 +135,30 @@ export function Sidebar() {
         }}
       />
     </nav>
+  );
+}
+
+/** What can be done with a playlist from outside it. */
+function PlaylistMenu({ list, children }: { list: Playlist; children: React.ReactElement }) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem icon="play" onSelect={() => useSession.getState().playList(list.paths, 0, list.name)}>
+          Play
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem icon="edit" onSelect={() => showDialog({ kind: 'rename-playlist', list })}>
+          Rename
+        </ContextMenuItem>
+        <ContextMenuItem icon="export" onSelect={() => void usePlaylistStore.getState().exportFile(list)}>
+          Export
+        </ContextMenuItem>
+        <ContextMenuItem icon="remove" onSelect={() => showDialog({ kind: 'delete-playlist', list })}>
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

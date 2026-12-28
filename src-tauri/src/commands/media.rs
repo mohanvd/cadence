@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use crate::measured::Measured;
 use crate::{fonts, media};
 
 /// The FFmpeg pipeline, and whether it is still being built.
@@ -69,6 +70,19 @@ pub async fn media_probe(
 ) -> Result<serde_json::Value, String> {
     match pipeline(&state).await {
         Some(media) => media.describe(&path).await,
+        None => Err("playback support is not available".into()),
+    }
+}
+
+/// How loud a recording is from beginning to end, for the bars drawn along it.
+#[tauri::command]
+pub async fn media_levels(
+    state: tauri::State<'_, MediaState>,
+    measured: tauri::State<'_, Measured>,
+    path: String,
+) -> Result<Vec<u8>, String> {
+    match pipeline(&state).await {
+        Some(media) => measured.levels(&media, &path).await,
         None => Err("playback support is not available".into()),
     }
 }

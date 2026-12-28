@@ -47,7 +47,7 @@ static EDITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0
 
 /// Hides the console window Windows would otherwise flash for each child.
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Codecs an MP4 fragment can carry that a browser will then decode itself.
 ///
@@ -255,6 +255,11 @@ impl Media {
             hovering: tokio::sync::Semaphore::new(2),
             pictures: std::sync::Mutex::new(None),
         }
+    }
+
+    /// The bundled FFmpeg, ready to be told what to do.
+    pub fn ffmpeg(&self) -> Command {
+        ffmpeg_command(&self.ffmpeg)
     }
 
     pub fn endpoint(&self) -> Endpoint {

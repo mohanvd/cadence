@@ -13,12 +13,14 @@ mod files;
 mod fingerprint;
 mod fonts;
 mod library;
+mod measured;
 mod media;
 #[cfg(windows)]
 mod nowplaying;
 mod pgs;
 mod pictures;
 mod playlists;
+mod plays;
 #[cfg(windows)]
 mod snap;
 mod store;
@@ -178,6 +180,7 @@ pub fn run() {
             take_launch_file,
             commands::media::media_endpoint,
             commands::media::media_probe,
+            commands::media::media_levels,
             commands::media::media_subtitle,
             commands::media::media_script,
             commands::media::media_font_names,
@@ -188,6 +191,8 @@ pub fn run() {
             commands::library::library_kind,
             commands::library::library_scan,
             commands::library::music_tags,
+            commands::library::music_format,
+            commands::library::music_colour,
             commands::library::music_write,
             commands::playlists::playlist_all,
             commands::playlists::playlist_create,
@@ -196,6 +201,10 @@ pub fn run() {
             commands::playlists::playlist_delete,
             commands::playlists::playlist_import,
             commands::playlists::playlist_export,
+            plays::plays_all,
+            plays::plays_add,
+            plays::plays_move,
+            plays::plays_clear,
             commands::pick::pick_picture,
             commands::pick::pick_playlist,
             commands::pick::pick_playlist_target,
@@ -225,6 +234,7 @@ pub fn run() {
                 .unwrap_or_else(|_| std::env::temp_dir().join("cadence"));
             app.manage(library::Library::open(&store));
             app.manage(playlists::PlaylistStore::open(&store));
+            app.manage(plays::Plays::open(&store));
 
             /* The panel Windows shows for whatever is playing. Taken here
             because it belongs to a window, and the window exists by now. A
@@ -242,6 +252,9 @@ pub fn run() {
             let handle = app.handle().clone();
             let resources = app.path().resource_dir().map(|dir| dir.join("ffmpeg"));
             let cache = app.path().app_cache_dir().ok();
+            app.manage(measured::Measured::new(
+                cache.as_ref().map(|dir| dir.join("measured")),
+            ));
 
             tauri::async_runtime::spawn(async move {
                 let started = match resources {

@@ -41,8 +41,8 @@ export function Scroller({
 
 const SPARE = 6;
 
-export interface Rows {
-  ref: React.RefObject<HTMLDivElement | null>;
+export interface Rows<T extends HTMLElement> {
+  ref: React.RefObject<T | null>;
   /** The height of the whole list, drawn or not. */
   height: number;
   /** The rows to draw, each with where it goes. */
@@ -59,9 +59,9 @@ export interface Rows {
  * `heights` has one entry for each row.
  * Give it the same array until something changes.
  */
-export function useRows(heights: readonly number[]): Rows {
+export function useRows<T extends HTMLElement = HTMLDivElement>(heights: readonly number[]): Rows<T> {
   const scroller = React.useContext(ScrollerContext);
-  const ref = React.useRef<HTMLDivElement>(null);
+  const ref = React.useRef<T>(null);
   const offsets = React.useMemo(() => offsetsOf(heights), [heights]);
   const [range, setRange] = React.useState<Range>({ from: 0, to: 0 });
 

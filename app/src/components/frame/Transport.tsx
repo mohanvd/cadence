@@ -3,6 +3,7 @@ import { Artwork } from '@/components/library/Artwork';
 import { Hit } from '@/components/ui/hit';
 import { Icon } from '@/components/ui/icons';
 import { Tooltip } from '@/components/ui/tooltip';
+import { useRoomForQueue } from '@/features/useMedia';
 import type { Song } from '@/lib/library';
 import { stemOf } from '@/lib/identity';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -35,6 +36,9 @@ export function Transport({
   const paused = useIsPaused();
   const { togglePlay } = usePlayerActions();
   const queue = useQueueControls();
+  const room = useRoomForQueue();
+  const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver));
+  const { toggleQueue, setQueueOver } = useViewStore.getState();
 
   return (
     <footer
@@ -56,7 +60,7 @@ export function Transport({
           </button>
         </Tooltip>
         <Hit label="Next" icon="next" onClick={queue.next} disabled={!queue.hasNext} />
-        <Position />
+        <Position path={path} />
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
@@ -73,6 +77,12 @@ export function Transport({
           pressed={queue.repeat !== 'off'}
           onClick={queue.cycleRepeat}
           className="max-[759px]:hidden"
+        />
+        <Hit
+          label={queueOpen ? 'Hide the queue' : 'Show the queue'}
+          icon="queue"
+          pressed={queueOpen}
+          onClick={() => (room ? toggleQueue() : setQueueOver(!queueOpen))}
         />
         {extra}
         <VolumeBars className="ml-2" />

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { CardGrid, FilmMenu, Progress, ShelfCard, stillAt, VideoCard } from '@/components/library/Cards';
 import { Still } from '@/components/library/Artwork';
+import { Segmented } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
 import { useRows } from '@/components/ui/scroller';
@@ -19,42 +20,31 @@ import { readSaved, save } from '@/store/storage';
 import { PageHead } from './PageHead';
 
 const ORDER = 'cadence-films-order';
-const ORDERS: { id: VideoOrder; label: string }[] = [
-  { id: 'title', label: 'Name' },
-  { id: 'added', label: 'Newest' },
-  { id: 'duration', label: 'Longest' },
+const ORDERS: { value: VideoOrder; label: string }[] = [
+  { value: 'title', label: 'Name' },
+  { value: 'added', label: 'Newest' },
+  { value: 'duration', label: 'Longest' },
 ];
 
 export function Films() {
   const films = useLibraryStore((state) => state.sorted.films);
   const [order, setOrder] = React.useState<VideoOrder>(() => {
     const saved = readSaved(ORDER);
-    return ORDERS.find(({ id }) => id === saved)?.id ?? 'title';
+    return ORDERS.find(({ value }) => value === saved)?.value ?? 'title';
   });
   const groups = React.useMemo(() => [{ items: sortVideos(films, order) }], [films, order]);
   return (
     <>
       <PageHead title="Films" facts={[count(films.length, 'film')]}>
-        <div role="radiogroup" aria-label="Order" className="flex gap-0.5 rounded-[6px] bg-surface-2 p-0.5">
-          {ORDERS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={order === id}
-              onClick={() => {
-                setOrder(id);
-                save(ORDER, id);
-              }}
-              className={cn(
-                'h-7 rounded-[5px] px-3 transition-colors duration-[120ms]',
-                order === id ? 'bg-selected text-fg' : 'text-fg-muted hover:text-fg',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Order"
+          value={order}
+          onChange={(next) => {
+            setOrder(next);
+            save(ORDER, next);
+          }}
+          options={ORDERS}
+        />
       </PageHead>
       <CardGrid groups={groups} shape="wide" keyOf={(video) => video.path}>
         {(video) => <VideoCard video={video} />}

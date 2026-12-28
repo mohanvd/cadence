@@ -43,6 +43,26 @@ export const onLibraryScan = (handler: (progress: ScanProgress) => void): (() =>
 export const musicTags = (path: string): Promise<Song | null> =>
   ask<Song | null>('music_tags', null, { path });
 
+/** How songs are stored. The depth and rate are only there for a lossless kind. */
+export interface SongFormat {
+  name: string;
+  bits: number | null;
+  rate: number | null;
+}
+
+/** Null when these are not all stored the same way. */
+export const musicFormat = (paths: string[]): Promise<SongFormat | null> =>
+  ask<SongFormat | null>('music_format', null, { paths });
+
+/** A hue and chroma in OKLCH, or null for a sleeve with no clear colour. */
+export const musicColour = (path: string): Promise<{ hue: number; chroma: number } | null> =>
+  ask<{ hue: number; chroma: number } | null>('music_colour', null, { path });
+
+export const playsAll = (): Promise<Record<string, number>> => ask('plays_all', {});
+export const playsAdd = (key: string): Promise<void> => call('plays_add', { key });
+export const playsMove = (from: string, to: string): Promise<void> => call('plays_move', { from, to });
+export const playsClear = (): Promise<void> => call('plays_clear');
+
 /**
  * Write tags, and optionally a sleeve, into files.
  *

@@ -18,7 +18,8 @@ export interface Reorder {
  */
 export function useReorder(
   list: React.RefObject<HTMLElement | null>,
-  rowHeight: number,
+  /** The place at this height, counted from the top of the list. */
+  placeAt: (y: number) => number,
   count: number,
   onMove: ((from: number, to: number) => void) | undefined,
 ): Reorder {
@@ -35,7 +36,7 @@ export function useReorder(
       const top = list.current?.getBoundingClientRect().top;
       if (top === undefined) return;
       if (to === -1 && Math.abs(now.clientY - startY) < STARTS_AFTER) return;
-      to = Math.min(Math.max(Math.floor((now.clientY - top) / rowHeight), 0), count - 1);
+      to = Math.min(Math.max(placeAt(now.clientY - top), 0), count - 1);
       setCarried({ from, to });
     };
     const finish = (drop: boolean) => {

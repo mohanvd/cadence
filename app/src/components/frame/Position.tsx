@@ -1,15 +1,39 @@
 import * as React from 'react';
+import { Waveform } from '@/components/ui/waveform';
+import { useWidth } from '@/components/ui/scroller';
 import { HiddenRange } from '@/components/ui/hidden-range';
+import { useLevels } from '@/features/useLevels';
 import { formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useCurrentTime, useDuration, usePlayerActions, usePlayerStore } from '@/store/playerStore';
 import { settings } from '@/store/settingsStore';
 
+/** A bar this wide and the gap after it. Fewer are drawn where fewer fit. */
+const PITCH = 6;
+const BARS = 96;
+
+/** The song's own shape once it has been measured, and a plain line until then. */
+function Track({ levels, done }: { levels: readonly number[]; done: number }) {
+  const [ref, width] = useWidth<HTMLSpanElement>();
+  return (
+    <span ref={ref} className="flex h-full w-full items-center">
+      {levels.length > 0 ? (
+        <Waveform levels={levels} count={Math.min(BARS, Math.floor(width / PITCH))} done={done} />
+      ) : (
+        <span className="h-1 w-full overflow-hidden rounded-[2px] bg-[var(--cd-text-disabled)]">
+          <span className="block h-full rounded-[2px] bg-live" style={{ width: `${done * 100}%` }} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** Where the song is, and the way to anywhere else in it. */
-export function Position({ className }: { className?: string }) {
+export function Position({ path, className }: { path: string | null; className?: string }) {
   const now = useCurrentTime();
   const duration = useDuration();
   const { seek, seekBy, pause, play } = usePlayerActions();
+  const levels = useLevels(path);
   const [held, setHeld] = React.useState<number | null>(null);
   const resume = React.useRef(false);
 
@@ -28,12 +52,7 @@ export function Position({ className }: { className?: string }) {
         {formatTime(at, duration)}
       </span>
       <span className={cn('relative mx-2 flex h-10 min-w-0 flex-1 items-center', className)}>
-        <span className="h-1 w-full overflow-hidden rounded-[2px] bg-[var(--cd-text-disabled)]">
-          <span
-            className="block h-full rounded-[2px] bg-live"
-            style={{ width: known ? `${Math.min(at / duration, 1) * 100}%` : 0 }}
-          />
-        </span>
+        <Track levels={levels} done={known ? Math.min(at / duration, 1) : 0} />
         <HiddenRange
           aria-label="Position"
           aria-valuetext={`${formatTime(at, duration)} of ${formatTime(duration, duration)}`}

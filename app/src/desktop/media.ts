@@ -111,6 +111,9 @@ export const toPlayableUrl = (path: string): string => convertFileSrc(path);
 export const probeMedia = (path: string): Promise<Record<string, unknown> | null> =>
   ask<Record<string, unknown> | null>('media_probe', null, { path });
 
+/** How loud a file is from beginning to end, as numbers up to 255. Empty when it cannot be heard. */
+export const mediaLevels = (path: string): Promise<number[]> => ask('media_levels', [], { path });
+
 /* The three kinds of subtitle a file can carry. Each rejects with a reason
    instead of answering with nothing: an empty track, a picture where words were
    asked for and a file that moved all look like "no subtitles" otherwise. */

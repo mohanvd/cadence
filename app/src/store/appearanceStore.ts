@@ -97,9 +97,12 @@ export interface AppearanceState {
   accentId: string;
   themeId: string;
   densityId: DensityId;
+  /** Take a colour from the sleeve of what is playing. */
+  liveColour: boolean;
   setAccent: (id: string) => void;
   setTheme: (id: string) => void;
   setDensity: (id: DensityId) => void;
+  setLiveColour: (on: boolean) => void;
   reset: () => void;
 }
 
@@ -109,6 +112,7 @@ const DEFAULTS = {
   accentId: 'bone',
   themeId: 'midnight',
   densityId: 'comfortable' as DensityId,
+  liveColour: true,
 };
 
 function load(): typeof DEFAULTS {
@@ -130,6 +134,7 @@ function load(): typeof DEFAULTS {
       densityId: DENSITIES.some((d) => d.id === parsed.densityId)
         ? (parsed.densityId as DensityId)
         : DEFAULTS.densityId,
+      liveColour: parsed.liveColour !== false,
     };
   } catch {
     return { ...DEFAULTS };
@@ -199,6 +204,7 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => {
     setAccent: (accentId) => commit({ accentId }),
     setTheme: (themeId) => commit({ themeId }),
     setDensity: (densityId) => commit({ densityId }),
+    setLiveColour: (liveColour) => commit({ liveColour }),
     reset: () => commit({ ...DEFAULTS }),
   };
 });
@@ -208,6 +214,7 @@ function pick(state: AppearanceState): typeof DEFAULTS {
     accentId: state.accentId,
     themeId: state.themeId,
     densityId: state.densityId,
+    liveColour: state.liveColour,
   };
 }
 

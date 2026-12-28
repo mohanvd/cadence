@@ -10,6 +10,8 @@ const QUEUE = 'cadence-queue-open';
 interface ViewState extends Trail {
   /** The panel of what plays next, beside the page. */
   queueOpen: boolean;
+  /** The same panel, over the page in a window too narrow for both. */
+  queueOver: boolean;
   /** The search box, which lies over whatever is open. */
   searchOpen: boolean;
 
@@ -23,6 +25,7 @@ interface ViewState extends Trail {
   /** Nothing is playing any more. */
   forgetPlayer: () => void;
   toggleQueue: () => void;
+  setQueueOver: (open: boolean) => void;
   setSearch: (open: boolean) => void;
 }
 
@@ -31,6 +34,7 @@ const START: Record<string, Section> = { home: 'home', music: 'albums' };
 export const useViewStore = create<ViewState>((set, get) => ({
   ...trail.begin(START[settings().startScreen] ?? 'home'),
   queueOpen: readSaved(QUEUE) !== false,
+  queueOver: false,
   searchOpen: false,
 
   visit: (section, id = null) => set((state) => trail.visit(state, { section, id })),
@@ -46,6 +50,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
     set({ queueOpen: open });
     save(QUEUE, open);
   },
+  setQueueOver: (queueOver) => set({ queueOver }),
   setSearch: (searchOpen) => set({ searchOpen }),
 }));
 

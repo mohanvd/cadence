@@ -1,40 +1,50 @@
 import * as React from 'react';
 import { Dialogs } from '@/components/library/dialogs';
 import { PlayerSurface } from '@/components/player/PlayerSurface';
+import { Queue } from '@/components/frame/Queue';
 import { Sidebar } from '@/components/frame/Sidebar';
 import { Strip } from '@/components/frame/Strip';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
 import { useSavedLevels } from '@/features/playback/usePlaybackMemory';
+import { useLiveColour } from '@/features/useLiveColour';
+import { useRoomForQueue } from '@/features/useMedia';
 import { useWindowHabits } from '@/features/useWindowHabits';
 import { Library } from '@/screens/Library';
 import SettingsScreen from '@/screens/Settings';
+import { cn } from '@/lib/utils';
 import { useDiscordStore } from '@/store/discordStore';
 import { followLibrary } from '@/store/libraryStore';
 import { useNotices } from '@/store/noticeStore';
+import { usePlaysStore } from '@/store/playsStore';
 import { usePlaylistStore } from '@/store/playlistStore';
 import { isMusic, useSession } from '@/store/sessionStore';
 import { useUpdates } from '@/store/updateStore';
-import { useView } from '@/store/viewStore';
+import { useView, useViewStore } from '@/store/viewStore';
 
 export default function App() {
-  const { player, settings } = useView();
+  const { page, player, settings } = useView();
   const source = useSession((state) => state.source);
   const notices = useNotices((state) => state.notices);
   const updates = useUpdates();
   const [dragging, setDragging] = React.useState(false);
   const playingMusic = isMusic(source);
+  const room = useRoomForQueue();
+  const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver)) && playingMusic;
+  const onAlbum = !settings && page.section === 'albums' && page.id !== null;
 
   useWindowHabits();
   // Here and not in the player: Home says how long things take at this speed.
   useSavedLevels();
+  useLiveColour(playingMusic && source?.kind === 'path' ? source.path : null);
 
   React.useEffect(() => {
     // The shell cannot read the page's storage, so it is told the setting once.
     useDiscordStore.getState().sync();
     void useUpdates.getState().check();
     void usePlaylistStore.getState().load();
+    void usePlaysStore.getState().load();
     return followLibrary();
   }, []);
 
@@ -62,10 +72,15 @@ export default function App() {
   return (
     <TooltipProvider delayDuration={400}>
       <div className="fixed inset-0 flex flex-col bg-base text-fg">
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           <Sidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <Strip />
+          <div
+            className={cn(
+              'flex min-w-0 flex-1 flex-col transition-colors duration-[360ms]',
+              onAlbum ? 'bg-live-ground' : 'bg-base',
+            )}
+          >
+            <Strip buttons={!(room && queueOpen)} />
             <main className="relative min-h-0 flex-1">
               {settings ? (
                 <SettingsScreen updates={{ ...updates, onInstall: () => void updates.install() }} />
@@ -74,6 +89,7 @@ export default function App() {
               )}
             </main>
           </div>
+          {queueOpen && <Queue docked={room} />}
         </div>
         {/* A film covers the frame. Music adds the transport under it. */}
         {source && (

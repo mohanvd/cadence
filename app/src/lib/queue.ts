@@ -10,6 +10,8 @@ export type Repeat = 'off' | 'all' | 'one';
 export interface Queue {
   /** In the order it is shown. */
   readonly items: readonly string[];
+  /** Beside each item, whether somebody put it there. The rest came with the list. */
+  readonly own: readonly boolean[];
   /**
    * In the order it is played, as positions into `items`.
    *
@@ -24,7 +26,7 @@ export interface Queue {
 
 type Random = () => number;
 
-export const EMPTY: Queue = { items: [], order: [], cursor: -1, shuffle: false, repeat: 'off' };
+export const EMPTY: Queue = { items: [], own: [], order: [], cursor: -1, shuffle: false, repeat: 'off' };
 
 const sequence = (count: number): number[] => Array.from({ length: count }, (_, at) => at);
 
@@ -68,11 +70,12 @@ export function start(
   at: number,
   random: Random = Math.random,
 ): Queue {
-  if (items.length === 0) return { ...queue, items: [], order: [], cursor: -1 };
+  if (items.length === 0) return { ...queue, items: [], own: [], order: [], cursor: -1 };
   const from = Math.min(Math.max(Math.trunc(at) || 0, 0), items.length - 1);
+  const own = items.map(() => false);
   return queue.shuffle
-    ? { ...queue, items, order: shuffledFrom(items.length, from, random), cursor: 0 }
-    : { ...queue, items, order: sequence(items.length), cursor: from };
+    ? { ...queue, items, own, order: shuffledFrom(items.length, from, random), cursor: 0 }
+    : { ...queue, items, own, order: sequence(items.length), cursor: from };
 }
 
 /** Whether pressing Next would go anywhere. */
@@ -140,13 +143,14 @@ export function jump(queue: Queue, at: number): Queue | null {
 /** Put tracks straight after the one playing, in the order given. */
 export function insertNext(queue: Queue, paths: readonly string[]): Queue {
   if (paths.length === 0) return queue;
-  if (queue.items.length === 0) return { ...queue, items: [...paths], order: sequence(paths.length) };
+  if (queue.items.length === 0) return append(queue, paths);
   const at = playingAt(queue) + 1;
   const items = [...queue.items.slice(0, at), ...paths, ...queue.items.slice(at)];
+  const own = [...queue.own.slice(0, at), ...paths.map(() => true), ...queue.own.slice(at)];
   // Positions at or past the insertion have moved along to make room.
   const order = queue.order.map((position) => (position >= at ? position + paths.length : position));
   order.splice(queue.cursor + 1, 0, ...paths.map((_, index) => at + index));
-  return { ...queue, items, order };
+  return { ...queue, items, own, order };
 }
 
 export function append(queue: Queue, paths: readonly string[]): Queue {
@@ -154,6 +158,7 @@ export function append(queue: Queue, paths: readonly string[]): Queue {
   return {
     ...queue,
     items: [...queue.items, ...paths],
+    own: [...queue.own, ...paths.map(() => true)],
     order: [...queue.order, ...paths.map((_, index) => at + index)],
   };
 }
@@ -168,6 +173,7 @@ export function removeAt(queue: Queue, at: number): Queue {
   return {
     ...queue,
     items: queue.items.filter((_, index) => index !== at),
+    own: queue.own.filter((_, index) => index !== at),
     order: queue.order
       .filter((position) => position !== at)
       .map((position) => (position > at ? position - 1 : position)),
@@ -178,9 +184,14 @@ export function removeAt(queue: Queue, at: number): Queue {
 export function setShuffle(queue: Queue, on: boolean, random: Random = Math.random): Queue {
   if (queue.items.length === 0) return { ...queue, shuffle: on };
   const at = Math.max(playingAt(queue), 0);
-  return on
-    ? { ...queue, shuffle: true, order: shuffledFrom(queue.items.length, at, random), cursor: 0 }
-    : { ...queue, shuffle: false, order: sequence(queue.items.length), cursor: at };
+  if (on) {
+    // What somebody added keeps its order, after the list it was added to.
+    const [first = 0, ...rest] = shuffledFrom(queue.items.length, at, random);
+    const own = rest.filter((position) => queue.own[position]).sort((a, b) => a - b);
+    const order = [first, ...rest.filter((position) => !queue.own[position]), ...own];
+    return { ...queue, shuffle: true, order, cursor: 0 };
+  }
+  return { ...queue, shuffle: false, order: sequence(queue.items.length), cursor: at };
 }
 
 /** What is still to come, as positions into `items`, in playing order. */
@@ -213,5 +224,5 @@ export function moveUpcoming(queue: Queue, from: number, to: number): Queue {
     next.splice(base + to, 0, ...next.splice(base + from, 1));
     return next;
   };
-  return queue.shuffle ? { ...queue, order: moved(queue.order) } : { ...queue, items: moved(queue.items) };
+  return queue.shuffle ? { ...queue, order: moved(queue.order) } : { ...queue, items: moved(queue.items), own: moved(queue.own) };
 }

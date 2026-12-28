@@ -24,6 +24,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Films, Series and Courses have pages of their own.** Episodes are told from
   films by their names, in Arabic too. What a folder holds is worked out from its
   contents, and its menu in the sidebar changes it.
+- **Music has a page for albums, artists, songs and playlists**, and an album says
+  how it is stored: "FLAC 24-bit 96 kHz". Lists show how often each song has been
+  played, counted once half of it has been heard.
+- **What plays next is beside the page**, with what you added yourself kept apart
+  from the rest of the album. Drag it, or move it with Alt and the arrow keys.
+- **A song's position is drawn as its own waveform**, measured in the background
+  the first time it plays.
+- **Colour from what is playing.** The bars, the album and the queue take a colour
+  from the sleeve. A switch in Settings, beside the accents, turns it off.
+- Only a track of 15 minutes or more offers to go back to where it was left.
 - **The window buttons are Windows' own** in size, icon and colour, and resting
   on maximise offers Snap Layouts.
 - Opening Settings over a film pauses it, and closing Settings carries on.

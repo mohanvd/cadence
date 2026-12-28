@@ -3,7 +3,10 @@ import { useTrail } from '@/store/viewStore';
 import { WindowButtons } from './WindowButtons';
 
 /** The top of the page: where you have been, and the window's own buttons. */
-export function Strip() {
+export function Strip({ buttons }: {
+  /** The window's buttons, unless the queue has them. */
+  buttons: boolean;
+}) {
   const { canBack, canForward, back, forward } = useTrail();
   return (
     <header
@@ -13,7 +16,7 @@ export function Strip() {
       <Hit label="Back" icon="back" onClick={back} disabled={!canBack} />
       <Hit label="Forward" icon="forwardArrow" onClick={forward} disabled={!canForward} />
       <span className="h-full flex-1" data-tauri-drag-region />
-      <WindowButtons />
+      {buttons && <WindowButtons />}
     </header>
   );
 }

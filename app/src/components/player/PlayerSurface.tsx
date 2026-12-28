@@ -10,6 +10,7 @@ import { formatTime } from '@/lib/format';
 import type { MediaSourceInput } from '@/engine/types';
 import { useKeyboardShortcuts } from '@/features/keyboard/useKeyboardShortcuts';
 import { usePlayerFeatures } from '@/features/usePlayerFeatures';
+import { usePlayCount } from '@/features/playback/usePlayCount';
 import { usePlaybackMemory, type ResumeInfo } from '@/features/playback/usePlaybackMemory';
 import { useWheelControls } from '@/features/playback/useWheelControls';
 import {
@@ -143,6 +144,7 @@ export function PlayerSurface({
   }, [looping]);
 
   const resume = usePlaybackMemory(key);
+  usePlayCount(music && source.kind === 'path' ? key : null);
   const musicMode = useMusicMode(showToast);
   const song = useNowPlaying(source, music);
   const path = source.kind === 'path' ? source.path : null;
