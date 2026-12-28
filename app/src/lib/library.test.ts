@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { albumsOf, artistsOf, foldersOf, sortAlbums, sortSongs, VARIOUS, type Song } from './library.ts';
+import { albumsOf, artistsOf, sortAlbums, sortSongs, VARIOUS, type Song } from './library.ts';
 import { fileKey, folderOf, nameOf, stemOf } from './identity.ts';
 import { fold, indexOf, search } from './search.ts';
 
@@ -18,6 +18,7 @@ const song = (path: string, patch: Partial<Song> = {}): Song => ({
   duration: 60,
   art: false,
   modified: 0,
+  added: 0,
   size: 1,
   ...patch,
 });
@@ -97,20 +98,6 @@ test('albums are dated by the earliest track and artists list newest first', () 
   ]);
   assert.equal(albums.find((a) => a.title === 'Old')!.year, 1990);
   assert.deepEqual(artistsOf(albums)[0]!.albums.map((a) => a.title), ['New', 'Old', 'Undated']);
-});
-
-test('folders are the ones directly under the nearest watched folder', () => {
-  const lists = foldersOf(
-    [
-      song('d:\\music\\Rock\\Album\\1.mp3'),
-      song('D:\\Music\\rock\\2.mp3'),
-      song('D:\\Music\\loose.mp3'),
-      song('D:\\Music\\Jazz\\Trio\\3.mp3'),
-      song('D:\\Musical\\Other\\4.mp3'),
-    ],
-    ['D:\\Music\\', 'D:\\Music\\Jazz'],
-  );
-  assert.deepEqual(lists.map((l) => [l.name, l.songs.length]), [['Rock', 2], ['Trio', 1]]);
 });
 
 test('sorting reads numbers as numbers and leaves the original alone', () => {

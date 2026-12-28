@@ -17,6 +17,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A new frame.** Everything in the library is down the left, and what is
   playing is along the bottom, whichever page is open. A narrow window keeps the
   icons and loses the words. Music no longer takes over the window to play.
+- **Home shows what to go on with.** The most recent unfinished thing is large,
+  with three beside it: a film, the next episode, the next lesson. Under them are
+  what was added this week and the albums played lately. Time left is counted at
+  the speed you play at.
+- **Films, Series and Courses have pages of their own.** Episodes are told from
+  films by their names, in Arabic too. What a folder holds is worked out from its
+  contents, and its menu in the sidebar changes it.
 - **The window buttons are Windows' own** in size, icon and colour, and resting
   on maximise offers Snap Layouts.
 - Opening Settings over a film pauses it, and closing Settings carries on.

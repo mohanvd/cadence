@@ -32,6 +32,16 @@ pub fn library_unwatch(library: State<'_, Library>, folder: String) {
     library.unwatch(&folder);
 }
 
+/// Say whether a watched folder holds films, courses or music.
+#[tauri::command(async)]
+pub fn library_kind(
+    library: State<'_, Library>,
+    folder: String,
+    kind: String,
+) -> Result<(), String> {
+    library.set_kind(&folder, &kind)
+}
+
 /// Look over the watched folders. Progress is emitted while it runs.
 #[tauri::command]
 pub async fn library_scan(

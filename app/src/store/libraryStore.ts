@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   libraryIndex,
+  libraryKind,
   libraryScan,
   libraryUnwatch,
   libraryWatch,
@@ -9,16 +10,15 @@ import {
   type ScanProgress,
 } from '@/desktop';
 import { pathKey } from '@/lib/identity';
+import { sortOut, type Kind, type Sorted } from '@/lib/kinds';
 import {
   albumsOf,
   artistsOf,
-  foldersOf,
   type Album,
   type Artist,
-  type FolderList,
   type Song,
 } from '@/lib/library';
-import { shelvesOf, type Shelf, type Video } from '@/lib/videos';
+import type { Video } from '@/lib/videos';
 
 /**
  * The library, as the page draws it.
@@ -29,8 +29,8 @@ import { shelvesOf, type Shelf, type Video } from '@/lib/videos';
 interface Shape extends LibraryIndex {
   albums: Album[];
   artists: Artist[];
-  folderLists: FolderList[];
-  shelves: Shelf[];
+  /** Which page each film belongs on, and what every folder is for. */
+  sorted: Sorted;
   songAt: ReadonlyMap<string, Song>;
   videoAt: ReadonlyMap<string, Video>;
 }
@@ -49,18 +49,20 @@ interface LibraryState extends Shape {
   scan: (how?: { quietly?: boolean }) => Promise<void>;
   addFolder: (folder: string) => Promise<boolean>;
   removeFolder: (folder: string) => Promise<void>;
+  /** Say what a folder holds, over what was worked out from its contents. */
+  setKind: (folder: string, kind: Kind) => Promise<void>;
 }
 
-function shape({ folders, songs, videos }: LibraryIndex): Shape {
+function shape({ folders, kinds, songs, videos }: LibraryIndex): Shape {
   const albums = albumsOf(songs, folders);
   return {
     folders,
+    kinds,
     songs,
     videos,
     albums,
     artists: artistsOf(albums),
-    folderLists: foldersOf(songs, folders),
-    shelves: shelvesOf(videos),
+    sorted: sortOut(folders, kinds, videos, songs),
     songAt: new Map(songs.map((song) => [pathKey(song.path), song])),
     videoAt: new Map(videos.map((video) => [pathKey(video.path), video])),
   };
@@ -70,7 +72,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
   let running: Promise<void> | null = null;
 
   return {
-    ...shape({ folders: [], songs: [], videos: [] }),
+    ...shape({ folders: [], kinds: {}, songs: [], videos: [] }),
     loaded: false,
     scanning: false,
     progress: null,
@@ -111,6 +113,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
 
     removeFolder: async (folder) => {
       await libraryUnwatch(folder);
+      await get().load();
+    },
+
+    setKind: async (folder, kind) => {
+      await libraryKind(folder, kind);
       await get().load();
     },
   };

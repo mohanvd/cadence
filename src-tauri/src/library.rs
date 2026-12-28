@@ -5,7 +5,7 @@
 //! looking everything over again costs about as much as listing the folders.
 //! That is what lets it happen at every start rather than when asked.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -30,6 +30,9 @@ const LIMIT: usize = 100_000;
 /// The smallest `.ts` that is a broadcast recording and not a source file.
 const SMALLEST_TS: u64 = 1024 * 1024;
 
+/// What a watched folder can hold.
+const KINDS: &[&str] = &["films", "courses", "music"];
+
 /// One track, as the library knows it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -53,6 +56,10 @@ pub struct Song {
     pub art: bool,
     /// Last modified, in whole seconds since the epoch.
     pub modified: u64,
+    /// When the file arrived on this disk. A copy keeps the date it was last
+    /// changed, which for a film may be years ago, so that date cannot say.
+    #[serde(default)]
+    pub added: u64,
     pub size: u64,
 }
 
@@ -66,6 +73,8 @@ pub struct Video {
     pub width: u32,
     pub height: u32,
     pub modified: u64,
+    #[serde(default)]
+    pub added: u64,
     pub size: u64,
 }
 
@@ -74,19 +83,22 @@ pub struct Video {
 pub struct Found {
     pub path: PathBuf,
     pub modified: u64,
+    pub added: u64,
     pub size: u64,
 }
 
 impl Found {
     fn new(path: PathBuf, meta: &std::fs::Metadata) -> Self {
-        let modified = meta
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |since| since.as_secs());
+        let seconds = |time: std::io::Result<std::time::SystemTime>| {
+            time.ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|since| since.as_secs())
+        };
+        let modified = seconds(meta.modified()).unwrap_or(0);
         Self {
             path,
             modified,
+            added: seconds(meta.created()).unwrap_or(modified),
             size: meta.len(),
         }
     }
@@ -125,6 +137,7 @@ impl Song {
             duration: tags.duration,
             art: tags.art,
             modified: found.modified,
+            added: found.added,
             size: found.size,
         }
     }
@@ -153,6 +166,7 @@ impl Video {
             width: side("width"),
             height: side("height"),
             modified: found.modified,
+            added: found.added,
             size: found.size,
         }
     }
@@ -230,6 +244,9 @@ impl Walk {
 pub struct Index {
     /// Folders the user has asked to be watched.
     pub folders: Vec<String>,
+    /// What a watched folder holds, where somebody has said. The page works
+    /// out the rest from what is inside, so only answers are kept here.
+    pub kinds: BTreeMap<String, String>,
     pub songs: Vec<Song>,
     pub videos: Vec<Video>,
 }
@@ -291,6 +308,7 @@ impl Library {
         }
         // The reverse: a folder that contains one already watched replaces it.
         held.folders.retain(|known| !covers(&folder, known));
+        held.kinds.retain(|known, _| !covers(&folder, known));
         held.folders.push(folder);
         held.folders.sort();
         self.write(&held);
@@ -301,9 +319,24 @@ impl Library {
     pub fn unwatch(&self, folder: &str) {
         let mut held = self.held();
         held.folders.retain(|known| known != folder);
+        held.kinds.remove(folder);
         held.songs.retain(|song| !covers(folder, &song.path));
         held.videos.retain(|video| !covers(folder, &video.path));
         self.write(&held);
+    }
+
+    /// Say what a watched folder holds.
+    pub fn set_kind(&self, folder: &str, kind: &str) -> Result<(), String> {
+        if !KINDS.contains(&kind) {
+            return Err(format!("{kind} is not a kind of folder"));
+        }
+        let mut held = self.held();
+        if !held.folders.iter().any(|known| known == folder) {
+            return Err("that folder is not watched".into());
+        }
+        held.kinds.insert(folder.to_owned(), kind.to_owned());
+        self.write(&held);
+        Ok(())
     }
 
     /// Put freshly read records in place of the old, leaving the rest alone.
@@ -323,7 +356,11 @@ impl Library {
             .collect();
         for song in songs {
             if let Some(&at) = places.get(&song.path) {
-                held.songs[at] = song.clone();
+                let added = held.songs[at].added;
+                held.songs[at] = Song {
+                    added: first_added(added, song.added),
+                    ..song.clone()
+                };
             } else if held.folders.iter().any(|folder| covers(folder, &song.path)) {
                 places.insert(song.path.clone(), held.songs.len());
                 held.songs.push(song.clone());
@@ -378,10 +415,16 @@ impl Library {
         let mut fresh_songs = Vec::new();
         for found in walk.songs {
             match known_songs.get(found.path.to_string_lossy().as_ref()) {
-                Some(song) if song.size == found.size && song.modified == found.modified => {
-                    songs.push((*song).clone())
-                }
-                _ => fresh_songs.push(found),
+                Some(song) if song.size == found.size && song.modified == found.modified => songs
+                    .push(Song {
+                        added: first_added(song.added, found.added),
+                        ..(*song).clone()
+                    }),
+                Some(song) => fresh_songs.push(Found {
+                    added: first_added(song.added, found.added),
+                    ..found
+                }),
+                None => fresh_songs.push(found),
             }
         }
         let mut videos = Vec::with_capacity(walk.videos.len());
@@ -389,9 +432,16 @@ impl Library {
         for found in walk.videos {
             match known_videos.get(found.path.to_string_lossy().as_ref()) {
                 Some(video) if video.size == found.size && video.modified == found.modified => {
-                    videos.push((*video).clone())
+                    videos.push(Video {
+                        added: first_added(video.added, found.added),
+                        ..(*video).clone()
+                    })
                 }
-                _ => fresh_videos.push(found),
+                Some(video) => fresh_videos.push(Found {
+                    added: first_added(video.added, found.added),
+                    ..found
+                }),
+                None => fresh_videos.push(found),
             }
         }
 
@@ -493,6 +543,18 @@ impl Library {
         if let Err(err) = store::save(&self.file, index) {
             eprintln!("Cadence: {err}");
         }
+    }
+}
+
+/// When a file was added, given what was kept and what the disk says now.
+///
+/// Editing a tag writes the file afresh, and the disk then calls it new. Zero
+/// is a record from before this was kept.
+fn first_added(kept: u64, now: u64) -> u64 {
+    if kept == 0 {
+        now
+    } else {
+        kept.min(now)
     }
 }
 
@@ -648,6 +710,47 @@ mod tests {
     }
 
     #[test]
+    fn what_a_folder_holds_is_kept_until_it_is_let_go() {
+        let scratch = Scratch::new();
+        let library = Library::open(&scratch.0);
+        library.watch("F:\\Grade 12".into());
+        assert!(library.set_kind("F:\\Grade 12", "courses").is_ok());
+        assert!(library.set_kind("F:\\Grade 12", "plays").is_err());
+        assert!(library.set_kind("F:\\Elsewhere", "films").is_err());
+        let kinds = Library::open(&scratch.0).snapshot().kinds;
+        assert_eq!(kinds["F:\\Grade 12"], "courses");
+        library.unwatch("F:\\Grade 12");
+        assert!(library.snapshot().kinds.is_empty());
+    }
+
+    /// A library written by 0.10.2 has neither the kinds nor the dates.
+    #[test]
+    fn an_older_library_opens_and_learns_when_things_were_added() {
+        let scratch = Scratch::new();
+        let (library, _) = watching(&scratch);
+        scan(&library);
+        let mut old = serde_json::to_value(library.snapshot()).unwrap();
+        old.as_object_mut().unwrap().remove("kinds");
+        for song in old["songs"].as_array_mut().unwrap() {
+            song.as_object_mut().unwrap().remove("added");
+        }
+        std::fs::write(scratch.0.join("library.json"), old.to_string()).unwrap();
+
+        let library = Library::open(&scratch.0);
+        assert_eq!(library.snapshot().songs.len(), 2);
+        assert_eq!(library.snapshot().songs[0].added, 0);
+        assert!(scan(&library).changed);
+        assert!(library.snapshot().songs.iter().all(|song| song.added > 0));
+        assert!(!scan(&library).changed);
+    }
+
+    #[test]
+    fn a_file_written_again_is_not_added_again() {
+        assert_eq!(first_added(0, 50), 50);
+        assert_eq!(first_added(20, 50), 20);
+    }
+
+    #[test]
     fn a_folder_let_go_during_a_scan_stays_gone() {
         let scratch = Scratch::new();
         let (library, _) = watching(&scratch);
@@ -700,6 +803,7 @@ mod tests {
         let found = Found {
             path: PathBuf::from("D:\\Music\\04 Untitled.mp3"),
             modified: 0,
+            added: 0,
             size: 0,
         };
         Song::new(&found, tags)

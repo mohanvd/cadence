@@ -185,6 +185,7 @@ pub fn run() {
             commands::library::library_index,
             commands::library::library_watch,
             commands::library::library_unwatch,
+            commands::library::library_kind,
             commands::library::library_scan,
             commands::library::music_tags,
             commands::library::music_write,

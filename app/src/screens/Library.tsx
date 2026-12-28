@@ -1,30 +1,22 @@
-import * as React from 'react';
-import { AlbumCard, CardGrid, CardRow, RecentCard, VideoCard } from '@/components/library/Cards';
+import { AlbumCard, CardGrid } from '@/components/library/Cards';
 import { showDialog } from '@/components/library/dialogs';
 import { TrackList, type Column } from '@/components/library/TrackList';
 import { Button } from '@/components/ui/button';
 import { Scroller } from '@/components/ui/scroller';
-import { pickFolder, pickMediaFile } from '@/desktop';
-import { unfinished } from '@/lib/history';
 import type { Song } from '@/lib/library';
-import { useHistoryStore } from '@/store/historyStore';
 import { useLibraryStore } from '@/store/libraryStore';
-import { notify, reasonOf } from '@/store/noticeStore';
 import { usePlaylistStore, usePlaylistTracks } from '@/store/playlistStore';
 import { useSession } from '@/store/sessionStore';
-import { useSettings } from '@/store/settingsStore';
 import { usePage, useViewStore } from '@/store/viewStore';
+import { Films, Shelves } from './Films';
+import { Folder } from './Folder';
+import { Home } from './Home';
 
-/**
- * The library, plainly.
- *
- * It stands in until the frame and its screens are built, and is made of the
- * parts they will use.
- */
+/** The page that is open. */
 export function Library() {
   const { section, id } = usePage();
   return (
-    <Scroller place={`${section}:${id ?? ''}`} className="px-7 pt-4 pb-24">
+    <Scroller place={`${section}:${id ?? ''}`} className="px-7 pt-1 pb-5">
       {section === 'albums' ? (
         <Albums id={id} />
       ) : section === 'artists' ? (
@@ -33,55 +25,16 @@ export function Library() {
         <Songs />
       ) : section === 'playlists' ? (
         <Playlists id={id} />
+      ) : section === 'films' ? (
+        <Films />
+      ) : section === 'series' || section === 'courses' ? (
+        <Shelves section={section} id={id} />
+      ) : section === 'folders' && id ? (
+        <Folder folder={id} />
       ) : (
         <Home />
       )}
     </Scroller>
-  );
-}
-
-function Home() {
-  const { folders, videos, loaded } = useLibraryStore();
-  const entries = useHistoryStore((state) => state.entries);
-  const resumeAfter = useSettings((state) => state.resumeAfter);
-  const going = React.useMemo(
-    () => unfinished(entries, resumeAfter).filter((entry) => entry.kind === 'video'),
-    [entries, resumeAfter],
-  );
-  const addFolder = async () => {
-    const folder = await pickFolder();
-    if (!folder) return;
-    try {
-      await useLibraryStore.getState().addFolder(folder);
-    } catch (err) {
-      notify(reasonOf(err));
-    }
-  };
-  if (!loaded) return null;
-  return (
-    <>
-      <div className="mb-6 flex items-center gap-2">
-        {folders.length === 0 && <p className="mr-2 text-[13px] text-fg-muted">Add a folder and Cadence will keep it in order</p>}
-        <Button onClick={() => void addFolder()}>Add a folder</Button>
-        <Button
-          variant="ghost"
-          onClick={() => void pickMediaFile().then((path) => path && useSession.getState().openPath(path))}
-        >
-          Open a file
-        </Button>
-        <Button variant="ghost" onClick={() => showDialog({ kind: 'open-link' })}>
-          Open a link
-        </Button>
-      </div>
-      <CardRow title="Continue" items={going} shape="wide" keyOf={(entry) => entry.key}>
-        {(entry) => <RecentCard entry={entry} />}
-      </CardRow>
-      <div className="mt-8">
-        <CardGrid groups={[{ title: videos.length > 0 ? 'Films' : undefined, items: videos }]} shape="wide" keyOf={(video) => video.path}>
-          {(video) => <VideoCard video={video} />}
-        </CardGrid>
-      </div>
-    </>
   );
 }
 
@@ -109,7 +62,7 @@ function Albums({ id }: { id: string | null }) {
   if (album) return <List title={album.title} songs={album.songs} columns={['number']} />;
   return (
     <CardGrid groups={[{ items: albums }]} shape="square" keyOf={(item) => item.id}>
-      {(item) => <AlbumCard album={item} />}
+      {(item) => <AlbumCard album={item} under={item.artist} />}
     </CardGrid>
   );
 }

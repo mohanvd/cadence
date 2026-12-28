@@ -9,6 +9,8 @@ export interface Video {
   width: number;
   height: number;
   modified: number;
+  /** When the file arrived on this disk, in seconds. Zero until the next scan. */
+  added: number;
   size: number;
 }
 
@@ -16,6 +18,8 @@ export interface Video {
 export interface Shelf {
   id: string;
   name: string;
+  /** The name without the season, for where that is said beside it. */
+  show: string;
   folder: string;
   videos: Video[];
 }
@@ -44,7 +48,7 @@ export type VideoOrder = 'folder' | 'title' | 'added' | 'duration';
 const ORDERS: Record<VideoOrder, (a: Video, b: Video) => number> = {
   folder: (a, b) => byName(folderOf(a.path), folderOf(b.path)) || byName(a.file, b.file),
   title: (a, b) => byName(a.file, b.file),
-  added: (a, b) => b.modified - a.modified,
+  added: (a, b) => b.added - a.added,
   duration: (a, b) => b.duration - a.duration,
 };
 
@@ -67,7 +71,10 @@ export function shelvesOf(videos: readonly Video[]): Shelf[] {
       const name = nameOf(folder) || folder;
       const above = nameOf(folderOf(folder));
       const vague = /^(?:season|series|disc|disk|cd|dvd|part|volume|vol|s)\s*\.?\s*\d+$/i.test(name);
-      shelf = { id, name: vague && above ? `${above}, ${name}` : name, folder, videos: [] };
+      shelf =
+        vague && above
+          ? { id, name: `${above}, ${name}`, show: above, folder, videos: [] }
+          : { id, name, show: name, folder, videos: [] };
       shelves.set(id, shelf);
     }
     shelf.videos.push(video);

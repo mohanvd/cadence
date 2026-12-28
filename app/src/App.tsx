@@ -6,6 +6,7 @@ import { Strip } from '@/components/frame/Strip';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
+import { useSavedLevels } from '@/features/playback/usePlaybackMemory';
 import { useWindowHabits } from '@/features/useWindowHabits';
 import { Library } from '@/screens/Library';
 import SettingsScreen from '@/screens/Settings';
@@ -26,6 +27,8 @@ export default function App() {
   const playingMusic = isMusic(source);
 
   useWindowHabits();
+  // Here and not in the player: Home says how long things take at this speed.
+  useSavedLevels();
 
   React.useEffect(() => {
     // The shell cannot read the page's storage, so it is told the setting once.

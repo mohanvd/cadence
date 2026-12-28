@@ -22,6 +22,8 @@ export interface Song {
   /** Whether a sleeve is embedded in the file. */
   art: boolean;
   modified: number;
+  /** When the file arrived on this disk, in seconds. Zero until the next scan. */
+  added: number;
   size: number;
 }
 
@@ -34,7 +36,7 @@ export interface Album {
   /** The track whose sleeve stands for the album. */
   cover: string;
   duration: number;
-  /** When its newest file changed, for "recently added". */
+  /** When its newest file arrived. */
   added: number;
 }
 
@@ -42,18 +44,6 @@ export interface Artist {
   name: string;
   albums: Album[];
   songs: Song[];
-}
-
-/** A subfolder of a watched folder, as a list you can play. */
-export interface FolderList {
-  /** `folder:` and the folder's full path. */
-  id: string;
-  name: string;
-  /** The watched folder it sits under. */
-  under: string;
-  songs: Song[];
-  duration: number;
-  cover: string;
 }
 
 export const UNKNOWN_ARTIST = 'Unknown artist';
@@ -178,7 +168,7 @@ export function albumsOf(songs: readonly Song[], roots: readonly string[] = []):
     album.cover = (album.songs.find((song) => song.art) ?? album.songs[0]!).path;
     for (const song of album.songs) {
       album.duration += song.duration;
-      album.added = Math.max(album.added, song.modified);
+      album.added = Math.max(album.added, song.added);
       // The earliest any track claims: one tagged with the reissue should not
       // date the record to the reissue.
       if (song.year !== null) album.year = Math.min(album.year ?? Infinity, song.year);
@@ -205,53 +195,17 @@ export function artistsOf(albums: readonly Album[]): Artist[] {
   return [...artists.values()].sort((a, b) => byName(a.name, b.name));
 }
 
-/**
- * The folders directly under each watched folder, as lists.
- *
- * The immediate subfolder and not the deepest: `Music/Rock/Album/01.flac` was
- * filed under Rock, and a list per album would be the album list again. Tracks
- * loose in the watched folder belong to none of them.
- */
-export function foldersOf(songs: readonly Song[], watched: readonly string[]): FolderList[] {
-  const roots = watched
-    .map((root) => root.replace(/[\\/]+$/, ''))
-    .map((root) => ({ root, key: `${pathKey(root)}\\` }))
-    // Deepest first, so a watched folder inside another claims its own.
-    .sort((a, b) => b.key.length - a.key.length);
-
-  const lists = new Map<string, FolderList>();
-  for (const song of songs) {
-    const folder = folderOf(song.path);
-    const key = `${pathKey(folder)}\\`;
-    const home = roots.find((root) => key.startsWith(root.key));
-    if (!home || key === home.key) continue;
-
-    const name = folder.slice(home.key.length).split(/[\\/]/)[0]!;
-    const id = `folder:${home.root}\\${name}`;
-    let list = lists.get(id.toLowerCase());
-    if (!list) {
-      list = { id, name, under: home.root, songs: [], duration: 0, cover: '' };
-      lists.set(id.toLowerCase(), list);
-    }
-    list.songs.push(song);
-    list.duration += song.duration;
-  }
-  for (const list of lists.values()) {
-    list.cover = (list.songs.find((song) => song.art) ?? list.songs[0]!).path;
-  }
-  return [...lists.values()].sort((a, b) => byName(a.name, b.name));
-}
-
 /* ── Orders ── */
 
-export type SongOrder = 'title' | 'artist' | 'album' | 'added' | 'duration';
+export type SongOrder = 'folder' | 'title' | 'artist' | 'album' | 'added' | 'duration';
 export type AlbumOrder = 'artist' | 'title' | 'year' | 'added';
 
 const SONG_ORDERS: Record<SongOrder, (a: Song, b: Song) => number> = {
+  folder: (a, b) => byName(folderOf(a.path), folderOf(b.path)) || byTrack(a, b),
   title: (a, b) => byName(a.title, b.title),
   artist: (a, b) => byName(a.artist, b.artist) || byName(a.album, b.album) || byTrack(a, b),
   album: (a, b) => byName(a.album, b.album) || byTrack(a, b),
-  added: (a, b) => b.modified - a.modified,
+  added: (a, b) => b.added - a.added,
   duration: (a, b) => b.duration - a.duration,
 };
 

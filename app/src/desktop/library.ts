@@ -4,6 +4,8 @@ import { ask, call, on } from './core';
 
 export interface LibraryIndex {
   folders: string[];
+  /** What a folder was said to hold. Folders nobody has spoken for are absent. */
+  kinds: Record<string, string>;
   songs: Song[];
   videos: Video[];
 }
@@ -23,11 +25,14 @@ export interface ScanProgress {
 }
 
 export const libraryIndex = (): Promise<LibraryIndex> =>
-  ask<LibraryIndex>('library_index', { folders: [], songs: [], videos: [] });
+  ask<LibraryIndex>('library_index', { folders: [], kinds: {}, songs: [], videos: [] });
 
 /** Watch a folder. False when another watched folder already covers it. */
 export const libraryWatch = (folder: string): Promise<boolean> => call('library_watch', { folder });
 export const libraryUnwatch = (folder: string): Promise<void> => call('library_unwatch', { folder });
+
+export const libraryKind = (folder: string, kind: string): Promise<void> =>
+  call('library_kind', { folder, kind });
 
 /** Walk the watched folders. Files that have not changed are not read again. */
 export const libraryScan = (): Promise<ScanReport> => call('library_scan');

@@ -6,7 +6,7 @@
  * would refuse a command it does not have.
  */
 const ANSWERS: Record<string, unknown> = {
-  library_index: { folders: [], songs: [], videos: [] },
+  library_index: { folders: [], kinds: {}, songs: [], videos: [] },
   library_scan: { songs: 0, videos: 0, changed: false, missing: [] },
   playlist_all: [],
   folder_playlist: [],

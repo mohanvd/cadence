@@ -129,7 +129,7 @@ export const ContextMenuRadioItem = React.forwardRef<
   <ContextMenuPrimitive.RadioItem ref={ref} className={cn(row, className)} {...props}>
     <span className="absolute left-2 flex size-4 items-center justify-center">
       <ContextMenuPrimitive.ItemIndicator>
-        <span className="size-1.5 rounded-full bg-accent" />
+        <span className="block size-1.5 rounded-full bg-accent" />
       </ContextMenuPrimitive.ItemIndicator>
     </span>
     <span className="flex-1 truncate">{children}</span>

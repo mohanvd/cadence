@@ -1,22 +1,43 @@
 import * as React from 'react';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import { showDialog } from '@/components/library/dialogs';
+import { showInExplorer } from '@/components/library/SongMenu';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Mark } from '@/components/ui/mark';
 import { closeMenus } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
+import { addFolder } from '@/features/pick';
 import { useNarrow } from '@/features/useMedia';
 import { shortFolder } from '@/lib/identity';
+import type { Kind } from '@/lib/kinds';
 import type { Section } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useLibraryStore } from '@/store/libraryStore';
+import { notify, reasonOf } from '@/store/noticeStore';
 import { usePlaylistStore } from '@/store/playlistStore';
 import { useView, useViewStore } from '@/store/viewStore';
+
+const PAGES = [
+  { section: 'films', label: 'Films', icon: 'film' },
+  { section: 'series', label: 'Series', icon: 'series' },
+  { section: 'courses', label: 'Courses', icon: 'course' },
+] as const;
 
 const MUSIC: Section[] = ['albums', 'artists', 'songs'];
 
 /** Everything there is, and the way to it. A group with nothing in it is not drawn. */
 export function Sidebar() {
   const { page, settings } = useView();
-  const { folders, videos, songs, missing } = useLibraryStore();
+  const { folders, sorted, songs, missing, scanning, progress } = useLibraryStore();
   const lists = usePlaylistStore((state) => state.lists);
   const { visit, setSettings } = useViewStore.getState();
 
@@ -42,9 +63,19 @@ export function Sidebar() {
         <Row icon="home" label="Home" current={at('home')} onClick={go('home')} />
 
         <Group label="Library">
-          {videos.length > 0 && (
-            <Row icon="film" label="Films" count={videos.length} current={at('films')} onClick={go('films')} />
-          )}
+          {PAGES.map(({ section, label, icon }) => {
+            const count = sorted[section].length;
+            return count > 0 ? (
+              <Row
+                key={section}
+                icon={icon}
+                label={label}
+                count={count}
+                current={!settings && page.section === section}
+                onClick={go(section)}
+              />
+            ) : null;
+          })}
           {songs.length > 0 && (
             <Row
               icon="music"
@@ -68,21 +99,27 @@ export function Sidebar() {
           ))}
         </Group>
 
-        <Group label="Folders">
+        <Group label="Folders" add={{ label: 'Add a folder', run: () => void addFolder() }}>
           {folders.map((folder) => (
-            <Row
-              key={folder}
-              icon="folder"
-              label={shortFolder(folder)}
-              hint={folder}
-              away={missing.includes(folder)}
-              current={at('folders', folder)}
-              onClick={go('folders', folder)}
-            />
+            <FolderMenu key={folder} folder={folder} kind={sorted.kinds[folder] ?? 'films'}>
+              <Row
+                icon="folder"
+                label={shortFolder(folder)}
+                hint={folder}
+                away={missing.includes(folder)}
+                current={at('folders', folder)}
+                onClick={go('folders', folder)}
+              />
+            </FolderMenu>
           ))}
         </Group>
       </div>
 
+      {scanning && (
+        <p role="status" className="truncate px-2.5 py-2 text-[12px] text-fg-subtle tabular-nums max-[899px]:sr-only">
+          {progress ? `Reading ${progress.done} of ${progress.total}` : 'Looking through your folders'}
+        </p>
+      )}
       <Row
         icon="settings"
         label="Settings"
@@ -96,14 +133,63 @@ export function Sidebar() {
   );
 }
 
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
+/** What can be done with a watched folder. */
+function FolderMenu({ folder, kind, children }: { folder: string; kind: Kind; children: React.ReactElement }) {
+  const { setKind, scan } = useLibraryStore.getState();
+  const tell = (err: unknown) => notify(reasonOf(err));
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuLabel>This folder holds</ContextMenuLabel>
+        <ContextMenuRadioGroup
+          value={kind}
+          onValueChange={(next) => void setKind(folder, next as Kind).catch(tell)}
+        >
+          <ContextMenuRadioItem value="films">Films and series</ContextMenuRadioItem>
+          <ContextMenuRadioItem value="courses">Courses</ContextMenuRadioItem>
+          <ContextMenuRadioItem value="music">Music</ContextMenuRadioItem>
+        </ContextMenuRadioGroup>
+        <ContextMenuSeparator />
+        <ContextMenuItem icon="reveal" onSelect={() => void showInExplorer(folder)}>
+          Show in Explorer
+        </ContextMenuItem>
+        <ContextMenuItem icon="refresh" onSelect={() => void scan().catch(tell)}>
+          Look for changes
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem icon="close" onSelect={() => showDialog({ kind: 'remove-folder', folder })}>
+          Remove from library
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+function Group({ label, add, children }: {
+  label: string;
+  add?: { label: string; run: () => void };
+  children: React.ReactNode;
+}) {
   const narrow = useNarrow();
   if (React.Children.toArray(children).length === 0) return null;
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-px max-[899px]:mt-3">
       {!narrow && (
-        <div aria-hidden className="px-2.5 pt-[18px] pb-1.5 text-[12px] text-fg-subtle">
-          {label}
+        <div className="flex items-end justify-between px-2.5 pt-[18px] pb-1.5 text-[12px] text-fg-subtle">
+          <span aria-hidden>{label}</span>
+          {add && (
+            <Tooltip label={add.label}>
+              <button
+                type="button"
+                aria-label={add.label}
+                onClick={add.run}
+                className="-my-1 -mr-1.5 grid size-6 place-items-center rounded-[4px] hover:bg-hover hover:text-fg"
+              >
+                <Icon name="add" size={16} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       )}
       {children}

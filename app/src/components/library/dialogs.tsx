@@ -2,7 +2,9 @@ import * as React from 'react';
 import { create } from 'zustand';
 import { Dialog, DialogField } from '@/components/ui/dialog';
 import type { Song } from '@/lib/library';
-import { notify } from '@/store/noticeStore';
+import { shortFolder } from '@/lib/identity';
+import { useLibraryStore } from '@/store/libraryStore';
+import { notify, reasonOf } from '@/store/noticeStore';
 import { usePlaylistStore, type Playlist } from '@/store/playlistStore';
 import { useSession } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';
@@ -19,6 +21,7 @@ type Asked =
   | { kind: 'new-playlist'; paths: string[] }
   | { kind: 'rename-playlist'; list: Playlist }
   | { kind: 'delete-playlist'; list: Playlist }
+  | { kind: 'remove-folder'; folder: string }
   | { kind: 'open-link' };
 
 const useDialogs = create<{ asked: Asked | null }>(() => ({ asked: null }));
@@ -37,6 +40,8 @@ export function Dialogs() {
       return <RenamePlaylist list={asked.list} />;
     case 'delete-playlist':
       return <DeletePlaylist list={asked.list} />;
+    case 'remove-folder':
+      return <RemoveFolder folder={asked.folder} />;
     case 'open-link':
       return <OpenLink />;
     default:
@@ -93,6 +98,29 @@ function RenamePlaylist({ list }: { list: Playlist }) {
         onChange={(event) => setName(event.target.value)}
       />
     </Dialog>
+  );
+}
+
+function RemoveFolder({ folder }: { folder: string }) {
+  return (
+    <Dialog
+      title={`Remove ${shortFolder(folder)} from the library?`}
+      description="The files stay where they are. Where you got to in them is kept too."
+      confirm="Remove"
+      destructive
+      onCancel={close}
+      onConfirm={() => {
+        close();
+        const { view, visit } = useViewStore.getState();
+        void useLibraryStore
+          .getState()
+          .removeFolder(folder)
+          .then(() => {
+            if (view.page.id === folder) visit('home');
+          })
+          .catch((err: unknown) => notify(reasonOf(err)));
+      }}
+    />
   );
 }
 

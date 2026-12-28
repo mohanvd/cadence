@@ -82,17 +82,25 @@ export function formatSpeed(rate: number): string {
   return `${text}×`;
 }
 
+/**
+ * A name put inside a sentence, so that Arabic in the one leaves the other alone.
+ *
+ * The marks are invisible, and do in plain text what `<bdi>` does in a page.
+ */
+export const apart = (name: string): string => `\u2068${name}\u2069`;
+
 /** "1 track", "12 tracks". */
 export const count = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** How long a list lasts, in words: "48 min", "2 hr 5 min". */
+/** How long something lasts, in words: "48 min", "2 h 04 min". */
 export function formatLength(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 1) return seconds > 0 ? 'Under a minute' : '';
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;
-  return rest ? `${Math.floor(minutes / 60)} hr ${rest} min` : `${minutes / 60} hr`;
+  const hours = Math.floor(minutes / 60);
+  return rest ? `${hours} h ${String(rest).padStart(2, '0')} min` : `${hours} h`;
 }
 
 const ago = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });

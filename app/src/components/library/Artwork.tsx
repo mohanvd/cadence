@@ -71,14 +71,17 @@ export function Still({
   path,
   version,
   at,
+  width = 480,
   className,
 }: {
   path: string | null;
   version?: number | undefined;
   at: number;
+  /** In real pixels, like a sleeve's. */
+  width?: number;
   className?: string;
 }) {
   return (
-    <Picture url={useStillUrl(path, { at, width: 480, version })} mark="film" className={className} />
+    <Picture url={useStillUrl(path, { at, width, version })} mark="film" className={className} />
   );
 }

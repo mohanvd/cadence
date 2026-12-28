@@ -8,12 +8,12 @@ import {
 } from '@/components/ui/context-menu';
 import { Icon } from '@/components/ui/icons';
 import { useRows, useWidth } from '@/components/ui/scroller';
-import { formatTime } from '@/lib/format';
+import { count, formatLength } from '@/lib/format';
 import { progressOf, type Entry } from '@/lib/history';
 import { pathKey } from '@/lib/identity';
 import type { Album } from '@/lib/library';
 import { cn } from '@/lib/utils';
-import { qualityOf, titleOf, type Video } from '@/lib/videos';
+import { titleOf, type Shelf, type Video } from '@/lib/videos';
 import { useHistoryStore } from '@/store/historyStore';
 import { useSession } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';
@@ -22,10 +22,10 @@ import { showInExplorer, SongMenu } from './SongMenu';
 
 export type Shape = 'square' | 'wide';
 
-const GAP = 20;
-const NARROWEST: Record<Shape, number> = { square: 152, wide: 212 };
+const GAP = 16;
+const NARROWEST: Record<Shape, number> = { square: 122, wide: 190 };
 /* Under the picture: two lines of text and the space around them. */
-const CAPTION = 56;
+const CAPTION = 50;
 
 export interface Layout {
   columns: number;
@@ -86,10 +86,10 @@ export function CardGrid<T>({
             return 'title' in line ? (
               <h2
                 key={`title:${line.title}:${at}`}
-                className="absolute inset-x-0 truncate pt-2 text-[14px] font-semibold text-fg"
+                className="absolute inset-x-0 truncate pt-2 text-[15px] font-semibold text-fg"
                 style={{ top }}
               >
-                {line.title}
+                <bdi>{line.title}</bdi>
               </h2>
             ) : (
               <div
@@ -108,8 +108,18 @@ export function CardGrid<T>({
   );
 }
 
+/** How much has been watched, along the bottom of a picture. */
+export function Progress({ value, height = 3 }: { value: number; height?: number }) {
+  if (value <= 0) return null;
+  return (
+    <span className="absolute inset-x-0 bottom-0 block bg-white/25" style={{ height }}>
+      <span className="block h-full bg-accent" style={{ width: `${value * 100}%` }} />
+    </span>
+  );
+}
+
 /** Move the focus from card to card. */
-function walk(event: React.KeyboardEvent<HTMLElement>, columns: number) {
+export function walk(event: React.KeyboardEvent<HTMLElement>, columns: number) {
   const by = {
     ArrowRight: 1,
     ArrowLeft: -1,
@@ -125,29 +135,34 @@ function walk(event: React.KeyboardEvent<HTMLElement>, columns: number) {
   cards[Math.min(Math.max(at + by, 0), cards.length - 1)]?.focus();
 }
 
-/** One line of cards, and only as many as fit. The rest are a click away. */
-export function CardRow<T>({
-  title,
-  items,
-  shape,
-  keyOf,
-  onAll,
-  children,
-}: {
+interface CardRowProps<T> {
   title: string;
   items: readonly T[];
   shape: Shape;
   keyOf: (item: T) => string;
   onAll?: (() => void) | undefined;
   children: (item: T) => React.ReactNode;
-}) {
+}
+
+/** One line of cards, and only as many as fit. Nothing at all when there are none. */
+export const CardRow = <T,>(props: CardRowProps<T>) =>
+  // Apart from the row itself, which measures its width once, when it is first drawn.
+  props.items.length > 0 ? <FilledRow {...props} /> : null;
+
+function FilledRow<T>({
+  title,
+  items,
+  shape,
+  keyOf,
+  onAll,
+  children,
+}: CardRowProps<T>) {
   const [box, width] = useWidth<HTMLDivElement>();
   const { columns } = layoutOf(shape, width);
-  if (items.length === 0) return null;
   return (
-    <section className="mt-8 first:mt-0" onKeyDown={(event) => walk(event, columns)}>
-      <div className="mb-3 flex h-6 items-center justify-between">
-        <h2 className="text-[14px] font-semibold text-fg">{title}</h2>
+    <section aria-label={title} onKeyDown={(event) => walk(event, columns)}>
+      <div className="mb-2.5 flex items-center justify-between">
+        <h2 className="text-[15px] font-semibold text-fg">{title}</h2>
         {onAll && items.length > columns && (
           <button
             type="button"
@@ -179,7 +194,6 @@ function Card({
   picture,
   shape,
   progress = 0,
-  badge,
   onOpen,
   onPlay,
 }: {
@@ -188,7 +202,6 @@ function Card({
   picture: React.ReactNode;
   shape: Shape;
   progress?: number;
-  badge?: string;
   onOpen: () => void;
   /** Left out where opening is playing. */
   onPlay?: () => void;
@@ -199,28 +212,19 @@ function Card({
         type="button"
         data-card
         onClick={onOpen}
-        className="block w-full min-w-0 rounded-[8px] text-left outline-offset-4"
+        className="block w-full min-w-0 rounded-[6px] text-left"
       >
         <span
           className={cn(
-            'relative block overflow-hidden rounded-[8px] transition-[filter] duration-150 group-hover/card:brightness-110',
-            shape === 'wide' ? 'aspect-video' : 'aspect-square',
+            'relative block overflow-hidden transition-[filter] duration-[120ms] group-hover/card:brightness-110',
+            shape === 'wide' ? 'aspect-video rounded-[6px]' : 'aspect-square rounded-[4px]',
           )}
         >
           {picture}
-          {badge && (
-            <span className="absolute right-1.5 bottom-1.5 rounded-[4px] bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums">
-              {badge}
-            </span>
-          )}
-          {progress > 0 && (
-            <span className="absolute inset-x-0 bottom-0 h-[3px] bg-black/60">
-              <span className="block h-full bg-accent" style={{ width: `${progress * 100}%` }} />
-            </span>
-          )}
+          <Progress value={progress} />
         </span>
-        <span className="mt-2 block truncate text-[13px] font-medium text-fg">{name}</span>
-        <span className="mt-0.5 block truncate text-[12px] text-fg-subtle">{under}&nbsp;</span>
+        <bdi className="mt-2 block truncate font-semibold text-fg">{name}</bdi>
+        {under && <span className="block truncate text-fg-muted tabular-nums"><bdi>{under}</bdi></span>}
       </button>
       {onPlay && (
         <button
@@ -239,7 +243,12 @@ function Card({
   );
 }
 
-export function AlbumCard({ album, by = true }: { album: Album; by?: boolean }) {
+export function AlbumCard({ album, under, wide = false }: {
+  album: Album;
+  under?: React.ReactNode;
+  /** Among films, where every picture has their shape. */
+  wide?: boolean;
+}) {
   const visit = useViewStore((state) => state.visit);
   const play = () =>
     useSession.getState().playList(album.songs.map((song) => song.path), 0, album.title);
@@ -250,8 +259,8 @@ export function AlbumCard({ album, by = true }: { album: Album; by?: boolean }) 
         <div className="min-w-0">
           <Card
             name={album.title}
-            under={by ? album.artist : album.year}
-            shape="square"
+            under={under}
+            shape={wide ? 'wide' : 'square'}
             picture={
               <Artwork
                 path={album.cover}
@@ -271,98 +280,89 @@ export function AlbumCard({ album, by = true }: { album: Album; by?: boolean }) 
 }
 
 /** Far enough in to be past the logos. */
-const stillAt = (duration: number) => (duration > 0 ? duration * 0.2 : 5);
+export const stillAt = (duration: number) => (duration > 0 ? duration * 0.2 : 5);
+
+/** What the history has on a file. */
+export const useEntry = (path: string | null) =>
+  useHistoryStore((state) =>
+    path ? state.entries.find((entry) => entry.key === pathKey(path)) : undefined,
+  );
 
 /** A film in the library. The rest of its folder plays after it. */
 export function VideoCard({ video }: { video: Video }) {
-  const entry = useHistoryStore((state) =>
-    state.entries.find((candidate) => candidate.key === pathKey(video.path)),
-  );
+  const entry = useEntry(video.path);
+  const play = () => useSession.getState().openPath(video.path);
   return (
-    <FilmCard
-      path={video.path}
-      name={titleOf(video.file)}
-      duration={video.duration}
-      version={video.modified}
-      under={qualityOf(video)}
-      entry={entry}
+    <FilmMenu path={video.path} entry={entry} onPlay={play}>
+      <Card
+        name={titleOf(video.file)}
+        under={formatLength(video.duration)}
+        shape="wide"
+        progress={progressOf(entry)}
+        picture={
+          <Still
+            path={video.path}
+            version={video.modified}
+            at={entry && entry.position > 0 ? entry.position : stillAt(video.duration)}
+            className="size-full"
+          />
+        }
+        onOpen={play}
+      />
+    </FilmMenu>
+  );
+}
+
+/** A series or a course, as one card. Opening it shows what is in it. */
+export function ShelfCard({ shelf, section, under }: {
+  shelf: Shelf;
+  section: 'series' | 'courses';
+  under?: string;
+}) {
+  const first = shelf.videos[0]!;
+  return (
+    <Card
+      name={shelf.name}
+      under={under ?? count(shelf.videos.length, section === 'series' ? 'episode' : 'lesson')}
+      shape="wide"
+      picture={
+        <Still path={first.path} version={first.modified} at={stillAt(first.duration)} className="size-full" />
+      }
+      onOpen={() => useViewStore.getState().visit(section, shelf.id)}
     />
   );
 }
 
-/** A film from the history, which may be in no watched folder at all. */
-export function RecentCard({ entry }: { entry: Entry }) {
-  const left = entry.duration - entry.position;
-  return (
-    <FilmCard
-      path={entry.path ?? null}
-      name={titleOf(entry.name)}
-      duration={entry.duration}
-      entry={entry}
-      under={entry.position > 0 && left > 0 ? `${Math.max(Math.round(left / 60), 1)} min left` : ''}
-    />
-  );
-}
-
-function FilmCard({
-  path,
-  name,
-  duration,
-  version,
-  under,
-  entry,
-}: {
+/** What can be done with a film, wherever it is shown. */
+export function FilmMenu({ path, entry, onPlay, children }: {
   path: string | null;
-  name: string;
-  duration: number;
-  version?: number;
-  under: string;
   entry: Entry | undefined;
+  onPlay: () => void;
+  children: React.ReactNode;
 }) {
   const { rewind, remove } = useHistoryStore.getState();
-  const play = () => {
-    if (path) useSession.getState().openPath(path);
-    else if (entry?.url) useSession.getState().openUrl(entry.url);
-  };
-  const progress = progressOf(entry);
+  const partway = progressOf(entry) > 0;
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className="min-w-0">
-          <Card
-            name={name}
-            under={under}
-            shape="wide"
-            progress={progress}
-            badge={duration > 0 ? formatTime(duration) : ''}
-            picture={
-              <Still
-                path={path}
-                version={version}
-                at={entry && entry.position > 0 ? entry.position : stillAt(duration)}
-                className="size-full"
-              />
-            }
-            onOpen={play}
-          />
-        </div>
+        <div className="min-w-0">{children}</div>
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem icon="play" onSelect={play}>
-          {progress > 0 ? 'Continue' : 'Play'}
+        <ContextMenuItem icon="play" onSelect={onPlay}>
+          {partway ? 'Continue' : 'Play'}
         </ContextMenuItem>
-        {entry && progress > 0 && (
+        {entry && partway && (
           <ContextMenuItem
             icon="rewind"
             onSelect={() => {
               rewind(entry.key);
-              play();
+              onPlay();
             }}
           >
             Play from the start
           </ContextMenuItem>
         )}
-        <ContextMenuSeparator />
+        {(path || entry) && <ContextMenuSeparator />}
         {path && (
           <ContextMenuItem icon="reveal" onSelect={() => void showInExplorer(path)}>
             Show in Explorer

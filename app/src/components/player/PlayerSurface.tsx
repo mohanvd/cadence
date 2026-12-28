@@ -10,7 +10,7 @@ import { formatTime } from '@/lib/format';
 import type { MediaSourceInput } from '@/engine/types';
 import { useKeyboardShortcuts } from '@/features/keyboard/useKeyboardShortcuts';
 import { usePlayerFeatures } from '@/features/usePlayerFeatures';
-import { usePlaybackMemory, useSavedLevels, type ResumeInfo } from '@/features/playback/usePlaybackMemory';
+import { usePlaybackMemory, type ResumeInfo } from '@/features/playback/usePlaybackMemory';
 import { useWheelControls } from '@/features/playback/useWheelControls';
 import {
   useMediaSession,
@@ -142,7 +142,6 @@ export function PlayerSurface({
     });
   }, [looping]);
 
-  useSavedLevels();
   const resume = usePlaybackMemory(key);
   const musicMode = useMusicMode(showToast);
   const song = useNowPlaying(source, music);

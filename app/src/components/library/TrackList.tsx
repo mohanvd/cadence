@@ -271,7 +271,7 @@ function Row({
       </span>
       {has('album') && <span className="truncate text-fg-muted">{song.album}</span>}
       {has('added') && (
-        <span className="truncate text-fg-subtle">{formatAgo(song.modified * 1000)}</span>
+        <span className="truncate text-fg-subtle">{formatAgo(song.added * 1000)}</span>
       )}
       <span className="text-right text-fg-subtle tabular-nums">
         {song.duration > 0 && formatTime(song.duration)}
