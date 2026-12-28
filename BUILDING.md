@@ -45,6 +45,14 @@ cargo test
 
 CI runs all six. It is quicker to find out locally.
 
+## Upgrading Tauri
+
+Dependabot leaves Tauri's minor versions alone, because three things have to
+move together: the `@tauri-apps` packages, the crates, and
+`src-tauri/installer/installer.nsi`, which is the CLI's own template with our
+changes in it. Each change is marked "Terso" there. Then run the `Installer`
+workflow.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
