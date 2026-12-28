@@ -31,7 +31,7 @@ No account, no administrator rights, no telemetry. Files are read from disk
 and never leave it.
 
 <p align="center">
-  <img src="brand/screenshots/home.png" alt="The Terso window: the library down the left, and what to go on with on the page." width="100%">
+  <img src="brand/screenshots/home.png" alt="The Terso window on its first run, asking for a folder or a file." width="100%">
 </p>
 
 ## Install
