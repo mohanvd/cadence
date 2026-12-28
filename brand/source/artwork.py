@@ -3,14 +3,14 @@ The Cadence artwork, drawn from numbers.
 
 Every vector file in `brand/logo/` and `brand/social/` is written by this
 script, and nothing in those directories is edited by hand. The mark is
-geometry, so it is described as geometry: five bars on a fixed pitch, each as
-tall as a play triangle is at that point. Change a number here and every file
+geometry, so it is described as geometry: five bars on a fixed pitch, falling
+evenly from tall to a dot, so that their outline is a play triangle. Change a number here and every file
 that carries the mark changes with it, at every size, in every colour.
 
 The type in the wordmark and on the social cards is converted to outlines, so
 the files render the same everywhere, including on GitHub, which draws an SVG
 in an <img> with no access to web fonts. The outlines are read from the same
-font files the player and the site ship (Schibsted Grotesk and Inter, both
+font files the player ships (Alexandria and Inter, both
 under the SIL Open Font Licence), and shaped by HarfBuzz, so the kerning is
 the font's own.
 
@@ -40,7 +40,7 @@ FONTS = os.path.join(ROOT, 'app', 'src', 'styles', 'fonts')
 LOGO = os.path.join(ROOT, 'brand', 'logo')
 SOCIAL = os.path.join(ROOT, 'brand', 'social')
 
-DISPLAY = os.path.join(FONTS, 'schibsted-grotesk-400-900-latin.woff2')
+DISPLAY = os.path.join(FONTS, 'alexandria-latin.woff2')
 TEXT = {400: os.path.join(FONTS, 'inter-400-latin.woff2'),
         500: os.path.join(FONTS, 'inter-500-latin.woff2'),
         600: os.path.join(FONTS, 'inter-600-latin.woff2')}
@@ -48,16 +48,12 @@ TEXT = {400: os.path.join(FONTS, 'inter-400-latin.woff2'),
 # ── Colour ──
 # The sRGB values of the tokens in brand/tokens/tokens.css. Kept in step by
 # hand, because these are the only two places colour is written down.
-INK_950 = '#0B0A09'
-INK_900 = '#12110F'
-INK_800 = '#262423'
-INK_700 = '#413F3E'
-INK_500 = '#8E8C8A'
-INK_400 = '#A6A4A3'
-INK_100 = '#F3F1F0'
-AMBER = '#FEB84D'
-EMBER = '#F97C3D'
-FLAME = '#EB472C'
+INK_950 = '#0E0F11'
+INK_900 = '#131417'
+INK_700 = '#34363C'
+INK_400 = '#A0A3AA'
+INK_100 = '#ECEDEF'
+BONE = '#F0EFEA'
 
 
 # ── The mark ──
@@ -72,17 +68,16 @@ class Cut:
 
 
 # Five bars for anything drawn at 48px or larger.
-FULL = Cut(bars=5, height=0.62, pitch=0.135, weight=0.088)
+FULL = Cut(bars=5, height=0.62, pitch=0.1436, weight=0.0957)
 # Three for anything smaller, where five would close up into a smudge.
-SMALL = Cut(bars=3, height=0.66, pitch=0.235, weight=0.15)
+SMALL = Cut(bars=3, height=0.66, pitch=0.257, weight=0.147)
 
 
 def bars(cut: Cut, box: float, cx: float, cy: float) -> list[tuple[float, float, float, float]]:
     """The bars as (x, y, width, height), tall to short, left to right.
 
-    Each bar is as tall as a play triangle is at the bar's centre, so their
-    outline is the triangle. The shortest is never shorter than it is wide,
-    which makes it a dot: the last beat.
+    The heights run evenly from the tallest down to the weight of a bar, so
+    the last is a true dot: the last beat.
 
     Centred optically rather than geometrically. A play glyph carries its mass
     on the left, so centring its box makes it look as though it is sliding
@@ -91,10 +86,7 @@ def bars(cut: Cut, box: float, cx: float, cy: float) -> list[tuple[float, float,
     """
     height, pitch, weight = cut.height * box, cut.pitch * box, cut.weight * box
     span = (cut.bars - 1) * pitch + weight
-    heights = []
-    for i in range(cut.bars):
-        t = (i * pitch + weight / 2) / span
-        heights.append(max(weight, height * (1 - t) + weight * t))
+    heights = [height - i * (height - weight) / (cut.bars - 1) for i in range(cut.bars)]
     mass = sum(h * (i * pitch + weight / 2) for i, h in enumerate(heights)) / sum(heights)
     x0 = cx - (span / 2 + mass) / 2
     return [(x0 + i * pitch, cy - h / 2, weight, h) for i, h in enumerate(heights)]
@@ -111,16 +103,6 @@ def draw_bars(rects, fill: str) -> str:
         for x, y, w, h in rects)
 
 
-def signal(gid: str, rects) -> str:
-    """The signal gradient, amber to flame, laid across the mark's own extent
-    so that it reads the same at every size."""
-    x1, y1, x2, y2 = extent(rects)
-    return (f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" '
-            f'x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}">'
-            f'<stop offset="0" stop-color="{AMBER}"/><stop offset=".55" stop-color="{EMBER}"/>'
-            f'<stop offset="1" stop-color="{FLAME}"/></linearGradient>')
-
-
 def document(width, height, body, defs='', title='Cadence'):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:g}" height="{height:g}" '
             f'viewBox="0 0 {width:g} {height:g}" role="img" aria-label="{title}">'
@@ -128,41 +110,19 @@ def document(width, height, body, defs='', title='Cadence'):
             + (f'<defs>{defs}</defs>' if defs else '') + body + '</svg>\n')
 
 
-def mark_file(cut: Cut, fill: str | None = None, size: float = 512) -> str:
+def mark_file(cut: Cut, fill: str, size: float = 512) -> str:
     rects = bars(cut, size, size / 2, size / 2)
-    if fill is None:
-        return document(size, size, draw_bars(rects, 'url(#signal)'), signal('signal', rects))
     return document(size, size, draw_bars(rects, fill))
 
 
-def icon_file(cut: Cut, size: float = 1024, inset: float = 0.07, radius: float = 0.225,
-              scale: float = 1.04) -> str:
-    """The application icon: the mark on a tile of the ground colour, lit
-    from above, with a little of the mark's own light falling behind it."""
-    m = size * inset
-    t = size - 2 * m
-    r = t * radius
-    rim = max(1.0, size / 512)
-    rects = bars(cut, t * scale, size / 2, size / 2)
-    defs = (
-        '<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#221E1B"/>'
-        f'<stop offset="1" stop-color="{INK_950}"/></linearGradient>'
-        '<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/>'
-        '<stop offset=".35" stop-color="#FFFFFF" stop-opacity=".03"/>'
-        '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'
-        '<radialGradient id="glow" cx=".42" cy=".52" r=".55">'
-        f'<stop offset="0" stop-color="{EMBER}" stop-opacity=".24"/>'
-        f'<stop offset="1" stop-color="{EMBER}" stop-opacity="0"/></radialGradient>'
-        + signal('signal', rects))
-    body = (
-        f'<rect x="{m:g}" y="{m:g}" width="{t:g}" height="{t:g}" rx="{r:.1f}" fill="url(#tile)"/>'
-        f'<rect x="{m:g}" y="{m:g}" width="{t:g}" height="{t:g}" rx="{r:.1f}" fill="url(#glow)"/>'
-        f'<rect x="{m + rim / 2:g}" y="{m + rim / 2:g}" width="{t - rim:g}" height="{t - rim:g}" '
-        f'rx="{r - rim / 2:.1f}" fill="none" stroke="url(#rim)" stroke-width="{rim:g}"/>'
-        + draw_bars(rects, 'url(#signal)'))
-    return document(size, size, body, defs)
+def icon_file(cut: Cut, height: float, size: float = 1024) -> str:
+    """The application icon: ink bars on a tile of bone, which is found as
+    easily on a dark taskbar as on a light one. `height` is the tallest bar as
+    a share of the tile. The optical centring in `bars` is what sets the mark
+    about 3% to the right of the middle."""
+    rects = bars(cut, size * height / cut.height, size / 2, size / 2)
+    return document(size, size, f'<rect width="{size:g}" height="{size:g}" rx="{size * 0.22:.1f}" fill="{BONE}"/>'
+                    + draw_bars(rects, INK_950))
 
 
 # ── Type ──
@@ -215,12 +175,11 @@ def setline(text: str, path: str, size: float, x: float = 0, baseline: float = 0
     return Line(pen.getCommands(), advance * scale, os2.sCapHeight * scale, os2.sxHeight * scale)
 
 
-WORD = dict(text='Cadence', path=DISPLAY, wght=700, tracking=-0.025)
+WORD = dict(text='Cadence', path=DISPLAY, wght=600, tracking=-0.02)
 
 
-def lockup(cap_px: float, x: float, baseline: float, ink: str, mark: str = 'signal',
-           gid: str = 'signal') -> tuple[str, str, float]:
-    """The mark and the name side by side. Returns (defs, body, width).
+def lockup(cap_px: float, x: float, baseline: float, ink: str) -> tuple[str, float]:
+    """The mark and the name side by side, in one colour. Returns (body, width).
 
     Proportioned from the name's cap height, so it is the same drawing at any
     size: the tallest bar is 1.3 caps, centred on the capitals, and the gap
@@ -235,10 +194,7 @@ def lockup(cap_px: float, x: float, baseline: float, ink: str, mark: str = 'sign
     word_x = x + (x2 - x1) + cap_px * 0.42
     line = setline(WORD['text'], WORD['path'], size, word_x, baseline,
                    wght=WORD['wght'], tracking=WORD['tracking'])
-    fill = f'url(#{gid})' if mark == 'signal' else mark
-    defs = signal(gid, rects) if mark == 'signal' else ''
-    body = draw_bars(rects, fill) + f'<path d="{line.d}" fill="{ink}"/>'
-    return defs, body, word_x + line.width - x
+    return draw_bars(rects, ink) + f'<path d="{line.d}" fill="{ink}"/>', word_x + line.width - x
 
 
 def wordmark_file(ink='currentColor') -> str:
@@ -256,9 +212,9 @@ def wordmark_file(ink='currentColor') -> str:
 def lockup_file(ink: str) -> str:
     cap = 100
     pad = 16
-    defs, body, width = lockup(cap, pad, pad + cap * 1.15, ink)
+    body, width = lockup(cap, pad, pad + cap * 1.15, ink)
     height = cap * 1.3 + 2 * pad
-    return document(round(width + 2 * pad), round(height), body, defs)
+    return document(round(width + 2 * pad), round(height), body)
 
 
 # ── Social cards ──
@@ -279,31 +235,21 @@ def chips(labels, x, y, size, gap, fill, ink):
     return out
 
 
-def field(width, height, mark_box, mark_cx, mark_cy, strength=0.9):
-    """The ground every card sits on: ink, a warm light falling from the mark,
-    and the mark itself drawn huge and partly off the edge, as a texture."""
-    rects = bars(FULL, mark_box, mark_cx, mark_cy)
-    defs = (
-        f'<radialGradient id="light" gradientUnits="userSpaceOnUse" cx="{mark_cx:.0f}" cy="{mark_cy:.0f}" '
-        f'r="{mark_box * 0.75:.0f}"><stop offset="0" stop-color="{EMBER}" stop-opacity=".20"/>'
-        f'<stop offset=".6" stop-color="{EMBER}" stop-opacity=".05"/>'
-        f'<stop offset="1" stop-color="{EMBER}" stop-opacity="0"/></radialGradient>'
-        + signal('big', rects).replace('stop-color', f'stop-opacity="{strength:g}" stop-color'))
-    body = (f'<rect width="{width}" height="{height}" fill="{INK_950}"/>'
-            f'<rect width="{width}" height="{height}" fill="url(#light)"/>'
-            + draw_bars(rects, 'url(#big)'))
-    return defs, body
+def field(width, height, mark_box, mark_cx, mark_cy):
+    """The ground every card sits on: ink, and the mark drawn huge and partly
+    off the edge, a shade above it."""
+    return (f'<rect width="{width}" height="{height}" fill="{INK_950}"/>'
+            + draw_bars(bars(FULL, mark_box, mark_cx, mark_cy), INK_900))
 
 
 def card(width, height, *, headline_px, sub_px, left, title='Cadence'):
     """A social card: lockup, the line, the description, the formats."""
-    mark_box = height * 1.25
-    fdefs, fbody = field(width, height, mark_box, width - height * 0.16, height * 0.5, strength=0.55)
+    fbody = field(width, height, height * 1.25, width - height * 0.16, height * 0.5)
     cap = headline_px * 0.30
     top = height * 0.17
-    ldefs, lbody, _ = lockup(cap, left, top + cap, INK_100, gid='lock')
+    lbody, _ = lockup(cap, left, top + cap, BONE)
     head = setline('Everything plays.', DISPLAY, headline_px, left, top + cap + headline_px * 1.25,
-                   wght=700, tracking=-0.035)
+                   wght=600, tracking=-0.02)
     sub1 = setline('A keyboard-first media player for Windows.', TEXT[400], sub_px,
                    left, top + cap + headline_px * 1.25 + sub_px * 1.9)
     sub2 = setline('Films and music in one quiet window.', TEXT[400], sub_px,
@@ -313,20 +259,20 @@ def card(width, height, *, headline_px, sub_px, left, title='Cadence'):
                 chip_px, chip_px * 0.8, INK_900, INK_400)
     body = (fbody + lbody + f'<path d="{head.d}" fill="{INK_100}"/>'
             f'<path d="{sub1.d}" fill="{INK_400}"/><path d="{sub2.d}" fill="{INK_400}"/>' + row)
-    return document(width, height, body, fdefs + ldefs, title)
+    return document(width, height, body, title=title)
 
 
 def banner(width, height):
     """The strip at the top of the README: the lockup and the line, nothing
     to read past."""
-    fdefs, fbody = field(width, height, height * 1.5, width - height * 0.5, height * 0.5)
+    fbody = field(width, height, height * 1.5, width - height * 0.5, height * 0.5)
     cap = height * 0.15
     left = height * 0.22
-    ldefs, lbody, _ = lockup(cap, left, height * 0.43, INK_100, gid='lock')
+    lbody, _ = lockup(cap, left, height * 0.43, BONE)
     sub = setline('Everything plays. A keyboard-first media player for Windows.', TEXT[400],
                   height * 0.072, left, height * 0.43 + height * 0.19)
     body = fbody + lbody + f'<path d="{sub.d}" fill="{INK_400}"/>'
-    return document(width, height, body, fdefs + ldefs)
+    return document(width, height, body)
 
 
 def write(directory, name, content):
@@ -337,17 +283,16 @@ def write(directory, name, content):
 
 
 if __name__ == '__main__':
-    write(LOGO, 'cadence-mark.svg', mark_file(FULL))
-    write(LOGO, 'cadence-mark-small.svg', mark_file(SMALL))
+    write(LOGO, 'cadence-mark.svg', mark_file(FULL, BONE))
+    write(LOGO, 'cadence-mark-small.svg', mark_file(SMALL, BONE))
     write(LOGO, 'cadence-mark-mono.svg', mark_file(FULL, 'currentColor'))
     write(LOGO, 'cadence-mark-small-mono.svg', mark_file(SMALL, 'currentColor'))
     write(LOGO, 'cadence-wordmark.svg', wordmark_file())
-    write(LOGO, 'cadence-lockup-dark.svg', lockup_file(INK_100))
+    write(LOGO, 'cadence-lockup-dark.svg', lockup_file(BONE))
     write(LOGO, 'cadence-lockup-light.svg', lockup_file(INK_950))
-    write(LOGO, 'cadence-icon.svg', icon_file(FULL))
-    # For 32px and under: the three-bar cut on a tile that fills the square,
-    # because at sixteen pixels a margin is a quarter of the picture.
-    write(LOGO, 'cadence-icon-small.svg', icon_file(SMALL, inset=0.0, radius=0.2, scale=1.0))
+    write(LOGO, 'cadence-icon.svg', icon_file(FULL, 0.52))
+    # For 32px and under: the three-bar cut, drawn a little larger.
+    write(LOGO, 'cadence-icon-small.svg', icon_file(SMALL, 0.60))
     write(SOCIAL, 'og-image.svg', card(1200, 630, headline_px=96, sub_px=30, left=84))
     write(SOCIAL, 'github-social.svg', card(1280, 640, headline_px=100, sub_px=31, left=92))
     write(SOCIAL, 'readme-banner.svg', banner(1280, 360))

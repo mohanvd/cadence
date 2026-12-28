@@ -9,6 +9,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A new look.** Black, grey and bone, with the interface in Windows' own
+  typeface and titles in Alexandria, which also draws Arabic. The mark, the
+  icon and the icons in the window are redrawn to match.
+- Bone is the new default accent. The other accents, Ember included, and the
+  three backgrounds are still in Settings, and a saved choice is kept.
 - **One queue.** A folder and a list chosen in the library now play through the
   same queue, so next, previous, shuffle and repeat always mean the same thing.
 - Bookmarks are copied to the clipboard as text. The Markdown export has gone.

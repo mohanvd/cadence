@@ -231,7 +231,7 @@ function AppearanceSection() {
         <Row
           label="Accent"
           description="The colour of the playhead, the switches that are on, and the one main button on a screen."
-          keywords="colour color accent ember blue theme"
+          keywords="colour color accent bone ember blue theme"
           stacked
         >
           <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Accent">
@@ -770,7 +770,7 @@ function KeyboardSection() {
                     chords.map((chord) => (
                       <kbd
                         key={chord}
-                        className="inline-flex h-7 min-w-7 items-center justify-center rounded-[6px] border border-b-2 border-line-strong bg-surface-2 px-2 font-mono text-[11.5px] font-semibold text-fg shadow-[var(--cd-sheen-strong)]"
+                        className="inline-flex h-7 min-w-7 items-center justify-center rounded-[6px] border border-b-2 border-line-strong bg-surface-2 px-2 font-mono text-[11.5px] font-semibold text-fg"
                       >
                         {chordLabel(chord)}
                       </kbd>
@@ -857,7 +857,7 @@ function AboutSection() {
   const query = React.useContext(QueryContext);
   if (!matches(query, 'about version licence license credits ffmpeg cadence')) return null;
   return (
-    <div data-setting-row className="max-w-md rounded-[14px] border border-line/80 bg-surface-1 py-2 shadow-[var(--cd-sheen)]">
+    <div data-setting-row className="max-w-md rounded-[14px] border border-line/80 bg-surface-1 py-2">
       <AboutPanel />
     </div>
   );
@@ -949,7 +949,7 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
               className={cn(
                 'flex items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[13px] font-medium transition-colors',
                 !searching && section === item.id
-                  ? 'bg-surface-2 text-fg shadow-[var(--cd-sheen)]'
+                  ? 'bg-surface-2 text-fg'
                   : 'text-fg-muted hover:bg-surface-1 hover:text-fg',
               )}
             >

@@ -4,8 +4,8 @@
  * Colours are authored in OKLCH so that lightness steps are perceptually even:
  * the surface ramp below actually *looks* evenly spaced, which sRGB hex values
  * do not manage. A player is viewed in the dark against bright video, so the
- * chrome is intentionally low-chroma and dim; the only saturated colour in the
- * system is the accent, reserved for the playhead and active states.
+ * chrome is intentionally low-chroma and dim; the accent is reserved for the
+ * playhead, active states and the one primary action.
  */
 
 /* Cascade order, lowest priority first.
@@ -34,12 +34,16 @@
   --font-mono: var(--cd-font-mono);
 
   /* Surface ramp: the ground through to the raised menu surface. These are the
-     defaults; the appearance store rewrites them at runtime for the other two
-     themes, at the same warm hue. */
+     defaults; the appearance store rewrites the roles behind them for the
+     other two backgrounds. */
   --color-base: var(--cd-bg);
   --color-surface-1: var(--cd-surface-1);
   --color-surface-2: var(--cd-surface-2);
   --color-surface-3: var(--cd-surface-3);
+
+  --color-transport: var(--cd-transport);
+  --color-hover: var(--cd-hover);
+  --color-selected: var(--cd-selected);
 
   --color-line: var(--cd-line);
   --color-line-strong: var(--cd-line-strong);
@@ -48,18 +52,22 @@
   --color-fg-muted: var(--cd-text-muted);
   --color-fg-subtle: var(--cd-text-subtle);
 
-  /* The single saturated hue: playhead, active toggles, focus rings, and the
-     one primary action on a screen. Ember unless the viewer picks another. */
+  /* Playhead, active toggles, focus rings, and the one primary action on a
+     screen. Bone unless the viewer picks another. */
   --color-accent: var(--cd-accent);
   --color-accent-hover: var(--cd-accent-hover);
   --color-accent-fg: var(--cd-accent-ink);
+
+  --color-live: var(--cd-live);
+  --color-live-ground: var(--cd-live-ground);
+  --color-live-panel: var(--cd-live-panel);
 
   --color-danger: var(--cd-danger);
   --color-warning: var(--cd-warning);
   --color-success: var(--cd-success);
 
   --radius-control: var(--cd-radius-md);
-  --radius-panel: 0.875rem;
+  --radius-panel: var(--cd-radius-lg);
 
   /* Player chrome sits over video, so its shadows must read on any content. */
   --shadow-panel: 0 16px 48px -12px oklch(0 0 0 / 0.75);
@@ -95,15 +103,16 @@
 
   body {
     font-family: var(--font-sans);
+    font-size: var(--cd-text-sm);
+    line-height: var(--cd-leading-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* Tabular figures keep timecodes from shifting width as they count up. */
     font-variant-numeric: tabular-nums;
   }
 
-  /* But not in display type. Schibsted Grotesk's tabular set widens the
-     comma, the colon and the full stop to the width of a figure, which in a
-     heading reads as a space typed before each of them. */
+  /* But not in headings, which do not count: a tabular 1 in a title reads as
+     a gap on either side of it. */
   h1,
   h2,
   h3 {

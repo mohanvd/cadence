@@ -9,14 +9,16 @@
  * are three projects that may not read each other's files:
  *
  *   tokens   brand/tokens/tokens.css   ->  app/src/styles/brand-tokens.css
- *                                          site/src/styles/brand-tokens.css
  *                                          brand/tokens/tokens.json
  *   icons    brand/logo/cadence-icon*  ->  src-tauri/icons/*, icon.ico
  *                                          src-tauri/gen/android/.../mipmap-*
  *                                          src-tauri/installer/{header,sidebar}.bmp
  *                                          app/public/favicon.svg
- *                                          site/public/{favicon.svg,apple-touch-icon.png}
- *   social   brand/social/*.svg        ->  brand/social/*.png, site/public/og-image.png
+ *   social   brand/social/*.svg        ->  brand/social/*.png
+ *
+ * Nothing is written into `site/`. The website still wears the older brand,
+ * ember, the gradient and the larger type scale, and these tokens would break
+ * it, so it keeps the copies it has until it is redone.
  *
  * Everything it writes is committed. Run it after changing anything under
  * `brand/`, and commit what changed; a copy that differs from its master is a
@@ -63,7 +65,6 @@ const generated =
   '/* Generated from brand/tokens/tokens.css by `npm run brand`. Edit that file,\n' +
   '   not this one: this one is overwritten. */\n\n';
 write(at('app', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
-write(at('site', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
 
 /* The same tokens as JSON, in the W3C design-tokens shape, for a design tool
    to import. Values are written as CSS reads them; a role that points at a
@@ -74,7 +75,7 @@ write(at('site', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
     const [group, ...rest] = name.split('-');
     const key = rest.join('-') || 'default';
     const reference = value.match(/^var\(--cd-([\w-]+)\)$/);
-    const type = /^(oklch|linear-gradient)/.test(value) || reference
+    const type = /^(#|oklch|rgb)/.test(value) || reference
       ? 'color'
       : /px|em|vw|ch|clamp/.test(value)
         ? 'dimension'
@@ -92,9 +93,8 @@ write(at('site', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
 }
 
 /* ── The icon set ──
-   brand/icons/glyphs.mjs is the master: Material Symbols, under Cadence's
-   own names. Each project gets it as a typed module of SVG fragments, which its own Icon component draws; neither may
-   read the other's files, so each gets a copy. */
+   brand/icons/glyphs.mjs is the master. The player gets it as a typed module
+   of SVG fragments, which its Icon component draws. */
 {
   const { GLYPHS, GLYPH_VIEW_BOX } = await import(pathToFileURL(brand('icons', 'glyphs.mjs')).href);
   const entries = Object.entries(GLYPHS)
@@ -109,7 +109,6 @@ write(at('site', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
     `export const GLYPHS = {\n${entries}\n} as const;\n\n` +
     'export type GlyphName = keyof typeof GLYPHS;\n';
   write(at('app', 'src', 'components', 'ui', 'glyphs.ts'), module);
-  write(at('site', 'src', 'components', 'glyphs.ts'), module);
 
   /* The sheet in the brand guide: every glyph at the size the player draws
      it, named. Text rather than outlines, because this is a page to read, and
@@ -123,13 +122,13 @@ write(at('site', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
     const x = (i % cols) * cell;
     const y = Math.floor(i / cols) * cell;
     body +=
-      `<rect x="${x + 4}" y="${y + 4}" width="${cell - 8}" height="${cell - 8}" rx="12" fill="#12110F" stroke="#2F2D2C"/>` +
-      `<svg x="${x + 36}" y="${y + 22}" width="40" height="40" viewBox="${GLYPH_VIEW_BOX}" fill="#F3F1F0">${GLYPHS[name]}</svg>` +
-      `<text x="${x + cell / 2}" y="${y + 88}" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="11" fill="#A6A4A3">${name}</text>`;
+      `<rect x="${x + 4}" y="${y + 4}" width="${cell - 8}" height="${cell - 8}" rx="12" fill="#131417" stroke="#26282D"/>` +
+      `<svg x="${x + 36}" y="${y + 22}" width="40" height="40" viewBox="${GLYPH_VIEW_BOX}" fill="#ECEDEF" color="#ECEDEF">${GLYPHS[name]}</svg>` +
+      `<text x="${x + cell / 2}" y="${y + 88}" text-anchor="middle" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11" fill="#A0A3AA">${name}</text>`;
   });
   write(
     brand('icons', 'preview.svg'),
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * cell}" height="${rows * cell}" viewBox="0 0 ${cols * cell} ${rows * cell}"><rect width="100%" height="100%" rx="16" fill="#0B0A09"/>${body}</svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * cell}" height="${rows * cell}" viewBox="0 0 ${cols * cell} ${rows * cell}"><rect width="100%" height="100%" rx="16" fill="#0E0F11"/>${body}</svg>\n`,
   );
 }
 
@@ -237,28 +236,22 @@ function bmp({ width, height, data }) {
 {
   /* The mark is lifted out of the icon file rather than redrawn, so the
      bitmaps cannot disagree with it. */
-  const defs = icon.match(/<linearGradient id="signal"[\s\S]*?<\/linearGradient>/)[0];
-  const rects = icon.match(/<rect [^>]*fill="url\(#signal\)"\/>/g).join('');
-  const markAt = (x, y, size) =>
-    `<g transform="translate(${x} ${y}) scale(${size / 1024})">${rects}</g>`;
-  const ground = (w, h) =>
-    `<rect width="${w}" height="${h}" fill="#0B0A09"/>` +
-    `<radialGradient id="light" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#F97C3D" stop-opacity=".18"/>` +
-    `<stop offset="1" stop-color="#F97C3D" stop-opacity="0"/></radialGradient>` +
-    `<rect width="${w}" height="${h}" fill="url(#light)"/>`;
+  const rects = icon
+    .match(/<rect x=[^>]*\/>/g)
+    .join('')
+    .replaceAll('#0E0F11', '#F0EFEA');
+  const markAt = (x, y, size) => `<g transform="translate(${x} ${y}) scale(${size / 1024})">${rects}</g>`;
   const svg = (w, h, body) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
+    `<rect width="${w}" height="${h}" fill="#0E0F11"/>${body}</svg>`;
 
-  write(at('src-tauri', 'installer', 'header.bmp'), bmp(pixels(svg(150, 57, ground(150, 57) + markAt(93, 0, 57)), 150)));
-  write(at('src-tauri', 'installer', 'sidebar.bmp'), bmp(pixels(svg(164, 314, ground(164, 314) + markAt(22, 70, 120)), 164)));
+  write(at('src-tauri', 'installer', 'header.bmp'), bmp(pixels(svg(150, 57, markAt(93, 0, 57)), 150)));
+  write(at('src-tauri', 'installer', 'sidebar.bmp'), bmp(pixels(svg(164, 314, markAt(22, 70, 120)), 164)));
 }
 
-/* Favicons. SVG, so one file is sharp at every size and every density; the
-   three-bar cut, because a tab is sixteen pixels. The touch icon is the full
-   mark, because a home screen is not. */
+/* The favicon. SVG, so one file is sharp at every size and every density; the
+   three-bar cut, because a tab is sixteen pixels. */
 write(at('app', 'public', 'favicon.svg'), iconSmall);
-write(at('site', 'public', 'favicon.svg'), iconSmall);
-write(at('site', 'public', 'apple-touch-icon.png'), png(icon, 180));
 
 /* ── Social ── */
 
@@ -266,7 +259,6 @@ write(brand('social', 'og-image.png'), png(read(brand('social', 'og-image.svg'))
 write(brand('social', 'github-social.png'), png(read(brand('social', 'github-social.svg')), 1280));
 // Twice the width GitHub draws it at, so it is sharp on a high-density screen.
 write(brand('social', 'readme-banner.png'), png(read(brand('social', 'readme-banner.svg')), 2560));
-write(at('site', 'public', 'og-image.png'), fs.readFileSync(brand('social', 'og-image.png')));
 // A preview of the mark for the brand guide.
 write(brand('logo', 'cadence-icon.png'), png(icon, 512));
 

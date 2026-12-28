@@ -482,7 +482,7 @@ const COMPONENTS = [
   { name: 'FFmpeg', licence: 'LGPL-3.0' },
   { name: 'libass (JASSUB)', licence: 'LGPL-2.1' },
   { name: 'Tauri', licence: 'MIT, Apache-2.0' },
-  { name: 'Inter, Schibsted Grotesk', licence: 'OFL-1.1' },
+  { name: 'Inter, Alexandria', licence: 'OFL-1.1' },
 ];
 
 /**
@@ -511,11 +511,11 @@ export function AboutPanel() {
   return (
     <div className="px-2.5 pb-2">
       <div className="flex items-center gap-3 py-2">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] border border-line bg-surface-2 shadow-[var(--cd-sheen-strong)]">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] border border-line bg-surface-2">
           <Mark size={30} cut="full" />
         </span>
         <div className="min-w-0">
-          <p className="font-display text-[15px] font-bold tracking-[-0.02em] text-fg">Cadence</p>
+          <p className="text-[15px] font-semibold text-fg">Cadence</p>
           <p className="text-[12px] text-fg-muted">Everything plays.</p>
         </div>
       </div>

@@ -22,7 +22,7 @@
         "center": true,
         "decorations": false,
         "theme": "Dark",
-        "backgroundColor": "#0B0A09",
+        "backgroundColor": "#0E0F11",
         "dragDropEnabled": true,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,MediaSessionService"
       }

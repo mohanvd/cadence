@@ -67,7 +67,7 @@ export function TitleBar() {
       </button>
       <div className="titlebar__controls">
         <button type="button" className="titlebar__btn" onClick={minimise} aria-label="Minimise">
-          <Icon name="minimise" size={15} />
+          <Icon name="minimise" size={10} />
         </button>
         <button
           type="button"
@@ -75,10 +75,10 @@ export function TitleBar() {
           onClick={toggleMaximise}
           aria-label={maximised ? 'Restore' : 'Maximise'}
         >
-          <Icon name={maximised ? 'restore' : 'maximise'} size={12} />
+          <Icon name={maximised ? 'restore' : 'maximise'} size={10} />
         </button>
         <button type="button" className="titlebar__btn titlebar__btn--close" onClick={closeWindow} aria-label="Close">
-          <Icon name="close" size={15} />
+          <Icon name="closeWindow" size={10} />
         </button>
       </div>
     </header>

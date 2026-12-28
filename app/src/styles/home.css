@@ -153,18 +153,17 @@
   height: 64px;
   border-radius: var(--cd-radius-xl);
   background: color-mix(in oklab, var(--color-surface-2) 70%, transparent);
-  box-shadow: var(--cd-sheen-strong), var(--cd-lift-2);
+  box-shadow: none;
   transition:
     transform var(--cd-duration-2) var(--cd-ease),
     box-shadow var(--cd-duration-2) var(--cd-ease);
 }
 
-/* The card answers the pointer and the drag the same way: the mark comes
-   forward and takes the system's one glow. */
+/* The card answers the pointer and the drag the same way. */
 .xn-drop__target:hover .xn-drop__icon,
 .xn-drop--active .xn-drop__icon {
   transform: translateY(-2px);
-  box-shadow: var(--cd-sheen-strong), var(--cd-glow);
+  box-shadow: none;
 }
 
 .xn-drop__title {

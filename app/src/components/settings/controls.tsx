@@ -27,7 +27,7 @@ export function SettingsGroup({
           {title}
         </h3>
       )}
-      <div className="divide-y divide-line/70 overflow-hidden rounded-[14px] border border-line/80 bg-surface-1 shadow-[var(--cd-sheen)]">
+      <div className="divide-y divide-line/70 overflow-hidden rounded-[14px] border border-line/80 bg-surface-1">
         {children}
       </div>
       {footnote && <p className="mt-2 px-1 text-[12px] leading-relaxed text-fg-subtle">{footnote}</p>}
@@ -167,7 +167,7 @@ export function Segmented<T extends string | number>({
             className={cn(
               'rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium whitespace-nowrap transition-colors',
               on
-                ? 'bg-surface-3 text-fg shadow-[var(--cd-sheen-strong),0_1px_2px_oklch(0_0_0/0.3)]'
+                ? 'bg-surface-3 text-fg'
                 : 'text-fg-muted hover:text-fg',
             )}
           >

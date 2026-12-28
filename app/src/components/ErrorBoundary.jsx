@@ -6,13 +6,13 @@ import { isDesktop } from '@/desktop';
    what renders when something has already gone wrong, and the less it depends
    on, the more likely it is to render at all. */
 const ink = {
-  ground: 'var(--cd-bg, #0B0A09)',
-  surface: 'var(--cd-surface-2, #1B1918)',
-  line: 'var(--cd-line-strong, #413F3E)',
-  text: 'var(--cd-text, #F3F1F0)',
-  muted: 'var(--cd-text-muted, #A6A4A3)',
-  accent: 'var(--cd-accent, #F97C3D)',
-  accentInk: 'var(--cd-accent-ink, #0B0A09)',
+  ground: 'var(--cd-bg, #0E0F11)',
+  surface: 'var(--cd-surface-2, #1A1B1F)',
+  line: 'var(--cd-line-strong, #34363C)',
+  text: 'var(--cd-text, #ECEDEF)',
+  muted: 'var(--cd-text-muted, #A0A3AA)',
+  accent: 'var(--cd-accent, #F0EFEA)',
+  accentInk: 'var(--cd-accent-ink, #0E0F11)',
 };
 
 const button = {
@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          fontFamily: "'Inter', system-ui, sans-serif",
+          fontFamily: "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
           gap: '12px',
           padding: '24px',
           textAlign: 'center',
