@@ -90,7 +90,7 @@ export interface SubtitlesApi {
   trackUrl: string | null;
   /**
    * The parsed track, held `hidden` so it maintains `activeCues` without the
-   * browser painting them. Cadence draws the cues itself.
+   * browser painting them. Terso draws the cues itself.
    */
   textTrack: TextTrack | null;
   /** Track name shown in the menu: a filename, or a release name from search. */

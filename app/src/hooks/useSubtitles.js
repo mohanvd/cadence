@@ -116,7 +116,7 @@ export function useSubtitles(videoRef, videoEl = null) {
     video.appendChild(track);
     trackElRef.current = track;
     /* Published as state, because what reads it is a component rather than
-       this hook: the element parses the file and holds the cues, and Cadence
+       this hook: the element parses the file and holds the cues, and Terso
        draws them. */
     setTextTrack(track.track ?? null);
 
@@ -164,7 +164,7 @@ export function useSubtitles(videoRef, videoEl = null) {
    *
    * `hidden` rather than `showing` is the whole arrangement. A hidden track is
    * still parsed and still maintains `activeCues` as the clock runs; what it
-   * does not do is paint. Cadence paints, in an ordinary element over the
+   * does not do is paint. Terso paints, in an ordinary element over the
    * video, which is what buys everything the native rendering cannot be talked
    * into: text that sits above the control bar rather than behind it, a
    * backdrop that is one box behind the whole line, and a right-to-left line

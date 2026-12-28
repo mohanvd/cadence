@@ -132,7 +132,7 @@ const RESCAN_AFTER_MS = 60_000;
 /**
  * Keep the library true without being asked.
  *
- * Folders are looked at when Cadence starts and when it is come back to, which
+ * Folders are looked at when Terso starts and when it is come back to, which
  * is when a file could have been added. Unchanged files are not read again, so
  * an ordinary look costs a walk of the folders and nothing else.
  */

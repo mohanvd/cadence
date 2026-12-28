@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useDiscordStore } from '@/store/discordStore';
-import { discordStatus } from '@/desktop';
+import { discordStatus, openSite } from '@/desktop';
 import { cn } from '@/lib/utils';
 import { useViewStore } from '@/store/viewStore';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
@@ -477,7 +477,7 @@ function PanelFrame({
   );
 }
 
-/** What Cadence is built on, and the terms each part comes under. */
+/** What Terso is built on, and the terms each part comes under. */
 const COMPONENTS = [
   { name: 'FFmpeg', licence: 'LGPL-3.0' },
   { name: 'libass (JASSUB)', licence: 'LGPL-2.1' },
@@ -486,21 +486,19 @@ const COMPONENTS = [
 ];
 
 /**
- * Which Cadence this is, who made it, and what it is made of.
+ * Which Terso this is, who made it, and what it is made of.
  *
  * The version is the first thing a bug report asks for, so it can be copied
  * rather than retyped. The components are listed because two of them are
  * LGPL, and somebody using a program built on them is owed being told so where
- * they can see it, not only in a text file beside the DLLs. The addresses are
- * text rather than links: this window cannot open a browser, and a link that
- * does nothing when pressed is worse than an address that can be read.
+ * they can see it, not only in a text file beside the DLLs.
  */
 export function AboutPanel() {
   const [copied, setCopied] = React.useState(false);
 
   const copyVersion = React.useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(`Cadence ${__APP_VERSION__}`);
+      await navigator.clipboard.writeText(`Terso ${__APP_VERSION__}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -515,7 +513,7 @@ export function AboutPanel() {
           <Mark size={30} cut="full" />
         </span>
         <div className="min-w-0">
-          <p className="text-[15px] font-semibold text-fg">Cadence</p>
+          <p className="text-[15px] font-semibold text-fg">Terso</p>
           <p className="text-[12px] text-fg-muted">Everything plays.</p>
         </div>
       </div>
@@ -528,11 +526,16 @@ export function AboutPanel() {
       </MenuItem>
 
       <p className="mt-2 text-[12px] leading-relaxed text-fg-subtle">
-        Made by Mohanad Tarek, part of Auva. Free to use on every machine you
-        own. Updates arrive on their own and apply the next time you restart.
+        Made by Mohanad Tarek. Free to use on every machine you own. Updates
+        arrive on their own and apply the next time you restart.
       </p>
-      <p className="mt-2 text-[12px] text-fg-muted">cadence.auva.dev</p>
-      <p className="text-[12px] text-fg-muted">github.com/mohanvd/cadence</p>
+      <button
+        type="button"
+        onClick={() => void openSite()}
+        className="mt-2 rounded-[4px] text-[12px] text-fg underline decoration-line-strong underline-offset-4 hover:decoration-current"
+      >
+        terso.mohanadtarek.com
+      </button>
 
       <MenuSeparator />
 
@@ -551,7 +554,7 @@ export function AboutPanel() {
         ))}
       </ul>
       <p className="mt-2 text-[11.5px] leading-relaxed text-fg-subtle">
-        FFmpeg is installed as separate libraries beside Cadence, with its
+        FFmpeg is installed as separate libraries beside Terso, with its
         licence, and can be replaced with a build of your own. Its source is
         at ffmpeg.org.
       </p>

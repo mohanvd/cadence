@@ -91,7 +91,7 @@ export function SubtitleMenu({ features }: { features: PlayerFeatures }) {
               title="Subtitles"
               action={
                 /* Only when there is something in there to change. The
-                   appearance controls apply to cues Cadence draws itself and
+                   appearance controls apply to cues Terso draws itself and
                    to nothing else: a Blu-ray's subtitles were drawn once by
                    the disc, and a script decides its own fonts and colours and
                    positions, so for those two the panel holds only Timing,
@@ -115,7 +115,7 @@ export function SubtitleMenu({ features }: { features: PlayerFeatures }) {
               <MenuItem
                 key={track.id}
                 active={showing && subtitles.sourceId === track.id}
-                // A track Cadence has no reader for is listed all the same.
+                // A track Terso has no reader for is listed all the same.
                 // Hiding it would say the film has no subtitles; this says it
                 // has some that cannot be shown, which is the truth and is
                 // what tells someone to go looking for a file.
@@ -221,7 +221,7 @@ function PanelHeader({
 }
 
 /**
- * Whether the showing track is one Cadence draws, and can therefore restyle.
+ * Whether the showing track is one Terso draws, and can therefore restyle.
  *
  * The other two draw themselves. A Blu-ray's subtitles are pictures the disc
  * already made; a script says what font and colour and place it wants and is

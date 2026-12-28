@@ -70,7 +70,7 @@ const Middle = ({ text, children }: { text: string; children?: React.ReactNode }
 );
 
 const FirstRun = () => (
-  <Middle text="Add a folder and Cadence will keep it in order">
+  <Middle text="Add a folder and Terso will keep it in order">
     <div className="flex gap-2">
       <Button variant="accent" onClick={() => void addFolder()}>Add a folder</Button>
       <Button variant="secondary" onClick={() => void openFile()}>Open a file</Button>

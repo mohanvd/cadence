@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 /**
- * The Cadence mark, drawn in place.
+ * The Terso mark, drawn in place.
  *
  * Five bars, falling evenly from tall to a dot, so their outline is a play
  * triangle. The geometry is the same as the one
@@ -44,7 +44,7 @@ export interface MarkProps extends Omit<React.SVGProps<SVGSVGElement>, 'children
   size?: number;
   /** Three bars instead of five, for small sizes. Chosen by size when unset. */
   cut?: 'full' | 'small';
-  /** Read aloud as "Cadence". Off by default: the mark usually sits beside the name. */
+  /** Read aloud as "Terso". Off by default: the mark usually sits beside the name. */
   label?: boolean;
 }
 
@@ -57,7 +57,7 @@ export function Mark({ size = 24, cut, label = false, ...props }: MarkProps) {
       height={size}
       viewBox="0 0 100 100"
       role={label ? 'img' : undefined}
-      aria-label={label ? 'Cadence' : undefined}
+      aria-label={label ? 'Terso' : undefined}
       aria-hidden={label ? undefined : true}
       {...props}
     >

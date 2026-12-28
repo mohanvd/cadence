@@ -46,7 +46,7 @@ import {
 import { isDesktop, pickFolder } from '@/desktop';
 
 /**
- * Settings: everything Cadence can be told, in one place.
+ * Settings: everything Terso can be told, in one place.
  *
  * It used to be spread across the player's gear menu, which only exists while
  * something is playing, the library's folder dialog, and a dozen choices that
@@ -154,9 +154,9 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
 
   const updateLine =
     updates.status === 'ready'
-      ? `Cadence ${updates.version} is ready. It is installed when you restart.`
+      ? `Terso ${updates.version} is ready. It is installed when you restart.`
       : updates.status === 'downloading'
-        ? `Downloading Cadence ${updates.version}${updates.progress != null ? `, ${Math.round(updates.progress * 100)}%` : ''}.`
+        ? `Downloading Terso ${updates.version}${updates.progress != null ? `, ${Math.round(updates.progress * 100)}%` : ''}.`
         : updates.status === 'checking'
           ? 'Checking for a new version.'
           : updates.status === 'error'
@@ -168,7 +168,7 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
       <SettingsGroup title="Starting up">
         <Row
           label="Open on"
-          description="Which tab the window shows when Cadence starts. A file opened from Explorer always goes straight to the player."
+          description="Which tab the window shows when Terso starts. A file opened from Explorer always goes straight to the player."
           keywords="start launch home files music tab"
           onReset={useResetter('startScreen')}
         >
@@ -187,7 +187,7 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
       {isDesktop() && (
         <SettingsGroup
           title="Updates"
-          footnote="Cadence checks each time it starts, downloads in the background, and installs the update the next time you restart it. Never during a film."
+          footnote="Terso checks each time it starts, downloads in the background, and installs the update the next time you restart it. Never during a film."
         >
           <Row label="Version" description={updateLine} keywords="update upgrade version download">
             {updates.status === 'ready' && (
@@ -202,7 +202,7 @@ function GeneralSection({ updates }: { updates: UpdateInfo }) {
       <SettingsGroup title="Start again">
         <Row
           label="Reset every setting"
-          description="Puts every choice on this screen back the way Cadence ships, appearance included. Your library, playlists and bookmarks are not touched."
+          description="Puts every choice on this screen back the way Terso ships, appearance included. Your library, playlists and bookmarks are not touched."
           keywords="reset defaults factory clear"
         >
           <ConfirmButton
@@ -628,7 +628,7 @@ function LibrarySection() {
   return (
     <SettingsGroup
       title="Folders"
-      footnote="Cadence reads the tags in these folders once and remembers them. Removing a folder forgets what was in it; the files themselves stay where they are."
+      footnote="Terso reads the tags in these folders once and remembers them. Removing a folder forgets what was in it; the files themselves stay where they are."
     >
       <Row
         label="Watched folders"
@@ -863,7 +863,7 @@ function DiscordSection() {
 
 function AboutSection() {
   const query = React.useContext(QueryContext);
-  if (!matches(query, 'about version licence license credits ffmpeg cadence')) return null;
+  if (!matches(query, 'about version licence license credits ffmpeg terso')) return null;
   return (
     <div data-setting-row className="max-w-md rounded-[14px] border border-line/80 bg-surface-1 py-2">
       <AboutPanel />

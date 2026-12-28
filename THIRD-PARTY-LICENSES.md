@@ -1,13 +1,13 @@
 # Third-party licences
 
-Cadence itself is [proprietary](LICENSE). It is distributed with components
+Terso itself is [proprietary](LICENSE). It is distributed with components
 that are not, and those keep their own terms. Where they conflict with
-Cadence's licence, theirs prevail for their own code.
+Terso's licence, theirs prevail for their own code.
 
 ## FFmpeg
 
-Cadence decodes with FFmpeg. It is the only bundled component whose licence
-places obligations on how Cadence is built and shipped, so it is written out in
+Terso decodes with FFmpeg. It is the only bundled component whose licence
+places obligations on how Terso is built and shipped, so it is written out in
 full here.
 
 | | |
@@ -28,7 +28,7 @@ nothing may be added.
 
 - **The library must stay replaceable.** The `shared` build is used, so the
   libraries are separate `.dll` files a user can substitute with their own. A
-  static build would put Cadence's own source under the LGPL's relinking terms.
+  static build would put Terso's own source under the LGPL's relinking terms.
   This is why `scripts/fetch-ffmpeg.mjs` pins the `shared` variant.
 - **The library must not be modified.** It is downloaded from upstream and
   shipped byte-for-byte. Modifying it would mean publishing the modifications.
@@ -38,7 +38,7 @@ nothing may be added.
   as it stays public, which is why the fetch script fails outright if the
   archive carries no licence file.
 - **Reverse engineering for debugging modifications to FFmpeg must stay
-  permitted.** Cadence's licence carves this out of its own restrictions.
+  permitted.** Terso's licence carves this out of its own restrictions.
 - **The corresponding source must be available.** The exact revision is named
   above.
 
@@ -65,7 +65,7 @@ subtitles are drawn by libass compiled to WebAssembly and shipped as
 
 Its SPDX declaration is
 `LGPL-2.1-or-later AND (FTL OR GPL-2.0-or-later) AND MIT AND MIT-Modern-Variant AND ISC AND NTP AND Zlib AND BSL-1.0`.
-The dual term is FreeType, which Cadence takes under the **FTL** rather than
+The dual term is FreeType, which Terso takes under the **FTL** rather than
 the GPL. Nothing GPL is taken.
 
 Version **2.1** here, not 3, so the mobile problem described above does not
@@ -83,7 +83,7 @@ small asset, would turn a loaded library into a linked one.
 | Component | Licence | Notes |
 |-----------|---------|-------|
 | [Tauri](https://tauri.app) | MIT / Apache-2.0 | The desktop shell. |
-| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Microsoft proprietary | Ships with Windows; Cadence does not redistribute it. |
+| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Microsoft proprietary | Ships with Windows; Terso does not redistribute it. |
 | [libass](https://github.com/libass/libass) | ISC | Inside FFmpeg, and inside JASSUB. |
 | [dav1d](https://code.videolan.org/videolan/dav1d), [libvpx](https://www.webmproject.org/code/), [libopus](https://opus-codec.org) | BSD-style | Inside FFmpeg. |
 | [Material Symbols](https://github.com/google/material-design-icons) | Apache-2.0 | The rarer icons in the player, and every icon on the site: the Rounded style, copied as SVG paths into `brand/icons/glyphs.mjs`. |
@@ -91,7 +91,7 @@ small asset, would turn a loaded library into a linked one.
 
 ## Built with
 
-The Rust crates and npm packages Cadence is compiled from are MIT or
+The Rust crates and npm packages Terso is compiled from are MIT or
 Apache-2.0 except where their own manifests say otherwise. They are linked into
 the executable and impose no obligation beyond attribution, which their
 licences travel with in the dependency lockfiles.

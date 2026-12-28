@@ -3,7 +3,7 @@
  *
  * Every capability API the webview offers lies about HEVC on Windows. Measured
  * on a machine with Microsoft's HEVC Video Extension installed, in the webview
- * Cadence actually ships in:
+ * Terso actually ships in:
  *
  *   canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"')  -> "probably"
  *   MediaSource.isTypeSupported(same)                   -> true

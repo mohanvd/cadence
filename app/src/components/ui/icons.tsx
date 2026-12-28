@@ -4,7 +4,7 @@ import { GLYPHS, GLYPH_VIEW_BOX, type GlyphName } from './glyphs';
  * The application's icon vocabulary, in one place.
  *
  * The glyphs are named in `brand/icons/glyphs.mjs` and copied in as
- * `./glyphs.ts` by `npm run brand`: Cadence's own for the frame, the library
+ * `./glyphs.ts` by `npm run brand`: Terso's own for the frame, the library
  * and the transport, and Google's Material Symbols for everything rarer.
  *
  * Two rules:

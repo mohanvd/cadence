@@ -10,7 +10,7 @@
  *
  *   tokens   brand/tokens/tokens.css   ->  app/src/styles/brand-tokens.css
  *                                          brand/tokens/tokens.json
- *   icons    brand/logo/cadence-icon*  ->  src-tauri/icons/*, icon.ico
+ *   icons    brand/logo/terso-icon*  ->  src-tauri/icons/*, icon.ico
  *                                          src-tauri/gen/android/.../mipmap-*
  *                                          src-tauri/installer/{header,sidebar}.bmp
  *                                          app/public/favicon.svg
@@ -134,15 +134,15 @@ write(at('app', 'src', 'styles', 'brand-tokens.css'), generated + tokens);
 
 /* ── Icons ── */
 
-const icon = read(brand('logo', 'cadence-icon.svg'));
-const iconSmall = read(brand('logo', 'cadence-icon-small.svg'));
+const icon = read(brand('logo', 'terso-icon.svg'));
+const iconSmall = read(brand('logo', 'terso-icon-small.svg'));
 
 /* The bulk of the set is Tauri's own generator, which knows the sizes every
    platform asks for. It is run into a scratch directory, and only the files
    this repository already carries are copied back, so a new Tauri that
    generates more does not quietly add a directory nobody asked for. */
 {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'cadence-icons-'));
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'terso-icons-'));
   const source = path.join(scratch, 'icon.png');
   fs.writeFileSync(source, png(icon, 1024));
   execFileSync(process.execPath, [at('node_modules', '@tauri-apps', 'cli', 'tauri.js'), 'icon', source, '-o', scratch], {
@@ -205,7 +205,7 @@ const iconSmall = read(brand('logo', 'cadence-icon-small.svg'));
 
 /* The installer's two bitmaps. The wizard is skipped (see installer.nsi), but
    the uninstaller still shows them, and a stock Tauri image there is the one
-   place left where Cadence would look like somebody else's program. NSIS
+   place left where Terso would look like somebody else's program. NSIS
    wants 24-bit BMP and nothing else. */
 function bmp({ width, height, data }) {
   const row = Math.ceil((width * 3) / 4) * 4;
@@ -260,7 +260,7 @@ write(brand('social', 'github-social.png'), png(read(brand('social', 'github-soc
 // Twice the width GitHub draws it at, so it is sharp on a high-density screen.
 write(brand('social', 'readme-banner.png'), png(read(brand('social', 'readme-banner.svg')), 2560));
 // A preview of the mark for the brand guide.
-write(brand('logo', 'cadence-icon.png'), png(icon, 512));
+write(brand('logo', 'terso-icon.png'), png(icon, 512));
 
 console.log(written.map((file) => `  ${file}`).join('\n'));
 console.log(`\n${written.length} files written.`);

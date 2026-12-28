@@ -18,7 +18,7 @@ import type { PictureCue, PictureTrack, SubtitleScript, SubtitleStyle } from '@/
  * The browser will do this itself, and this exists because of what it will not
  * do while doing it. Native cues are painted inside the video element by the
  * engine, reachable only through `::cue`, which accepts a short list of text
- * properties and no position at all. Three things Cadence wants are on the
+ * properties and no position at all. Three things Terso wants are on the
  * other side of that line: text that steps up out of the way when the control
  * bar appears rather than sitting behind it, one backdrop behind a whole line
  * instead of a separate box behind every fragment the cue happens to be split
@@ -120,7 +120,7 @@ export function SubtitleOverlay({
  * what a karaoke line is written in.
  *
  * None of that survives a conversion to WebVTT, which has no position and no
- * colours, so Cadence used to keep the sentences and quietly lose the rest,
+ * colours, so Terso used to keep the sentences and quietly lose the rest,
  * a sign painted on a wall arrived as a caption underneath the picture with no
  * indication of what it was labelling.
  *

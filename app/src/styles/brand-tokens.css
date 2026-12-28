@@ -2,7 +2,7 @@
    not this one: this one is overwritten. */
 
 /**
- * Cadence design tokens.
+ * Terso design tokens.
  *
  * The one place a colour, a size, a duration or a typeface is written down.
  * `npm run brand` copies this file into the player, never the other way round.
@@ -12,7 +12,7 @@
  * are never used by a component directly. Roles say what a value is for
  * (`--cd-surface-2`, `--cd-text-muted`) and are the only thing components read.
  *
- * These are the values Cadence ships with: the Midnight background and the
+ * These are the values Terso ships with: the Midnight background and the
  * Bone accent. The other backgrounds and accents a viewer can choose in
  * Settings rewrite the roles, in `app/src/store/appearanceStore.ts`.
  */

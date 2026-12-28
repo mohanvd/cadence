@@ -45,7 +45,7 @@ src-tauri/ffmpeg/
 src-tauri/.ffmpeg-download/
 
 # Updater signing keys. The private key is the one secret that cannot be
-# rotated quietly: every installed copy of Cadence has the matching public key
+# rotated quietly: every installed copy of Terso has the matching public key
 # compiled into it, so losing control of this file means losing the update
 # channel for everyone already running it. It belongs outside the repository;
 # this pattern is only here to catch a stray copy.

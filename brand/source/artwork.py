@@ -1,5 +1,5 @@
 """
-The Cadence artwork, drawn from numbers.
+The Terso artwork, drawn from numbers.
 
 Every vector file in `brand/logo/` and `brand/social/` is written by this
 script, and nothing in those directories is edited by hand. The mark is
@@ -103,7 +103,7 @@ def draw_bars(rects, fill: str) -> str:
         for x, y, w, h in rects)
 
 
-def document(width, height, body, defs='', title='Cadence'):
+def document(width, height, body, defs='', title='Terso'):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:g}" height="{height:g}" '
             f'viewBox="0 0 {width:g} {height:g}" role="img" aria-label="{title}">'
             f'<title>{title}</title>'
@@ -175,7 +175,7 @@ def setline(text: str, path: str, size: float, x: float = 0, baseline: float = 0
     return Line(pen.getCommands(), advance * scale, os2.sCapHeight * scale, os2.sxHeight * scale)
 
 
-WORD = dict(text='Cadence', path=DISPLAY, wght=600, tracking=-0.02)
+WORD = dict(text='Terso', path=DISPLAY, wght=600, tracking=-0.02)
 
 
 def lockup(cap_px: float, x: float, baseline: float, ink: str) -> tuple[str, float]:
@@ -205,7 +205,7 @@ def wordmark_file(ink='currentColor') -> str:
     # The descender-free word sits on its baseline; the box runs cap to baseline.
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{line.width + 2 * pad:.0f}" '
             f'height="{line.cap + 2 * pad:.0f}" viewBox="{-pad} {top:.2f} {line.width + 2 * pad:.2f} '
-            f'{line.cap + 2 * pad:.2f}" role="img" aria-label="Cadence"><title>Cadence</title>'
+            f'{line.cap + 2 * pad:.2f}" role="img" aria-label="Terso"><title>Terso</title>'
             f'<path d="{line.d}" fill="{ink}"/></svg>\n')
 
 
@@ -242,7 +242,7 @@ def field(width, height, mark_box, mark_cx, mark_cy):
             + draw_bars(bars(FULL, mark_box, mark_cx, mark_cy), INK_900))
 
 
-def card(width, height, *, headline_px, sub_px, left, title='Cadence'):
+def card(width, height, *, headline_px, sub_px, left, title='Terso'):
     """A social card: lockup, the line, the description, the formats."""
     fbody = field(width, height, height * 1.25, width - height * 0.16, height * 0.5)
     cap = headline_px * 0.30
@@ -283,16 +283,16 @@ def write(directory, name, content):
 
 
 if __name__ == '__main__':
-    write(LOGO, 'cadence-mark.svg', mark_file(FULL, BONE))
-    write(LOGO, 'cadence-mark-small.svg', mark_file(SMALL, BONE))
-    write(LOGO, 'cadence-mark-mono.svg', mark_file(FULL, 'currentColor'))
-    write(LOGO, 'cadence-mark-small-mono.svg', mark_file(SMALL, 'currentColor'))
-    write(LOGO, 'cadence-wordmark.svg', wordmark_file())
-    write(LOGO, 'cadence-lockup-dark.svg', lockup_file(BONE))
-    write(LOGO, 'cadence-lockup-light.svg', lockup_file(INK_950))
-    write(LOGO, 'cadence-icon.svg', icon_file(FULL, 0.52))
+    write(LOGO, 'terso-mark.svg', mark_file(FULL, BONE))
+    write(LOGO, 'terso-mark-small.svg', mark_file(SMALL, BONE))
+    write(LOGO, 'terso-mark-mono.svg', mark_file(FULL, 'currentColor'))
+    write(LOGO, 'terso-mark-small-mono.svg', mark_file(SMALL, 'currentColor'))
+    write(LOGO, 'terso-wordmark.svg', wordmark_file())
+    write(LOGO, 'terso-lockup-dark.svg', lockup_file(BONE))
+    write(LOGO, 'terso-lockup-light.svg', lockup_file(INK_950))
+    write(LOGO, 'terso-icon.svg', icon_file(FULL, 0.52))
     # For 32px and under: the three-bar cut, drawn a little larger.
-    write(LOGO, 'cadence-icon-small.svg', icon_file(SMALL, 0.60))
+    write(LOGO, 'terso-icon-small.svg', icon_file(SMALL, 0.60))
     write(SOCIAL, 'og-image.svg', card(1200, 630, headline_px=96, sub_px=30, left=84))
     write(SOCIAL, 'github-social.svg', card(1280, 640, headline_px=100, sub_px=31, left=92))
     write(SOCIAL, 'readme-banner.svg', banner(1280, 360))

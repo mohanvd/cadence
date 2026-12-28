@@ -1,6 +1,6 @@
-# Building Cadence
+# Building Terso
 
-Notes for working on Cadence itself, here so that a machine set up from
+Notes for working on Terso itself, here so that a machine set up from
 scratch, or a decision made a year ago, does not have to be reconstructed from
 memory.
 
@@ -49,7 +49,7 @@ CI runs all four. It is quicker to find out locally.
 `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`. The changelog is
 written from them, so the subject line is read by people, not just by tooling.
 
-## What Cadence is
+## What Terso is
 
 A narrow shape, kept deliberately. These are the rules a feature is measured
 against, and they are worth rereading before adding one.

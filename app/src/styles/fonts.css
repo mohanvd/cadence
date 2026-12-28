@@ -1,7 +1,7 @@
 /**
  * The two faces the interface uses, served from disk.
  *
- * These were loaded from Google's CDN until Cadence became a desktop
+ * These were loaded from Google's CDN until Terso became a desktop
  * application, at which point a network round trip on every cold start stopped
  * being merely wasteful and became a correctness problem: a player that opens
  * files from a local disk has no reason to need an internet connection, and

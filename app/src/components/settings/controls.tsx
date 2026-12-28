@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 /**
  * The few controls the Settings screen is built from.
  *
- * Deliberately few. Every setting in Cadence is one of four things: on or off,
+ * Deliberately few. Every setting in Terso is one of four things: on or off,
  * one of a handful, a value along a range, or an action. A screen with four
  * kinds of control is a screen whose every row can be read the same way.
  */

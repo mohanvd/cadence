@@ -3,6 +3,6 @@ contact_links:
   - name: Report a security problem
     url: https://github.com/mohanvd/cadence/security/policy
     about: Privately, by email, not here. An issue is public from the moment it is opened.
-  - name: Download Cadence
+  - name: Download Terso
     url: https://terso.mohanadtarek.com
-    about: The installer, and what Cadence does.
+    about: The installer, and what Terso does.

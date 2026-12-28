@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="logo/cadence-icon.png" width="128" alt="">
+  <img src="logo/terso-icon.png" width="128" alt="">
 </p>
 
-# The Cadence brand
+# The Terso brand
 
-What Cadence looks like, why, and where each piece of it lives. This directory
+What Terso looks like, why, and where each piece of it lives. This directory
 is the master copy of all of it; everything else in the repository that carries
 the brand has a copy made from here by `npm run brand`.
 
@@ -13,22 +13,21 @@ own copies, and nothing here is written into `site/` until it is redone.
 
 ## The idea
 
-**Everything plays.** Cadence opens the file that other players hand back,
+**Everything plays.** Terso opens the file that other players hand back,
 keeps a music library in the same window, and gets out of the way of both.
 The brand has the same job: be recognisable at sixteen pixels, and then be
 quiet.
 
-In music, a *cadence* is how a phrase resolves: the beats that fall away into
-the end of a line. The mark is exactly that, five beats falling away, and their
-outline is the play button. One reading for people who think in music, one for
+The mark is a phrase of music resolving, five beats falling away into the end of
+a line, and their outline is the play button. One reading for people who think in music, one for
 people who think in buttons, and both are true.
 
 ## The mark
 
 <p>
-  <img src="logo/cadence-mark.svg" width="96" alt="The Cadence mark">
+  <img src="logo/terso-mark.svg" width="96" alt="The Terso mark">
   &nbsp;&nbsp;
-  <img src="logo/cadence-mark-small.svg" width="96" alt="The Cadence mark, small cut">
+  <img src="logo/terso-mark-small.svg" width="96" alt="The Terso mark, small cut">
 </p>
 
 Five rounded bars, falling evenly from tall to a true dot, so their ends trace
@@ -62,25 +61,31 @@ its height, or 60% in the small cut, sitting about 3% right of the middle.
 
 ## The name
 
-<img src="logo/cadence-lockup-dark.svg" height="56" alt="Cadence">
+<img src="logo/terso-lockup-dark.svg" height="56" alt="Terso">
 
-*Cadence* is set in **Alexandria SemiBold**, tracked in by 2%. In the
+*Terso* is set in **Alexandria SemiBold**, tracked in by 2%. In the
 lockup the tallest bar is 1.3 cap heights, centred on the capitals, with 0.42
 cap heights between mark and name. In running text the name is always written
-*Cadence*: capital C, never in capitals, never "cadence".
+*Terso*: capital T, never in capitals, never "terso".
+
+In Arabic the name is **ترسو**, in Alexandria too, which carries both scripts.
+
+The player was called Cadence until version 0.10.2. That name stays in the places
+nobody reads and an update depends on: the application's identifier, its saved
+settings, its file classes, its registry keys and folder, and this repository.
 
 The words are converted to outlines in every logo file, so they render the same
 on a machine without the font, including on GitHub.
 
 ## Icons
 
-<img src="icons/preview.svg" alt="Every Cadence icon, named." width="100%">
+<img src="icons/preview.svg" alt="Every Terso icon, named." width="100%">
 
 Every icon the player shows comes from one set:
 [`icons/glyphs.mjs`](icons/glyphs.mjs).
 
 - **Ours, where it is seen most.** The frame, the library and the transport
-  wear glyphs drawn for Cadence: a 20 grid, a 1.6 line, round ends.
+  wear glyphs drawn for Terso: a 20 grid, a 1.6 line, round ends.
 - **Google's for the rest.** The rarer ones are
   [Material Symbols](https://fonts.google.com/icons), Rounded, at weight 400,
   grade 0 and optical size 24, whose line is the same weight.
@@ -98,14 +103,14 @@ above. To add one, put it in `glyphs.mjs`, run the script, and use it by name.
 
 | File | What it is |
 |---|---|
-| `logo/cadence-icon.svg` | The application icon: ink bars on a bone tile. 1024 square. |
-| `logo/cadence-icon-small.svg` | The same at 32px and under, in the small cut. |
-| `logo/cadence-mark.svg` | The mark alone, in bone. |
-| `logo/cadence-mark-small.svg` | The small cut, in bone. |
-| `logo/cadence-mark-mono.svg`, `-small-mono.svg` | One colour: `currentColor`, so it takes the colour of whatever it sits in. |
-| `logo/cadence-wordmark.svg` | The name alone, `currentColor`. |
-| `logo/cadence-lockup-dark.svg` | Mark and name, for dark grounds. |
-| `logo/cadence-lockup-light.svg` | Mark and name, for light grounds. |
+| `logo/terso-icon.svg` | The application icon: ink bars on a bone tile. 1024 square. |
+| `logo/terso-icon-small.svg` | The same at 32px and under, in the small cut. |
+| `logo/terso-mark.svg` | The mark alone, in bone. |
+| `logo/terso-mark-small.svg` | The small cut, in bone. |
+| `logo/terso-mark-mono.svg`, `-small-mono.svg` | One colour: `currentColor`, so it takes the colour of whatever it sits in. |
+| `logo/terso-wordmark.svg` | The name alone, `currentColor`. |
+| `logo/terso-lockup-dark.svg` | Mark and name, for dark grounds. |
+| `logo/terso-lockup-light.svg` | Mark and name, for light grounds. |
 | `social/og-image.*` | A link preview, 1200 × 630. The site still serves its older one. |
 | `social/github-social.*` | The repository's social preview, 1280 × 640. |
 | `social/readme-banner.*` | The banner at the top of the README. |

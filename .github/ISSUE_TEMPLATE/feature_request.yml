@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Cadence should do.
+description: Suggest something Terso should do.
 labels: ['enhancement']
 body:
   - type: textarea

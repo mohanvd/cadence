@@ -39,14 +39,14 @@ export async function setWindowFullscreen(full: boolean): Promise<void> {
 }
 
 /**
- * The file Cadence was started with, once.
+ * The file Terso was started with, once.
  *
  * Null on every later call, so reloading the page does not reopen a file that
  * has since been closed.
  */
 export const takeLaunchFile = (): Promise<string | null> => ask('take_launch_file', null);
 
-/** A file opened from Explorer while Cadence was already running. */
+/** A file opened from Explorer while Terso was already running. */
 export const onOpenFile = (handler: (path: string) => void): (() => void) =>
   on<string>('cadence://open-file', handler);
 

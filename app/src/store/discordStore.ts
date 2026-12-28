@@ -15,7 +15,7 @@ import { setDiscordPresence } from '@/desktop';
  * song title says what somebody has taste for. A file name says what they are
  * watching alone at one in the morning, and people who would happily show the
  * first are not being inconsistent when they refuse the second. With titles
- * off, the card still says Cadence is open and playing something, which is the
+ * off, the card still says Terso is open and playing something, which is the
  * part that is fun to share, and stops there.
  */
 

@@ -1,4 +1,4 @@
-//! Cadence's shell: the window, the files on disk and the decoder behind it.
+//! Terso's shell: the window, the files on disk and the decoder behind it.
 //!
 //! What the page may ask for is in `commands`; the rest is what answers.
 
@@ -28,9 +28,9 @@ mod tags;
 
 use commands::media::{MediaState, Pipeline};
 
-/// The file Cadence was asked to open at launch, if any.
+/// The file Terso was asked to open at launch, if any.
 ///
-/// Double-clicking a video, or "Open with → Cadence", starts the process with
+/// Double-clicking a video, or "Open with → Terso", starts the process with
 /// the path as a plain argv entry. That happens long before the webview exists,
 /// so the path is parked here and the frontend collects it once it is ready.
 struct PendingOpen(Mutex<Option<String>>);
@@ -148,7 +148,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
         // A second launch is someone double-clicking another video while
-        // Cadence is already open. Opening a second window there would be
+        // Terso is already open. Opening a second window there would be
         // wrong. Hand the path to the running window and raise it instead.
         if let Some(path) = file_from_args(&argv) {
             let _ = app.emit("cadence://open-file", path);
@@ -213,6 +213,7 @@ pub fn run() {
             fingerprint::file_is_gone,
             files::folder_playlist,
             files::reveal,
+            files::open_site,
             #[cfg(windows)]
             now_playing,
             #[cfg(windows)]
@@ -267,7 +268,7 @@ pub fn run() {
                 let settled = match started {
                     Ok(media) => Pipeline::Ready(media),
                     Err(err) => {
-                        eprintln!("Cadence: no playback pipeline ({err})");
+                        eprintln!("Terso: no playback pipeline ({err})");
                         Pipeline::Unavailable
                     }
                 };
@@ -285,5 +286,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Cadence");
+        .expect("error while running Terso");
 }

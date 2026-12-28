@@ -50,6 +50,9 @@ export const fileFingerprint = (path: string): Promise<string | null> =>
 /** Whether a file was deleted or moved. False when its drive is not there to ask. */
 export const fileIsGone = (path: string): Promise<boolean> => ask('file_is_gone', false, { path });
 
+/** Open terso.mohanadtarek.com in the person's own browser. */
+export const openSite = (): Promise<void> => ask('open_site', undefined);
+
 /** Show a file in Explorer, selected. False when it is no longer there. */
 export async function revealFile(path: string): Promise<boolean> {
   try {

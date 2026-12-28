@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { DEFAULT_SUBTITLE_STYLE, sanitizeSubtitleStyle, type SubtitleStyle } from '@/lib/subtitleStyle';
 
 /**
- * Every preference Cadence keeps, in one place.
+ * Every preference Terso keeps, in one place.
  *
  * These used to live in ten storage keys, each read and written by the hook
  * that used it. That worked while the only way to change a preference was the

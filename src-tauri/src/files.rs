@@ -182,6 +182,26 @@ pub fn reveal(path: String) -> Result<(), String> {
     Err("only Windows knows how to do this".into())
 }
 
+/// Where the player lives on the web, and where its Discord button goes.
+pub const SITE: &str = "https://terso.mohanadtarek.com";
+
+/// Open the site in the person's own browser.
+///
+/// This address and no other: the page cannot name one, so nothing that gets
+/// into the page can send somebody anywhere.
+#[tauri::command]
+pub fn open_site() -> Result<(), String> {
+    #[cfg(windows)]
+    return std::process::Command::new("explorer.exe")
+        .arg(SITE)
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| err.to_string());
+
+    #[cfg(not(windows))]
+    Err("only Windows knows how to do this".into())
+}
+
 /// Whether a file is still where the page last saw it.
 ///
 /// Asked after a failure rather than before an attempt. The browser reports a

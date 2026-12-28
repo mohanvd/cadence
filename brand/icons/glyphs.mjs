@@ -1,13 +1,13 @@
 /**
- * The Cadence icon set.
+ * The Terso icon set.
  *
  * Every icon the player draws. `npm run brand` writes this set into it and
  * renders a preview of it into the brand guide; nothing else draws an icon.
  *
- * The frame, the library and the transport wear Cadence's own glyphs, drawn on
+ * The frame, the library and the transport wear Terso's own glyphs, drawn on
  * a 20 grid with a 1.6 line and round ends. Everything rarer is one of Google's
  * Material Symbols, whose line is the same weight, under the Apache License 2.0:
- * the Rounded style at weight 400, grade 0 and optical size 24. Cadence names
+ * the Rounded style at weight 400, grade 0 and optical size 24. Terso names
  * each one for what it does in the player, and the comment beside it gives the
  * name Google knows it by.
  *
@@ -32,7 +32,7 @@
 /** The grid every glyph is drawn on. */
 export const GLYPH_VIEW_BOX = '0 -960 960 960';
 
-/* Cadence's own glyphs keep the numbers they were drawn with, and are scaled
+/* Terso's own glyphs keep the numbers they were drawn with, and are scaled
    onto the same grid here, so one viewBox serves the whole set. */
 
 /** Drawn as a line, on a 20 grid. */

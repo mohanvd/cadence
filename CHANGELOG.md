@@ -1,6 +1,7 @@
 # Changelog
 
-All notable changes to Cadence are recorded here.
+All notable changes to Terso are recorded here. It was called Cadence up to
+0.10.2, and the entries for those versions keep the name.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -9,6 +10,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Cadence is now Terso**, ترسو in Arabic. It updates in place: the library,
+  playlists, positions, bookmarks, settings and file types are all where they
+  were, and a Cadence shortcut on the desktop or in the Start menu becomes a
+  Terso one. The mark and the icon are the same.
 - **A new look.** Black, grey and bone, with the interface in Windows' own
   typeface and titles in Alexandria, which also draws Arabic. The mark, the
   icon and the icons in the window are redrawn to match.
@@ -43,7 +48,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- **A file that is renamed or moved keeps its place and its bookmarks.** Cadence
+- **A file that is renamed or moved keeps its place and its bookmarks.** Terso
   knows it again by its contents. A copy starts fresh, and a file on a drive that
   is unplugged keeps what it had.
 - Space presses the button that was reached with Tab, where it used to play or

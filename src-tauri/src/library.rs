@@ -23,7 +23,7 @@ const SKIPPED: &[&str] = &["$recycle.bin", "system volume information", "node_mo
 /// Deep enough for any arrangement of music, and an end to any cycle.
 const DEPTH: usize = 12;
 
-/// Not a limit anybody should meet. It is here so that pointing Cadence at a
+/// Not a limit anybody should meet. It is here so that pointing Terso at a
 /// whole drive is found out in a minute rather than an hour.
 const LIMIT: usize = 100_000;
 
@@ -541,7 +541,7 @@ impl Library {
     /// that cannot be saved is still a library until the window closes.
     fn write(&self, index: &Index) {
         if let Err(err) = store::save(&self.file, index) {
-            eprintln!("Cadence: {err}");
+            eprintln!("Terso: {err}");
         }
     }
 }

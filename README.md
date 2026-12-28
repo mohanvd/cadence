@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://terso.mohanadtarek.com">
-    <img src="brand/social/readme-banner.png" alt="Cadence. Everything plays. A keyboard-first media player for Windows." width="100%">
+    <img src="brand/social/readme-banner.png" alt="Terso. Everything plays. A keyboard-first media player for Windows." width="100%">
   </a>
 </p>
 
@@ -23,7 +23,7 @@
 
 <br>
 
-**Cadence** is a keyboard-first media player for Windows. It carries its own
+**Terso** (ترسو) is a keyboard-first media player for Windows. It carries its own
 decoder, so the MKV that stalls everywhere else plays here, and it keeps your
 music library in the same quiet window.
 
@@ -31,7 +31,7 @@ No account, no administrator rights, no telemetry. Files are read from disk
 and never leave it.
 
 <p align="center">
-  <img src="brand/screenshots/home.png" alt="The Cadence window, ready for a file to be dropped on it." width="100%">
+  <img src="brand/screenshots/home.png" alt="The Terso window: the library down the left, and what to go on with on the page." width="100%">
 </p>
 
 ## Install
@@ -39,10 +39,10 @@ and never leave it.
 Download it from [terso.mohanadtarek.com](https://terso.mohanadtarek.com) and run it.
 No administrator rights are required.
 
-Cadence updates itself: new releases are downloaded in the background and
+Terso updates itself: new releases are downloaded in the background and
 applied the next time you restart it. To make it the player for a kind of file,
 right-click one, choose **Open with** > **Choose another app**, pick
-**Cadence** and tick **Always**. Windows reserves that choice for you, so an
+**Terso** and tick **Always**. Windows reserves that choice for you, so an
 installer is not allowed to make it.
 
 ## What it does
@@ -128,7 +128,7 @@ read it against when the two disagree.
 
 ## Building from source
 
-Cadence is a [Tauri](https://tauri.app) application: a React interface in a
+Terso is a [Tauri](https://tauri.app) application: a React interface in a
 native window, with the shell written in Rust.
 
 You will need [Node.js](https://nodejs.org) 22 or newer, the
@@ -151,7 +151,7 @@ shell.
 
 Six things are worth knowing, because none of them has anywhere to say so:
 
-- Cadence plays what it plays because FFmpeg is bundled with it. The binaries
+- Terso plays what it plays because FFmpeg is bundled with it. The binaries
   are not in the repository: they are 138MB of somebody else's build output and
   go stale the moment upstream fixes a decoder, so `npm run fetch:ffmpeg`
   downloads a pinned LGPL build into `src-tauri/ffmpeg/`. The bundler treats
@@ -170,9 +170,10 @@ Six things are worth knowing, because none of them has anywhere to say so:
   than a number. That file is the only place a version is written, so the
   installer, the update manifest and what the app reports cannot drift apart.
 - `src-tauri/installer/installer.nsi` is Tauri's own NSIS template, pinned to
-  the CLI version, with three changes: the wizard is skipped, the player is
-  started afterwards, and file types are registered under Cadence's own class
-  names with an "Open with" entry rather than through Tauri's `APP_ASSOCIATE`.
+  the CLI version, with four changes: the wizard is skipped, the player is
+  started afterwards, file types are registered under class names of its own with
+  an "Open with" entry rather than through Tauri's `APP_ASSOCIATE`, and the folder
+  and registry keys keep the name Cadence, so that it upgrades in place.
   Each is commented in place. It has to be re-pinned when the CLI is upgraded.
 - The updater runs that same installer with `/P /R /UPDATE`. Anything done to
   the template has to leave those working. The `Installer` workflow proves the
@@ -190,7 +191,7 @@ Six things are worth knowing, because none of them has anywhere to say so:
 
 Releases are cut from tags. Pushing a `v*` tag builds the installer, signs it,
 and opens a draft release with the update manifest attached; publishing that
-draft is what delivers the update to everyone already running Cadence.
+draft is what delivers the update to everyone already running Terso.
 
 `package.json` is the only place a version number is written: the installer and
 the version the interface reports are both read from it.
@@ -210,25 +211,31 @@ through the site:
 
 | Address | Redirects to | Who asks for it |
 |---|---|---|
-| `terso.mohanadtarek.com/download` | `Cadence-Setup.exe` on the latest release | the download button |
+| `terso.mohanadtarek.com/download` | `Cadence-Setup.exe` on the latest release, which is the same file as `Terso-Setup.exe` | the download button |
 | `terso.mohanadtarek.com/latest.json` | the update manifest on the latest release | the updater |
+
+The player was called Cadence up to 0.10.2. This repository, the folder it is
+installed in and everything it saves keep that name, so that an update finds what
+is already there. See [brand/README.md](brand/README.md).
 
 Both also answer at `cadence.auva.dev`, where the site used to live, and always
 have to: every copy up to 0.10.2 asks for its updates there and nowhere else.
+Later ones ask `terso.mohanadtarek.com` and then this repository's latest release.
 Everything else there, and at `cadence.mohanadtarek.com`, redirects to the new
 address.
 
 They are ordinary redirects in `site/vercel.json`. This indirection is not
 decoration. `latest.json`'s address is compiled into every binary ever shipped
 and can never be changed retroactively, so it has to name something we will own
-for as long as Cadence exists. The files have moved twice already, out of this
+for as long as Terso exists. The files have moved twice already, out of this
 repository and back into it, and the second move was one line of `vercel.json`
 because of this; it must never again be a new build.
 
-The workflow uploads the installer twice: once under the bundler's own name,
-`Cadence_<version>_x64-setup.exe`, which is what the update manifest points at,
-and once as `Cadence-Setup.exe`, which is what the redirect above resolves to.
-The second exists because a link cannot name a filename that changes every
+The workflow uploads the installer three times: under the bundler's own name,
+`Terso_<version>_x64-setup.exe`, which is what the update manifest points at, as
+`Terso-Setup.exe`, and as `Cadence-Setup.exe`, which is what the redirect above
+resolves to and what the installer test upgrades from.
+The fixed names exist because a link cannot name a filename that changes every
 release.
 
 ### Secrets
@@ -250,7 +257,7 @@ tokens beside it.
 
 ## Licence
 
-Cadence is proprietary. The source is here to be read, and the licence is not
+Terso is proprietary. The source is here to be read, and the licence is not
 an open-source one: see [LICENSE](LICENSE) for what it does and does not grant.
 
 It is built on components that are not, and two of them, FFmpeg and JASSUB,
