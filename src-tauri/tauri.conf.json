@@ -29,7 +29,19 @@
       }
     ],
     "security": {
-      "csp": null,
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
+        "worker-src": "'self'",
+        "style-src": "'self'",
+        "font-src": "'self'",
+        "img-src": "'self' data: http://127.0.0.1:* http://asset.localhost",
+        "media-src": "blob: http: https:",
+        "connect-src": "http://ipc.localhost http://asset.localhost http://127.0.0.1:* https://musicbrainz.org https://coverartarchive.org https://archive.org https://*.archive.org https://itunes.apple.com",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'"
+      },
       "assetProtocol": {
         "enable": true,
         "scope": ["**"]
