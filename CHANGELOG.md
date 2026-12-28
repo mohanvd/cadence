@@ -61,6 +61,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stop. Speed is one click, and each course keeps its own.
 - A part of a lesson can be looped.
 - Subtitles dropped on the window go to the film that is open.
+- **Subtitle files beside a film are found.** Those that start with the film's
+  name, like `Film.ar.srt`, are listed by language under Subtitles and audio.
+  None is switched on until you choose it.
 - **One queue.** A folder and a list chosen in the library now play through the
   same queue, so next, previous, shuffle and repeat always mean the same thing.
 - Bookmarks are copied to the clipboard as text. The Markdown export has gone.

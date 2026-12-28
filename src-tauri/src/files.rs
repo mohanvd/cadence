@@ -13,6 +13,8 @@ pub const AUDIO: &[&str] = &[
     "wv", "mka",
 ];
 
+pub const SUBTITLES: &[&str] = &["srt", "vtt", "ass", "ssa"];
+
 /// By name and not by contents: this is asked of whole folders, and opening
 /// every file in one to find out would cost far more than being wrong about a
 /// stray.
@@ -144,6 +146,61 @@ pub fn folder_playlist(path: String) -> Vec<String> {
     });
 
     playable
+        .into_iter()
+        .map(|file| file.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Whether a file called `name` goes with a film called `film`, both without
+/// their extensions and in lower case.
+///
+/// What follows the film's name has to be set apart from it, or the subtitles
+/// of "Episode 10" would be offered to "Episode 1".
+fn goes_with(film: &str, name: &str) -> bool {
+    !film.is_empty()
+        && name
+            .strip_prefix(film)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '_', '-', ' ', '(', '[']))
+}
+
+/// The subtitle files beside a film that are named after it, in reading order.
+///
+/// `Film.srt`, `Film.ar.srt` and `Film.en.ass` go with `Film.mkv`. One that
+/// also fits a longer name in the folder belongs to that film instead: with
+/// `Film.mkv` beside `Film 2.mkv`, `Film 2.srt` is only the second one's.
+#[tauri::command(async)]
+pub fn subtitles_beside(path: String) -> Vec<String> {
+    let stem = |file: &Path| {
+        file.file_stem()
+            .map(|stem| stem.to_string_lossy().to_lowercase())
+            .unwrap_or_default()
+    };
+
+    let file = Path::new(&path);
+    let film = stem(file);
+    let Some(Ok(entries)) = file.parent().map(std::fs::read_dir) else {
+        return Vec::new();
+    };
+
+    let beside: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+    let longer: Vec<String> = beside
+        .iter()
+        .filter(|other| is_video(other))
+        .map(|other| stem(other))
+        .filter(|other| *other != film && goes_with(&film, other))
+        .collect();
+
+    let mut found: Vec<PathBuf> = beside
+        .into_iter()
+        .filter(|candidate| has_extension(candidate, SUBTITLES) && candidate.is_file())
+        .filter(|candidate| {
+            let name = stem(candidate);
+            goes_with(&film, &name) && !longer.iter().any(|other| goes_with(other, &name))
+        })
+        .collect();
+    found.sort_by(|a, b| natural_order(&name_of(a), &name_of(b)));
+
+    found
         .into_iter()
         .map(|file| file.to_string_lossy().into_owned())
         .collect()
@@ -340,6 +397,98 @@ mod tests {
     #[test]
     fn something_unreadable_offers_no_queue() {
         assert!(super::folder_playlist(String::new()).is_empty());
+    }
+
+    /// The subtitles offered for `film` in a folder holding `files`.
+    fn beside(label: &str, film: &str, files: &[&str]) -> Vec<String> {
+        let folder = std::env::temp_dir().join(format!(
+            "cadence-subtitles-{label}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in files {
+            std::fs::write(folder.join(name), b"").unwrap();
+        }
+        let found = super::subtitles_beside(folder.join(film).to_string_lossy().into_owned());
+        std::fs::remove_dir_all(&folder).ok();
+        found
+            .iter()
+            .map(|path| super::name_of(Path::new(path)))
+            .collect()
+    }
+
+    #[test]
+    fn subtitles_named_after_the_film_are_found() {
+        let found = beside(
+            "named",
+            "Film.mkv",
+            &[
+                "Film.mkv",
+                "Film.srt",
+                "Film.ar.srt",
+                "film.EN.ASS",
+                "Film_fr.vtt",
+                "Film.de.ssa",
+                "Film.txt",
+                "Film.jpg",
+                "Filmography.srt",
+                "Other.srt",
+            ],
+        );
+        assert_eq!(
+            found,
+            [
+                "Film.ar.srt",
+                "Film.de.ssa",
+                "Film.srt",
+                "Film_fr.vtt",
+                "film.EN.ASS"
+            ]
+        );
+    }
+
+    #[test]
+    fn arabic_names_match_like_any_other() {
+        let found = beside(
+            "arabic",
+            "الفيلم الأول.mkv",
+            &[
+                "الفيلم الأول.mkv",
+                "الفيلم الأول.srt",
+                "الفيلم الأول.ar.srt",
+                "الفيلم الأول.عربي.ass",
+                "الفيلم الثاني.srt",
+            ],
+        );
+        assert_eq!(found.len(), 3);
+        assert!(found.iter().all(|name| name.starts_with("الفيلم الأول")));
+    }
+
+    /// Neither a longer number nor a longer title is the same film.
+    #[test]
+    fn another_films_subtitles_are_left_to_it() {
+        let files = [
+            "Episode 1.mkv",
+            "Episode 1.srt",
+            "Episode 10.mkv",
+            "Episode 10.srt",
+        ];
+        assert_eq!(
+            beside("episode", "Episode 1.mkv", &files),
+            ["Episode 1.srt"]
+        );
+
+        let files = ["Film.mkv", "Film.en.srt", "Film 2.mkv", "Film 2.en.srt"];
+        assert_eq!(beside("first", "Film.mkv", &files), ["Film.en.srt"]);
+        assert_eq!(beside("second", "Film 2.mkv", &files), ["Film 2.en.srt"]);
+    }
+
+    #[test]
+    fn something_unreadable_has_no_subtitles() {
+        assert!(super::subtitles_beside(String::new()).is_empty());
     }
 
     #[test]

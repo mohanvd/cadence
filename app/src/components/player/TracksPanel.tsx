@@ -7,6 +7,7 @@ import type { SubtitleStyle } from '@/hooks';
 import { SUBTITLE_OPTIONS } from '@/hooks/useSubtitles';
 import { soundFacts } from '@/lib/facts';
 import { describeTrack } from '@/lib/format';
+import { nameOf as nameOfFile } from '@/lib/identity';
 import { cn } from '@/lib/utils';
 import { usePlayerActions, useTrackState } from '@/store/playerStore';
 
@@ -145,7 +146,7 @@ function kindOf(track: MediaTrack): string {
 }
 
 function Tracks({ features, onLook }: { features: PlayerFeatures; onLook: () => void }) {
-  const { subtitles, loadSubtitleFile, selectSubtitleTrack } = features;
+  const { subtitles, loadSubtitleFile, selectSubtitleTrack, subtitlesBeside, selectSubtitleBeside } = features;
   const { tracks, selectedAudioId } = useTrackState();
   const { selectAudioTrack } = usePlayerActions();
   const input = React.useRef<HTMLInputElement>(null);
@@ -184,6 +185,24 @@ function Tracks({ features, onLook }: { features: PlayerFeatures; onLook: () => 
             {describeTrack(track)}
           </Row>
         ))}
+      {subtitlesBeside.map((file) => (
+        <Row
+          key={file.path}
+          title={nameOfFile(file.path)}
+          chosen={showing && subtitles.sourceId === file.path}
+          disabled={subtitles.loading}
+          onClick={() => choose(file.path, () => void selectSubtitleBeside(file))}
+          aside={
+            subtitles.pendingId === file.path ? (
+              <Icon name="loading" size={14} className="animate-spin" />
+            ) : (
+              file.kind
+            )
+          }
+        >
+          {file.name}
+        </Row>
+      ))}
       {subtitles.sourceId === 'file' && (
         <Row chosen={showing} onClick={() => choose('file', () => {})} aside="from a file">
           {subtitles.label}

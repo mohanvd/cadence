@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { decodeSubtitle, loadSubtitleFile } from '../utils/subtitles';
+import { decodeSubtitle, loadSubtitleFile, srtToVtt } from '../utils/subtitles';
 import { DEFAULT_SUBTITLE_STYLE as DEFAULT_STYLE, SUBTITLE_OPTIONS } from '../lib/subtitleStyle';
 import { useSettings } from '../store/settingsStore';
 import {
@@ -7,6 +7,7 @@ import {
   scriptSubtitleTrack,
   pictureSubtitleTrack,
   installedFonts,
+  toPlayableUrl,
 } from '@/desktop';
 
 /* The style lives in the settings store, so the one the Settings screen shows
@@ -28,9 +29,9 @@ export function useSubtitles(videoRef, videoEl = null) {
   const [offset, setOffset] = useState(0); // in seconds
   const style = useSettings((s) => s.subtitleStyle);
   /**
-   * Where the showing cues came from: `'file'` for one opened from disk, or a
-   * demuxer stream index for one lifted out of the video itself. Null when
-   * nothing is loaded.
+   * Where the showing cues came from: `'file'` for one opened from disk, the
+   * path of one found beside the film, or a demuxer stream index for one lifted
+   * out of the video itself. Null when nothing is loaded.
    *
    * The menu needs it to mark which entry is on. Deriving that from the label
    * would work until two tracks in a film share a name, which is exactly what
@@ -393,6 +394,39 @@ export function useSubtitles(videoRef, videoEl = null) {
     [adoptScript]
   );
 
+  /**
+   * Show a subtitle file that was found beside the film.
+   *
+   * @param {string} path The subtitle file, which is also its id.
+   * @param {string} name Shown in the menu.
+   * @returns {Promise<{ ok: boolean, error?: string }>}
+   */
+  const loadBeside = useCallback(
+    async (path, name) => {
+      requestRef.current += 1;
+      const request = requestRef.current;
+      setPendingId(path);
+      try {
+        const response = await fetch(toPlayableUrl(path));
+        if (!response.ok) throw new Error(`${response.status}`);
+        const text = decodeSubtitle(await response.arrayBuffer());
+        const ext = path.split('.').pop()?.toLowerCase();
+        const scripted = ext === 'ass' || ext === 'ssa';
+        const installed = scripted ? await installedFonts() : {};
+        if (request !== requestRef.current) return { ok: false };
+        if (scripted) adoptScript({ text, fonts: [], installed }, name, path);
+        else adopt(ext === 'srt' ? srtToVtt(text) : text, name, path);
+        return { ok: true };
+      } catch {
+        if (request !== requestRef.current) return { ok: false };
+        return { ok: false, error: 'That file could not be read' };
+      } finally {
+        if (request === requestRef.current) setPendingId(null);
+      }
+    },
+    [adopt, adoptScript]
+  );
+
   const changeOffset = useCallback((delta) => {
     setOffset((prev) => {
       const next = prev + delta;
@@ -454,6 +488,7 @@ export function useSubtitles(videoRef, videoEl = null) {
     offset,
     style,
     loadFile,
+    loadBeside,
     loadEmbedded,
     loadScript,
     loadPictures,

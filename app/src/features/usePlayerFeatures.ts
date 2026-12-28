@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { useVideoEl, usePlayerStore } from '@/store/playerStore';
+import { subtitlesBeside } from '@/desktop';
+import { describeBeside, type SubtitleBeside } from '@/lib/beside';
 import { describeTrack } from '@/lib/format';
+import { isSoundOnly } from '@/lib/media';
 import type { MediaTrack } from '@/engine/types';
 
 // The feature hooks predate the engine and are written against a React ref.
@@ -79,6 +82,28 @@ export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatur
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileKey]);
 
+  /** Subtitle files named after the film. Listed, and never switched on by themselves. */
+  const [beside, setBeside] = React.useState<SubtitleBeside[]>([]);
+  React.useEffect(() => {
+    setBeside([]);
+    if (!path || isSoundOnly(path)) return undefined;
+    let gone = false;
+    void subtitlesBeside(path).then((found) => {
+      if (!gone) setBeside(describeBeside(path, found));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [path]);
+
+  const selectSubtitleBeside = React.useCallback(
+    async (file: SubtitleBeside) => {
+      const { ok, error } = await subtitles.loadBeside(file.path, file.name);
+      if (!ok && error) onToast(error);
+    },
+    [subtitles, onToast],
+  );
+
   const addBookmarkAtPlayhead = React.useCallback(async () => {
     const time = videoRef.current?.currentTime;
     if (time === undefined) return;
@@ -150,6 +175,8 @@ export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatur
     takeScreenshot,
     loadSubtitleFile,
     selectSubtitleTrack,
+    subtitlesBeside: beside,
+    selectSubtitleBeside,
   };
 }
 

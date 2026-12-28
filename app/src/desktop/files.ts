@@ -35,6 +35,10 @@ export const pickPlaylistTarget = (name: string): Promise<string | null> =>
 export const folderPlaylist = (path: string): Promise<string[]> =>
   ask<string[]>('folder_playlist', [], { path });
 
+/** The subtitle files beside a film that are named after it. */
+export const subtitlesBeside = (path: string): Promise<string[]> =>
+  ask<string[]>('subtitles_beside', [], { path });
+
 /**
  * Whether a file is still where it was.
  *
