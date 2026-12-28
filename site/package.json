@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.10.2",
   "type": "module",
-  "description": "cadence.auva.dev, the page that hands you the player.",
+  "description": "terso.mohanadtarek.com, the page that hands you the player.",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

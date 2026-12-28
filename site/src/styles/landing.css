@@ -1,5 +1,5 @@
 /**
- * cadence.auva.dev, drawn with the brand's tokens.
+ * terso.mohanadtarek.com, drawn with the brand's tokens.
  *
  * Every colour, size and duration below is a `--cd-*` token from
  * `brand-tokens.css`; a value typed here is a value the design system does not
@@ -1318,7 +1318,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.footer__auva,
+.footer__maker,
 .footer__github {
   display: inline-flex;
   padding: 2px;
@@ -1326,15 +1326,9 @@
   transition: color var(--cd-duration-1) var(--cd-ease);
 }
 
-.footer__auva:hover,
+.footer__maker:hover,
 .footer__github:hover {
   color: var(--cd-text);
-}
-
-/* The logotype is four strokes that all run cap height, so it reads as the
-   right size when it matches the cap height of the words beside it. */
-.footer__auva-mark {
-  font-size: 13px;
 }
 
 .footer__github {

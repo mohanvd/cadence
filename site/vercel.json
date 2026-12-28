@@ -10,6 +10,18 @@
       "source": "/download",
       "destination": "https://github.com/mohanvd/cadence/releases/latest/download/Cadence-Setup.exe",
       "permanent": false
+    },
+    {
+      "source": "/((?!latest\\.json$|download$|sw\\.js$).*)",
+      "has": [{ "type": "host", "value": "cadence.auva.dev" }],
+      "destination": "https://terso.mohanadtarek.com/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!latest\\.json$|download$|sw\\.js$).*)",
+      "has": [{ "type": "host", "value": "cadence.mohanadtarek.com" }],
+      "destination": "https://terso.mohanadtarek.com/$1",
+      "permanent": true
     }
   ],
   "headers": [

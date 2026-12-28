@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://cadence.auva.dev">
+  <a href="https://terso.mohanadtarek.com">
     <img src="brand/social/readme-banner.png" alt="Cadence. Everything plays. A keyboard-first media player for Windows." width="100%">
   </a>
 </p>
@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="https://cadence.auva.dev/download"><b>Download for Windows</b></a>
+  <a href="https://terso.mohanadtarek.com/download"><b>Download for Windows</b></a>
   &nbsp;·&nbsp;
-  <a href="https://cadence.auva.dev">Website</a>
+  <a href="https://terso.mohanadtarek.com">Website</a>
   &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
   &nbsp;·&nbsp;
@@ -36,7 +36,7 @@ and never leave it.
 
 ## Install
 
-Download it from [cadence.auva.dev](https://cadence.auva.dev) and run it.
+Download it from [terso.mohanadtarek.com](https://terso.mohanadtarek.com) and run it.
 No administrator rights are required.
 
 Cadence updates itself: new releases are downloaded in the background and
@@ -112,7 +112,7 @@ installer is not allowed to make it.
 
 ```
 app/         the player: a React interface, built with Vite
-site/        cadence.auva.dev: an Astro page that ships no JavaScript
+site/        terso.mohanadtarek.com: an Astro page that ships no JavaScript
 src-tauri/   the shell: a native window, written in Rust
 brand/       the mark, the design tokens and the brand guide
 ```
@@ -210,10 +210,15 @@ through the site:
 
 | Address | Redirects to | Who asks for it |
 |---|---|---|
-| `cadence.auva.dev/download` | `Cadence-Setup.exe` on the latest release | the download button |
-| `cadence.auva.dev/latest.json` | the update manifest on the latest release | every installed copy |
+| `terso.mohanadtarek.com/download` | `Cadence-Setup.exe` on the latest release | the download button |
+| `terso.mohanadtarek.com/latest.json` | the update manifest on the latest release | the updater |
 
-Both are ordinary redirects in `site/vercel.json`. This indirection is not
+Both also answer at `cadence.auva.dev`, where the site used to live, and always
+have to: every copy up to 0.10.2 asks for its updates there and nowhere else.
+Everything else there, and at `cadence.mohanadtarek.com`, redirects to the new
+address.
+
+They are ordinary redirects in `site/vercel.json`. This indirection is not
 decoration. `latest.json`'s address is compiled into every binary ever shipped
 and can never be changed retroactively, so it has to name something we will own
 for as long as Cadence exists. The files have moved twice already, out of this

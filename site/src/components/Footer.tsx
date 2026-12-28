@@ -1,4 +1,3 @@
-import AuvaMark from './AuvaMark';
 import GithubMark from './GithubMark';
 import Mark from './Mark';
 import {
@@ -89,12 +88,10 @@ export default function Footer() {
       </div>
 
       <div className="footer__base">
-        {/* "Built by" is not the link. Only the mark is, because only the mark
-            is Auva. */}
         <span className="footer__credit">
-          Built by
-          <a className="footer__auva" href="https://auva.dev" aria-label="Auva">
-            <AuvaMark className="footer__auva-mark" />
+          Made by
+          <a className="footer__maker" href="https://mohanadtarek.com">
+            Mohanad Tarek
           </a>
         </span>
         <span className="footer__fine">
