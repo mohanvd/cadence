@@ -97,8 +97,8 @@ export interface SubtitlesApi {
   label: string;
   /**
    * Which source the showing cues came from: `'file'` for one opened from
-   * disk, a demuxer stream index for one lifted out of the video, null for
-   * none. The menu marks its active entry from this rather than from the
+   * disk, the path of one found beside the film, a demuxer stream index for
+   * one lifted out of the video, null for none. The menu marks its active entry from this rather than from the
    * label, which two tracks in one film routinely share.
    */
   sourceId: string | null;
@@ -125,6 +125,8 @@ export interface SubtitlesApi {
   offset: number;
   style: SubtitleStyle;
   loadFile: (file: File) => Promise<boolean>;
+  /** Show a subtitle file found beside the film. */
+  loadBeside: (path: string, label: string) => Promise<{ ok: boolean; error?: string }>;
   /** Extract a subtitle stream from the file being played, and show it. */
   loadEmbedded: (
     path: string,

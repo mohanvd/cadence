@@ -218,6 +218,7 @@ pub fn run() {
             fingerprint::file_fingerprint,
             fingerprint::file_is_gone,
             files::folder_playlist,
+            files::subtitles_beside,
             files::reveal,
             files::open_site,
             #[cfg(windows)]

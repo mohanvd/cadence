@@ -56,8 +56,8 @@ installer is not allowed to make it.
   encoder is the card's own
 - Subtitles from inside the file: every track it carries, by name and
   language, whether plain text, styled ASS drawn by libass, or Blu-ray
-  pictures. Or from a local `.srt`, `.vtt`, `.ass` or `.ssa`, with adjustable
-  timing
+  pictures. Or from a local `.srt`, `.vtt`, `.ass` or `.ssa`, found by itself
+  when it is beside the film and named after it, with adjustable timing
 - Plays the rest of the folder: the next file starts when one ends, in the
   order the names read, for a season of television and an album alike
 - Resumes each file where you stopped. Speed from 0.25× to 4×, frame-accurate

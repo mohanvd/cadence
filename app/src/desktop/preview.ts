@@ -10,6 +10,7 @@ const ANSWERS: Record<string, unknown> = {
   library_scan: { songs: 0, videos: 0, changed: false, missing: [] },
   playlist_all: [],
   folder_playlist: [],
+  subtitles_beside: [],
   media_font_names: [],
   media_endpoint: null,
   media_probe: null,
