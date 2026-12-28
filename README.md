@@ -25,27 +25,54 @@
 
 **Terso** (ترسو) is a keyboard-first media player for Windows. It carries its own
 decoder, so the MKV that stalls everywhere else plays here, and it keeps your
-music library in the same quiet window.
+films, series, courses and music in the same quiet window.
 
 No account, no administrator rights, no telemetry. Files are read from disk
 and never leave it.
 
 <p align="center">
-  <img src="brand/screenshots/home.png" alt="The Terso window on its first run, asking for a folder or a file." width="100%">
+  <img src="brand/screenshots/home.png" alt="Home in Terso: a film to go on with, the next episode and lesson beside it, and the library down the left." width="100%">
 </p>
 
 ## Install
 
-Download it from [terso.mohanadtarek.com](https://terso.mohanadtarek.com) and run it.
-No administrator rights are required.
+Download it from [terso.mohanadtarek.com](https://terso.mohanadtarek.com) and open it.
+It asks nothing, needs no administrator rights, and starts Terso when it is done.
+
+**Windows will warn you first.** The installer is not signed with a certificate
+Windows knows, because those are paid for every year, so Windows cannot say who
+made it. It says the same about any new program without one. To go on:
+
+1. If the browser holds the download back, open its menu there and choose
+   **Keep**.
+2. At "Windows protected your PC", choose **More info**, then **Run anyway**.
+
+Only do this for a copy from the address above or from this repository's
+[releases](https://github.com/mohanvd/cadence/releases). If Smart App Control is
+on in Windows Security, it blocks the installer and offers no way past.
 
 Terso updates itself: new releases are downloaded in the background and
-applied the next time you restart it. To make it the player for a kind of file,
+applied the next time you restart it. Each one is checked against Terso's own key
+before it is installed. To make it the player for a kind of file,
 right-click one, choose **Open with** > **Choose another app**, pick
 **Terso** and tick **Always**. Windows reserves that choice for you, so an
 installer is not allowed to make it.
 
 ## What it does
+
+**Opens on what you were in the middle of**
+
+- Home puts the most recent unfinished thing first, with the next episode and the
+  next lesson beside it. Under them are what was added this week and the albums
+  played lately
+- Add a folder and Terso works out what is in it. Films, series, courses and music
+  have pages of their own, and episodes are told from films by their names, in
+  Arabic too
+- **Ctrl+K** searches everything from anywhere: films, episodes, songs, albums,
+  lessons, playlists and commands. Spelling does not have to match, so اخر finds
+  آخر. Paste a link into it to play the link
+- **Ctrl+M** shrinks the window to the picture, or to the song and its sleeve, and
+  keeps it above the others until you bring it back
 
 **Plays what you throw at it**
 
@@ -53,38 +80,43 @@ installer is not allowed to make it.
   inside them: H.264, HEVC, AV1, AC-3, DTS
 - The container is unwrapped and the picture handed to your graphics card
   untouched. Nothing is re-encoded unless a codec has to be, and then the
-  encoder is the card's own
+  encoder is the card's own. The title says which is happening
 - Subtitles from inside the file: every track it carries, by name and
   language, whether plain text, styled ASS drawn by libass, or Blu-ray
-  pictures. Or from a local `.srt`, `.vtt`, `.ass` or `.ssa`, found by itself
-  when it is beside the film and named after it, with adjustable timing
-- Plays the rest of the folder: the next file starts when one ends, in the
-  order the names read, for a season of television and an album alike
-- Resumes each file where you stopped. Speed from 0.25× to 4×, frame-accurate
-  stepping, timestamp bookmarks with notes, and the current frame saved as a
-  PNG
+  pictures. Or from a `.srt`, `.vtt`, `.ass` or `.ssa` beside the film, listed by
+  language when it is named after it, with adjustable timing
+- The next episode starts when one ends
+- Resumes each file where you stopped, even after it is renamed or moved. Speed
+  from 0.25× to 4×, frame-accurate stepping, timestamp bookmarks with notes, and
+  the current frame saved as a PNG
+
+**Follows a course**
+
+- A lesson plays beside your notes and the rest of the course
+- Type to add a note at that moment, without stopping the lesson. Choose a note to
+  go back to it
+- Speed is one click and each course keeps its own. Loop a part that needs hearing
+  again
 
 **Keeps your music**
 
 - MP3, M4A, FLAC, WAV, Opus, Ogg, AAC, WMA and more. Lossless stays lossless:
   FLAC and Opus reach the decoder untouched, and the formats that cannot are
   converted to FLAC rather than to AAC
-- A library. Point it at a folder and it reads the tags once. Albums are
-  sleeves, artists are a list, and a search lets each word match a different
-  field. Every folder inside becomes a playlist, because you already did the
-  sorting
-- Playlists, shuffle, repeat, and a queue that follows whatever you started.
-  Import an `.m3u` from a phone or another player and it finds the music by
+- Albums, artists, songs and playlists, read from the tags. An album says how it
+  is stored, and a song's position is drawn as its own waveform
+- Shuffle, repeat, and a queue beside the page that keeps what you added apart from
+  the rest of the album
+- Import an `.m3u` from a phone or another player and it finds the music by
   name and tag even when its paths point at a device you no longer have
-- Playback carries on while you look for the next record, with a bar along the
-  bottom to get back to it
+- Playback carries on along the bottom while you look for the next record
 - Fix what a file says it is, for one track or a whole record. It is written
   into the file, so every other player sees the correction, and nothing is
   re-encoded
 
 **Stays out of the way**
 
-- Every control is one key away, and every key can be changed. Right-click
+- Every control is one key away, and the playback keys can be changed. Right-click
   almost anything for what you can do with it
 - Settings for all of it in one place, Ctrl+comma from anywhere, with a search
   to find any one of them
@@ -97,12 +129,17 @@ installer is not allowed to make it.
 
 | Key | Action |
 |-----|--------|
+| Ctrl + K | Search and commands |
+| Ctrl + M | Mini player |
+| Ctrl + O | Open a file |
+| Ctrl + , | Settings |
 | Space / K | Play / pause |
 | ← / → | ±10 seconds |
 | J / L | ±30 seconds |
 | , / . | Previous / next frame |
 | Home / End | Jump to start / end |
 | N / P | Next / previous file |
+| B | Add a bookmark |
 | F | Fullscreen |
 | C | Subtitles |
 | S | Save frame as PNG |

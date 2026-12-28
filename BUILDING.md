@@ -11,6 +11,7 @@ You will need [Node.js](https://nodejs.org) 22 or newer, the
 
 ```bash
 npm install
+npm run fetch:ffmpeg  # once, or nothing that needs FFmpeg will play
 npm run app:dev
 ```
 
@@ -65,8 +66,7 @@ A narrow shape, kept deliberately. These are the rules a feature is measured
 against, and they are worth rereading before adding one.
 
 - **Keyboard first.** Anything reachable by mouse should be reachable by key.
-- **No network for playback.** Files are read from disk and stay there. Online
-  subtitle search is the single exception, and it is opt-in.
+- **No network for playback.** Files are read from disk and stay there.
 - **Nothing between the user and the frame.** No accounts, no telemetry, no
   update nag that interrupts a film.
 

@@ -95,12 +95,3 @@ The Rust crates and npm packages Terso is compiled from are MIT or
 Apache-2.0 except where their own manifests say otherwise. They are linked into
 the executable and impose no obligation beyond attribution, which their
 licences travel with in the dependency lockfiles.
-
-## Not used
-
-Playback was once planned to move to [mpv](https://mpv.io). It will not: mpv
-renders into its own window, and WebView2 cannot composite anything behind or
-between its own layers, so an mpv surface could only ever sit on top of the
-interface rather than beneath it. The measurement is what settled it. FFmpeg
-feeding the browser's own media stack is the design, and this section is here
-so the question is not reopened from memory.
