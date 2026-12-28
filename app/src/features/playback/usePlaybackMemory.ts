@@ -78,7 +78,11 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
       if (!resumes || at <= resumeAfter || at >= duration - endMargin(duration)) return;
 
       // From the tracks: `videoWidth` is still zero while a film's metadata settles.
-      const picture = tracks.some((track) => track.type === 'video' && track.playable);
+      // A file that could not be inspected has no tracks, and is taken at its name:
+      // a film left at its beginning would have its place written over.
+      const picture = tracks.length
+        ? tracks.some((track) => track.type === 'video' && track.playable)
+        : entryOf(key)?.kind === 'video';
       if (!picture && duration < LONG_TRACK) return;
       const taken = picture && currentTime < BARELY_BEGUN;
       if (taken) seek(at);

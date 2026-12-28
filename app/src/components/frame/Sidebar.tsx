@@ -104,7 +104,7 @@ export function Sidebar() {
           ))}
         </Group>
 
-        <Group label="Folders" add={{ label: 'Add a folder', run: () => void addFolder() }}>
+        <Group label="Folders" always add={{ label: 'Add a folder', run: () => void addFolder() }}>
           {folders.map((folder) => (
             <FolderMenu key={folder} folder={folder} kind={sorted.kinds[folder] ?? 'films'}>
               <Row
@@ -195,13 +195,15 @@ function FolderMenu({ folder, kind, children }: { folder: string; kind: Kind; ch
   );
 }
 
-function Group({ label, add, children }: {
+function Group({ label, add, always, children }: {
   label: string;
   add?: { label: string; run: () => void };
+  /** Drawn with nothing in it, for the sake of its button. */
+  always?: boolean;
   children: React.ReactNode;
 }) {
   const narrow = useNarrow();
-  if (React.Children.toArray(children).length === 0) return null;
+  if (!always && React.Children.toArray(children).length === 0) return null;
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-px max-[899px]:mt-3">
       {!narrow && (

@@ -33,13 +33,14 @@ export function useSection(key: string): Section & { mark: () => void } {
   }, [from, to]);
 
   const mark = React.useCallback(() => {
-    const now = usePlayerStore.getState().currentTime;
-    setSection((was) => {
-      if (was.from === null) return { from: now, to: null };
-      if (was.to !== null) return NONE;
-      return now - was.from < SHORTEST ? { from: now, to: null } : { from: was.from, to: now };
-    });
-  }, []);
+    const { currentTime: now, seek } = usePlayerStore.getState();
+    if (from === null) return setSection({ from: now, to: null });
+    if (to !== null) return setSection(NONE);
+    if (now - from < SHORTEST) return setSection({ from: now, to: null });
+    setSection({ from, to: now });
+    // Playback is already at the end, so it would never be seen to reach it.
+    seek(from);
+  }, [from, to]);
 
   return { ...section, mark };
 }
