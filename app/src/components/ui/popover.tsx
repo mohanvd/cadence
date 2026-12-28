@@ -6,7 +6,6 @@ import { usePortalContainer } from './portal-container';
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
-export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 /**
  * Coordinates the control-bar menus so only one is ever open.

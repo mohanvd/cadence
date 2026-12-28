@@ -101,10 +101,6 @@ export const rewound = (entries: readonly Entry[], key: string): Entry[] =>
 export const forgotten = (entries: readonly Entry[], key: string): Entry[] =>
   entries.filter((entry) => entry.key !== key);
 
-/** Films that were left partway, most recent first. */
-export const unfinished = (entries: readonly Entry[], after: number): Entry[] =>
-  entries.filter((entry) => entry.kind === 'video' && entry.position > after);
-
 /** From 0 to 1, for the line under a picture. */
 export const progressOf = (entry: Entry | undefined): number =>
   entry && entry.duration > 0 ? Math.min(entry.position / entry.duration, 1) : 0;

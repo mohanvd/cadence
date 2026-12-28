@@ -1,32 +1,14 @@
 /**
- * Design tokens for the rebuilt UI.
- *
- * Colours are authored in OKLCH so that lightness steps are perceptually even:
- * the surface ramp below actually *looks* evenly spaced, which sRGB hex values
- * do not manage. A player is viewed in the dark against bright video, so the
- * chrome is intentionally low-chroma and dim; the accent is reserved for the
- * playhead, active states and the one primary action.
+ * The one stylesheet: the brand's tokens, the names Tailwind knows them by, and
+ * the few rules that are not about one component.
  */
-
-/* Cascade order, lowest priority first.
- *
- * The legacy stylesheet is otherwise unlayered, and unlayered CSS outranks
- * every layered rule regardless of source order, and its `* { padding: 0 }` reset
- * was silently cancelling the spacing utilities in the new components.
- *
- * `legacy` sits *above* `base` so it still overrides Tailwind's preflight the
- * way the old screens were written to expect, but *below* `utilities` so the
- * new components win. Both systems coexist until the old screens migrate. */
-@layer theme, base, legacy, components, utilities;
 
 @import 'tailwindcss';
 @import 'tw-animate-css';
-/* The brand's tokens, copied in from brand/tokens/tokens.css by `npm run brand`.
-   Everything below names them rather than repeating their values. */
+@import './fonts.css' layer(base);
+/* Copied in from brand/tokens/tokens.css by `npm run brand`. Everything below
+   names these and repeats none of their values. */
 @import './brand-tokens.css' layer(base);
-/* The faces, the tokens and the older screens' styling, kept separable from
-   the Tailwind above rather than folded into it. See tokens.css. */
-@import './tokens.css' layer(legacy);
 
 @theme {
   --font-sans: var(--cd-font-text);
@@ -107,6 +89,8 @@
   body,
   #root {
     height: 100%;
+    /* A window, not a page: it is what is in it that scrolls. */
+    overflow: hidden;
     background-color: var(--color-base);
     color: var(--color-fg);
   }
@@ -134,6 +118,13 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+
+  /* Subtitles the browser draws itself, for the few files that have them. */
+  video::cue {
+    background: rgb(0 0 0 / 0.75);
+    color: #fff;
+    font-family: var(--font-sans);
   }
 
   ::selection {

@@ -20,6 +20,3 @@ const extension = (name: string): string => /\.([^.\\/]+)$/.exec(name)?.[1]?.toL
 /** Whether this name belongs to a file that has no picture in it. */
 export const isSoundOnly = (name: string): boolean =>
   (AUDIO as readonly string[]).includes(extension(name));
-
-export const isPlayable = (name: string): boolean =>
-  isSoundOnly(name) || (VIDEO as readonly string[]).includes(extension(name));

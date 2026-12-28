@@ -80,7 +80,7 @@ export function MusicStage({ title, song, forced, path }: MusicStageProps) {
   }, [audio, song]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[var(--bg)]">
+    <div className="absolute inset-0 overflow-hidden bg-base">
       {/* The wallpaper: the same picture, blurred past recognition. No
           information, one paint, and the screen takes the colour of whatever
           is on. */}

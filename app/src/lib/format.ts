@@ -27,14 +27,6 @@ export function formatOffset(seconds: number): string {
   return `${sign}${Math.abs(Math.round(seconds))}s`;
 }
 
-export function formatFileSize(bytes: number): string {
-  if (!bytes) return '';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** exponent;
-  return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
-}
-
 /**
  * The name a language tag should be shown under.
  *

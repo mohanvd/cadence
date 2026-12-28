@@ -81,14 +81,3 @@ export function shelvesOf(videos: readonly Video[]): Shelf[] {
   }
   return [...shelves.values()].sort((a, b) => byName(a.name, b.name));
 }
-
-/** What to call the size of the picture. Empty when it is not known. */
-export function qualityOf({ width, height }: Pick<Video, 'width' | 'height'>): string {
-  if (!width || !height) return '';
-  // By width as well: a wide film mastered at 1920 is 1080p however much of it is black bars.
-  if (width >= 3200 || height >= 2000) return '4K';
-  if (width >= 2400 || height >= 1400) return '1440p';
-  if (width >= 1800 || height >= 1000) return '1080p';
-  if (width >= 1200 || height >= 700) return '720p';
-  return 'SD';
-}

@@ -91,5 +91,3 @@ export const useTrail = () =>
  * must not also pause the film behind it.
  */
 export const settingsOpen = (): boolean => useViewStore.getState().view.settings;
-
-export const playerOpen = (): boolean => useViewStore.getState().view.player;

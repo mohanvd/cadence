@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { endMargin, opened, progressOf, reached, restored, unfinished, type Entry } from './history.ts';
+import { endMargin, opened, progressOf, reached, restored, type Entry } from './history.ts';
 
 const film = (name: string) => ({ key: name, path: name, name, kind: 'video' as const });
 
@@ -18,7 +18,6 @@ test('reaching the credits finishes a file, and it starts over next time', () =>
   const list = reached(opened([], film('a'), 1), 'a', 5950, 6000);
   assert.equal(list[0]!.finished, true);
   assert.equal(list[0]!.position, 0);
-  assert.deepEqual(unfinished(list, 15), []);
 });
 
 test('the end is a share of the length, within reason', () => {

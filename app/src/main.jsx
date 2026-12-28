@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { initAppearance } from './store/appearanceStore';
 import App from './App';
-// Single stylesheet entry: theme.css pulls in Tailwind and then the legacy
-// sheet into a lower cascade layer, so utilities always win over old rules.
 import './styles/theme.css';
 
 /* Left in for the machines that ran the progressive web app during development
@@ -15,7 +13,6 @@ if (import.meta.env.DEV) {
     registrations.forEach((r) => r.unregister());
   });
 }
-
 
 // Paint the saved theme onto the root before React's first render, so the app
 // never flashes the default accent on the way to the chosen one.

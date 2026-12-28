@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { qualityOf, shelvesOf, titleOf, type Video } from './videos.ts';
+import { shelvesOf, titleOf, type Video } from './videos.ts';
 
 const video = (path: string): Video => ({
   path,
@@ -32,10 +32,4 @@ test('films are shelved by folder, in number order', () => {
   ]);
   assert.deepEqual(shelves.map((shelf) => shelf.name), ['Dark, Season 1', 'Films']);
   assert.deepEqual(shelves[0]!.videos.map((v) => v.file), ['ep2.mkv', 'ep10.mkv']);
-});
-
-test('a wide film is named by its width', () => {
-  assert.equal(qualityOf({ width: 1920, height: 800 }), '1080p');
-  assert.equal(qualityOf({ width: 3840, height: 1600 }), '4K');
-  assert.equal(qualityOf({ width: 0, height: 0 }), '');
 });

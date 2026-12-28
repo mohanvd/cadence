@@ -566,7 +566,7 @@ export function PlayerSurface({
         // Tab should still reach the real controls inside it.
         tabIndex={-1}
         className={cn(
-          'player-overlay overflow-hidden outline-none',
+          'player-overlay fixed inset-0 z-[100] overflow-hidden outline-none',
           // Not while it is put away: `flex` would win over `hidden`.
           lecture && !covered && 'flex',
           !shown && 'cursor-none',
