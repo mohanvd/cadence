@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { fileFingerprint, fileIsGone } from '@/desktop';
 import type { MediaSourceInput } from '@/engine/types';
-import { forgotten, opened, reached, restored, rewound, type Entry } from '@/lib/history';
+import { movedHere } from '@/lib/fingerprint';
+import { forgotten, hasHistory, identified, moved, opened, reached, restored, rewound, type Entry } from '@/lib/history';
 import { fileKey, nameOf, pathKey } from '@/lib/identity';
 import { isSoundOnly } from '@/lib/media';
 import { adoptable } from './adopted';
@@ -13,6 +15,8 @@ const OLD_POSITION = 'cadence-position-';
 interface HistoryState {
   /** Most recent first. */
   entries: Entry[];
+  /** The last file found to have been moved, and how far it had got at its old path. */
+  found: { key: string; position: number } | null;
   open: (source: MediaSourceInput) => void;
   /** Note how far a file has got. */
   reach: (key: string, position: number, duration: number) => void;
@@ -69,14 +73,34 @@ export const useHistoryStore = create<HistoryState>((set, get) => {
   const entries = saved === null ? migrated() : restored(saved);
   if (saved === null) save(KEY, entries);
 
+  /**
+   * Read a file's fingerprint and see whether it was known by another path.
+   *
+   * Nothing waits for this. The file is already opening, and on a slow disk it
+   * is playing before there is an answer.
+   */
+  const recognise = async (key: string, path: string, isNew: boolean) => {
+    const fingerprint = await fileFingerprint(path);
+    if (!fingerprint) return;
+    commit(identified(get().entries, key, fingerprint));
+    if (!isNew) return;
+    const from = await movedHere(get().entries.filter(hasHistory), path, fingerprint, fileIsGone);
+    // Either may have been taken out of the history while the disk was thinking.
+    const has = (wanted: string) => get().entries.some((entry) => entry.key === wanted);
+    if (!from || !has(from.key) || !has(key)) return;
+    commit(moved(get().entries, from.key, key));
+    set({ found: { key, position: from.position } });
+  };
+
   return {
     entries,
+    found: null,
 
     open: (source) => {
       // A file with no path is one a browser handed over, and cannot be opened again.
       if (source.kind === 'file') return;
       const key = fileKey(source);
-      const known = get().entries.some((entry) => entry.key === key);
+      const before = get().entries.find((entry) => entry.key === key);
       let next = opened(
         get().entries,
         {
@@ -87,11 +111,12 @@ export const useHistoryStore = create<HistoryState>((set, get) => {
         },
         Date.now(),
       );
-      const before = known ? 0 : oldPosition(source.name);
-      if (before > 0) {
-        next = next.map((entry) => (entry.key === key ? { ...entry, position: before } : entry));
+      const old = before ? 0 : oldPosition(source.name);
+      if (old > 0) {
+        next = next.map((entry) => (entry.key === key ? { ...entry, position: old } : entry));
       }
       commit(next);
+      if (source.kind === 'path') void recognise(key, source.path, !hasHistory(before));
     },
 
     reach: (key, position, duration) => commit(reached(get().entries, key, position, duration)),

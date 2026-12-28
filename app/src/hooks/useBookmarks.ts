@@ -1,5 +1,7 @@
 import * as React from 'react';
 import type { BookmarkRecord, BookmarksApi } from '@/hooks';
+import { fileFingerprint, fileIsGone } from '@/desktop';
+import { movedHere } from '@/lib/fingerprint';
 import { adoptable } from '@/store/adopted';
 import { formatTime } from '@/lib/format';
 import { openDB } from '@/utils/db';
@@ -41,6 +43,12 @@ const readFor = (key: string): Promise<BookmarkRecord[]> =>
     request.onsuccess = () => answer((request.result as BookmarkRecord[]).sort(byTime));
   });
 
+const readAll = (): Promise<BookmarkRecord[]> =>
+  within<BookmarkRecord[]>('readonly', [], (store, answer) => {
+    const request = store.getAll();
+    request.onsuccess = () => answer(request.result as BookmarkRecord[]);
+  });
+
 const put = (bookmarks: readonly BookmarkRecord[]): Promise<boolean> =>
   within('readwrite', false, (store, answer) => {
     for (const bookmark of bookmarks) store.put(bookmark);
@@ -63,28 +71,70 @@ async function load(key: string, name: string): Promise<BookmarkRecord[]> {
   return [...own, ...copies].sort(byTime);
 }
 
-/** Moments somebody marked in a file, each with a note that may be empty. */
-export function useBookmarks(key: string, name: string): BookmarksApi {
+/** The bookmarks of a file that used to be somewhere else, now under this path. */
+async function takeOver(key: string, path: string, fingerprint: string): Promise<BookmarkRecord[]> {
+  const all = await readAll();
+  const from = await movedHere(all, path, fingerprint, fileIsGone);
+  if (!from) return [];
+  const taken = all
+    .filter((mark) => mark.videoKey === from.videoKey)
+    .map((mark) => ({ ...mark, videoKey: key, path, fingerprint }));
+  return (await put(taken)) ? taken.sort(byTime) : [];
+}
+
+/**
+ * Moments somebody marked in a file, each with a note that may be empty.
+ *
+ * `path` is null for a file that is not on a disk, and cannot move.
+ */
+export function useBookmarks(key: string, name: string, path: string | null): BookmarksApi {
   const [bookmarks, setBookmarks] = React.useState<BookmarkRecord[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
 
+  /** Which file this is, once that has been read. */
+  const file = React.useRef<Pick<BookmarkRecord, 'path' | 'fingerprint'>>({});
+
   React.useEffect(() => {
     let live = true;
+    file.current = {};
     setBookmarks([]);
     setIsLoading(true);
-    void load(key, name).then((found) => {
+    void (async () => {
+      const found = await load(key, name);
       if (!live) return;
       setBookmarks(found);
       setIsLoading(false);
-    });
+
+      // Shown first and identified after. The disk may take its time.
+      const fingerprint = path && (await fileFingerprint(path));
+      if (!live || !path || !fingerprint) return;
+      const which = { path, fingerprint };
+      file.current = which;
+      const own = await readFor(key);
+      if (own.length > 0) {
+        if (own.some((mark) => mark.fingerprint !== fingerprint)) {
+          await put(own.map((mark) => ({ ...mark, ...which })));
+        }
+        return;
+      }
+      const taken = await takeOver(key, path, fingerprint);
+      if (live && taken.length > 0) setBookmarks((now) => [...now, ...taken].sort(byTime));
+    })();
     return () => {
       live = false;
     };
-  }, [key, name]);
+  }, [key, name, path]);
 
   const add = React.useCallback(
     async (time: number, note = '') => {
-      const made = { id: crypto.randomUUID(), videoKey: key, time, note, createdAt: Date.now() };
+      const made: BookmarkRecord = {
+        id: crypto.randomUUID(),
+        videoKey: key,
+        time,
+        note,
+        createdAt: Date.now(),
+        ...file.current,
+      };
       if (!(await put([made]))) return null;
       setBookmarks((now) => [...now, made].sort(byTime));
       return made;

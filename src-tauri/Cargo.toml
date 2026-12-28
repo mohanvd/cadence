@@ -40,6 +40,9 @@ percent-encoding = "2"
 uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["io-util", "net", "process", "rt", "sync", "time"] }
 
+# Knowing a file again after it has moved. Already in Tauri's tree.
+sha2 = "0.10"
+
 # Tags and sleeves, read in this process. Asking ffprobe costs a process per
 # file, nearly all of it Windows starting one, which is minutes for a library
 # this reads in seconds. FFmpeg still answers for the formats this cannot.

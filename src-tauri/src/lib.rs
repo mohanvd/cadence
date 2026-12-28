@@ -10,6 +10,7 @@ mod commands;
 #[cfg(desktop)]
 mod discord;
 mod files;
+mod fingerprint;
 mod fonts;
 mod library;
 mod media;
@@ -198,6 +199,8 @@ pub fn run() {
             commands::pick::pick_playlist,
             commands::pick::pick_playlist_target,
             files::file_is_there,
+            fingerprint::file_fingerprint,
+            fingerprint::file_is_gone,
             files::folder_playlist,
             files::reveal,
             #[cfg(windows)]

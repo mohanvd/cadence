@@ -43,6 +43,13 @@ export const folderPlaylist = (path: string): Promise<string[]> =>
  */
 export const fileIsThere = (path: string): Promise<boolean> => ask('file_is_there', true, { path });
 
+/** What says this is the same file under another name. Null when it could not be read. */
+export const fileFingerprint = (path: string): Promise<string | null> =>
+  ask<string | null>('file_fingerprint', null, { path });
+
+/** Whether a file was deleted or moved. False when its drive is not there to ask. */
+export const fileIsGone = (path: string): Promise<boolean> => ask('file_is_gone', false, { path });
+
 /** Show a file in Explorer, selected. False when it is no longer there. */
 export async function revealFile(path: string): Promise<boolean> {
   try {

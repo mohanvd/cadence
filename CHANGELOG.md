@@ -26,6 +26,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A file that is renamed or moved keeps its place and its bookmarks.** Cadence
+  knows it again by its contents. A copy starts fresh, and a file on a drive that
+  is unplugged keeps what it had.
 - Space presses the button that was reached with Tab, where it used to play or
   pause whatever had the focus.
 - **Two files with the same name no longer share a position or bookmarks.** Both

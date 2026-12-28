@@ -122,6 +122,7 @@ export function PlayerSurface({
   const showToast = music ? notify : show;
   const features = usePlayerFeatures({
     fileKey: key,
+    path: source.kind === 'path' ? source.path : null,
     name: source.name,
     onToast: showToast,
   });

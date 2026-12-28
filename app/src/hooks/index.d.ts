@@ -17,6 +17,9 @@ export interface BookmarkRecord {
   time: number;
   note: string;
   createdAt: number;
+  /** Where the file was, and which file it was. Older bookmarks have neither until it is opened. */
+  path?: string;
+  fingerprint?: string;
 }
 
 export interface BookmarksApi {

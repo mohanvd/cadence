@@ -16,6 +16,8 @@ const ANSWERS: Record<string, unknown> = {
   music_tags: null,
   take_launch_file: null,
   file_is_there: true,
+  file_fingerprint: null,
+  file_is_gone: false,
   now_playing: null,
   discord_presence: null,
   discord_status: null,

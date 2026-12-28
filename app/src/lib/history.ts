@@ -17,6 +17,8 @@ export interface Entry {
   duration: number;
   finished: boolean;
   openedAt: number;
+  /** Says which file this was after it has moved. Absent until it has been read. */
+  fingerprint?: string;
 }
 
 /* Kept separately for each kind, so an afternoon of music does not push out the
@@ -70,6 +72,28 @@ export function reached(
   );
 }
 
+/** Note which file is at this path. */
+export const identified = (entries: readonly Entry[], key: string, fingerprint: string): Entry[] =>
+  entries.map((entry) => (entry.key === key ? { ...entry, fingerprint } : entry));
+
+/**
+ * Whether anything is known about how a file was played.
+ *
+ * A file that was opened and never got going has an entry that says nothing.
+ */
+export const hasHistory = (entry: Entry | undefined): boolean =>
+  entry !== undefined && (entry.duration > 0 || entry.position > 0 || entry.finished);
+
+/** The file at `from` is now the one at `to`, and what was known about it goes too. */
+export function moved(entries: readonly Entry[], from: string, to: string): Entry[] {
+  const old = entries.find((entry) => entry.key === from);
+  if (!old || from === to) return [...entries];
+  const { position, duration, finished } = old;
+  return entries
+    .filter((entry) => entry.key !== from)
+    .map((entry) => (entry.key === to ? { ...entry, position, duration, finished } : entry));
+}
+
 /** Start a file from the beginning next time. */
 export const rewound = (entries: readonly Entry[], key: string): Entry[] =>
   entries.map((entry) => (entry.key === key ? { ...entry, position: 0 } : entry));
@@ -105,6 +129,7 @@ export function restored(saved: unknown): Entry[] {
           duration: number(raw.duration),
           finished: raw.finished === true,
           openedAt: number(raw.openedAt),
+          ...(typeof raw.fingerprint === 'string' ? { fingerprint: raw.fingerprint } : {}),
         },
       ];
     }),

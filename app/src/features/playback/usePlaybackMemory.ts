@@ -6,6 +6,10 @@ import { settings } from '@/store/settingsStore';
 import { readSaved, save } from '@/store/storage';
 
 const SAVE_INTERVAL_MS = 4000;
+
+/* Seconds. Past this somebody is watching, and is asked before being taken elsewhere. */
+const BARELY_BEGUN = 10;
+
 /** The notice explains something that already happened, so it leaves by itself. */
 const NOTICE_MS = 8000;
 
@@ -57,28 +61,29 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
   React.useEffect(() => {
     setResume(null);
     /* Read now, before the timer below writes over it. */
-    const from = entryOf(key)?.position ?? 0;
+    let from = entryOf(key)?.position ?? 0;
     let settled = false;
 
-    const settle = (state: ReturnType<typeof usePlayerStore.getState>) => {
-      if (settled || state.duration <= 0) return;
-      settled = true;
+    /** Go back to where the file was left, or offer to. */
+    const goBack = () => {
       const { resume: resumes, resumeAfter } = settings();
-      const { duration, tracks, seek } = state;
-      if (!resumes || from <= resumeAfter || from >= duration - endMargin(duration)) return;
+      const { currentTime, duration, tracks, seek } = usePlayerStore.getState();
+      const at = from;
+      if (!resumes || at <= resumeAfter || at >= duration - endMargin(duration)) return;
 
       // From the tracks: `videoWidth` is still zero while a film's metadata settles.
       const picture = tracks.some((track) => track.type === 'video' && track.playable);
-      if (picture) seek(from);
+      const taken = picture && currentTime < BARELY_BEGUN;
+      if (taken) seek(at);
       setResume({
-        from,
-        taken: picture,
+        from: at,
+        taken,
         resume: () => {
-          seek(from);
+          seek(at);
           setResume(null);
         },
         startOver: () => {
-          if (picture) {
+          if (taken) {
             seek(0);
             useHistoryStore.getState().rewind(key);
           }
@@ -86,7 +91,21 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
         },
       });
     };
+
+    const settle = ({ duration }: ReturnType<typeof usePlayerStore.getState>) => {
+      if (settled || duration <= 0) return;
+      settled = true;
+      goBack();
+    };
     const stop = usePlayerStore.subscribe(settle);
+
+    /* A file that was moved is recognised a moment after it is opened, by which
+       time it is usually playing. */
+    const stopFinding = useHistoryStore.subscribe(({ found }, before) => {
+      if (found === before.found || found?.key !== key) return;
+      from = found.position;
+      if (settled) goBack();
+    });
 
     const note = () => {
       const { currentTime, duration } = usePlayerStore.getState();
@@ -96,6 +115,7 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
     window.addEventListener('pagehide', note);
     return () => {
       stop();
+      stopFinding();
       window.clearInterval(timer);
       window.removeEventListener('pagehide', note);
       note();

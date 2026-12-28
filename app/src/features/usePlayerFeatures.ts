@@ -33,6 +33,8 @@ export interface PlayerFeatureOptions {
   fileKey: string;
   /** The file's own name, which is all older versions knew it by. */
   name: string;
+  /** Null for a file that is not on a disk. */
+  path: string | null;
   onToast: (message: string) => void;
 }
 
@@ -40,14 +42,14 @@ export interface PlayerFeatureOptions {
  * Instantiates every optional player feature and wires the cross-cutting
  * behaviour that used to live inline in the old `Player` component.
  */
-export function usePlayerFeatures({ fileKey, name, onToast }: PlayerFeatureOptions) {
+export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatureOptions) {
   const videoRef = useVideoRef();
   // The element itself, for effects that must re-run when a backend swap or a
   // file switch replaces it. The ref alone is stable by design and so would
   // never re-trigger them.
   const videoEl = useVideoEl();
 
-  const bookmarks = useBookmarks(fileKey, name);
+  const bookmarks = useBookmarks(fileKey, name, path);
   // The element is passed as well as the ref: the subtitle track is a real DOM
   // child of it, so it has to be re-attached whenever a backend swap or a file
   // switch builds a new one.
