@@ -36,12 +36,14 @@ to change the mark; see [brand/README.md](brand/README.md).
 
 ```bash
 npm run typecheck
+npm test
 npm run build
 cargo fmt --all --check      # from src-tauri/
 cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-CI runs all four. It is quicker to find out locally.
+CI runs all six. It is quicker to find out locally.
 
 ## Commits
 
