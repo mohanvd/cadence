@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useCoverArt } from './useCoverArt';
 import { usePlayerStore } from '@/store/playerStore';
-import { isDesktop, onNowPlaying, setNowPlaying } from '@/lib/desktop';
+import { isDesktop, onNowPlaying, setNowPlaying } from '@/desktop';
 
 /**
  * Wires the player into the operating system.
@@ -127,24 +127,13 @@ function useShellNowPlaying(
   React.useEffect(() => {
     if (!isDesktop()) return undefined;
 
-    let stop: (() => void) | null = null;
-    let live = true;
-
-    void onNowPlaying((action) => {
+    return onNowPlaying((action) => {
       const store = usePlayerStore.getState();
       if (action === 'play') store.play();
       else if (action === 'pause') store.pause();
       else if (action === 'next') handlerRef.current.next?.();
       else if (action === 'previous') handlerRef.current.previous?.();
-    }).then((off) => {
-      if (live) stop = off;
-      else off();
     });
-
-    return () => {
-      live = false;
-      stop?.();
-    };
   }, []);
 
   const next = !!handlers.next;

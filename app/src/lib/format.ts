@@ -81,3 +81,30 @@ export function formatSpeed(rate: number): string {
   const text = Number.isInteger(rate) ? String(rate) : String(rate).replace(/0+$/, '');
   return `${text}×`;
 }
+
+/** "1 track", "12 tracks". */
+export const count = (n: number, one: string, many = `${one}s`): string =>
+  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** How long a list lasts, in words: "48 min", "2 hr 5 min". */
+export function formatLength(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return seconds > 0 ? 'Under a minute' : '';
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)} hr ${rest} min` : `${minutes / 60} hr`;
+}
+
+const ago = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+/** "Yesterday", "3 days ago". Nothing finer than an hour. */
+export function formatAgo(then: number, now = Date.now()): string {
+  const hours = (now - then) / 3_600_000;
+  if (hours < 1) return 'Just now';
+  if (hours < 24) return ago.format(-Math.floor(hours), 'hour');
+  const days = Math.floor(hours / 24);
+  if (days < 7) return ago.format(-days, 'day');
+  if (days < 30) return ago.format(-Math.floor(days / 7), 'week');
+  if (days < 365) return ago.format(-Math.floor(days / 30), 'month');
+  return ago.format(-Math.floor(days / 365), 'year');
+}

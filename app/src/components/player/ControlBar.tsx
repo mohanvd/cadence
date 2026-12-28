@@ -8,7 +8,7 @@ import type { PlayerFeatures } from '@/features/usePlayerFeatures';
 import type { MusicModeApi } from '@/features/playback/useMusicMode';
 import type { VideoFitApi } from '@/features/playback/useVideoFit';
 import { useIsPaused, usePlayerActions } from '@/store/playerStore';
-import { useQueueControls } from '@/store/queueStore';
+import { useQueueControls } from '@/store/sessionStore';
 import { useSettings } from '@/store/settingsStore';
 import { BINDINGS, hintOf } from '@/features/keyboard/useKeyboardShortcuts';
 import { BookmarkMenu } from './BookmarkMenu';

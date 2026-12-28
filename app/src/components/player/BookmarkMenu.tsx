@@ -11,6 +11,7 @@ import {
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatTime } from '@/lib/format';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
+import { notify } from '@/store/noticeStore';
 import { useDuration, usePlayerActions } from '@/store/playerStore';
 
 interface Bookmark {
@@ -79,8 +80,13 @@ export function BookmarkMenu({ features }: { features: PlayerFeatures }) {
             </div>
 
             <MenuSeparator />
-            <MenuItem onSelect={() => bookmarks.exportAsMarkdown()}>
-              Export as Markdown
+            <MenuItem
+              onSelect={() => {
+                void navigator.clipboard.writeText(bookmarks.asText());
+                notify('Bookmarks copied');
+              }}
+            >
+              Copy as text
             </MenuItem>
           </>
         )}

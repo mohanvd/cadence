@@ -1,4 +1,4 @@
-import { streamUrl } from '@/lib/desktop';
+import { streamUrl } from '@/desktop';
 import { BaseBackend } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
@@ -21,8 +21,10 @@ import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../
  *   - It has no length. `duration` comes from the inspection done beforehand,
  *     not from the fragments, which describe only themselves.
  *   - A seek is a new stream. There is no byte to range over, so the shell
- *     restarts FFmpeg at a timestamp and the fragments that come back are
- *     shifted into place with `timestampOffset`.
+ *     restarts FFmpeg at a timestamp. The fragments that come back carry the
+ *     film's own clock, and usually begin a little before the place asked for,
+ *     because a copied stream can only start at a keyframe. The browser decodes
+ *     up to the playhead and shows the moment that was asked for.
  *
  * The second one is where most of the care below goes. Rebuilding the source
  * resets the element: it pauses, its speed goes back to the default, its clock
@@ -102,6 +104,8 @@ export class StreamBackend extends BaseBackend {
   private readonly probedTracks: readonly MediaTrack[];
   private readonly copyVideo: boolean;
   private readonly copyAudio: boolean;
+  /** Whether each audio track can be copied, by stream index. */
+  private readonly audioCopies: Record<string, boolean>;
   /** What a converted audio track arrives as, by stream index. */
   private readonly audioFallbacks: Record<string, string>;
 
@@ -111,6 +115,7 @@ export class StreamBackend extends BaseBackend {
     this.duration = probe.durationHint ?? 0;
     this.copyVideo = probe.copyVideo;
     this.copyAudio = probe.copyAudio;
+    this.audioCopies = probe.audioCopies;
     this.audioFallbacks = probe.audioFallbacks;
   }
 
@@ -137,6 +142,14 @@ export class StreamBackend extends BaseBackend {
     this.audioStreamIndex = audio ? Number(audio.id) : null;
 
     await this.openAt(this.clamp(startAt));
+  }
+
+  /** Whether the track being played is copied, which depends on the track. */
+  private copiesAudio(): boolean {
+    const first = this.probedTracks.find((track) => track.type === 'audio');
+    const chosen = this.audioStreamIndex === null ? first?.id : String(this.audioStreamIndex);
+    if (chosen === undefined || chosen === first?.id) return this.copyAudio;
+    return this.audioCopies[chosen] ?? false;
   }
 
   private clamp(seconds: number): number {
@@ -201,7 +214,7 @@ export class StreamBackend extends BaseBackend {
       start: seconds,
       audio: this.audioStreamIndex ?? undefined,
       copyVideo: this.copyVideo,
-      copyAudio: this.copyAudio,
+      copyAudio: this.copiesAudio(),
     });
     if (stale()) return;
     if (!url) {
@@ -243,7 +256,7 @@ export class StreamBackend extends BaseBackend {
         if (this.wantPlaying) this.startElement();
         this.syncPaused();
 
-        void this.pump(url, seconds, generation);
+        void this.pump(url, generation);
       },
       { once: true },
     );
@@ -268,7 +281,7 @@ export class StreamBackend extends BaseBackend {
    * Read the stream and append it, pausing whenever playback is far enough
    * ahead. A film is tens of gigabytes and the buffer is memory.
    */
-  private async pump(url: string, offset: number, generation: number): Promise<void> {
+  private async pump(url: string, generation: number): Promise<void> {
     const mediaSource = this.mediaSource;
     if (!mediaSource || !this.video) return;
     const stale = () => this.destroyed || generation !== this.generation;
@@ -308,10 +321,11 @@ export class StreamBackend extends BaseBackend {
           if (!value?.byteLength) continue;
           if (stale()) return;
 
-          const buffer = this.sourceBuffer ?? this.openBuffer(offset);
+          const buffer = this.sourceBuffer ?? this.openBuffer();
           if (!buffer || stale()) return;
 
           await this.appendWithRoom(buffer, value, generation);
+          if (!stale()) this.landOnStream(buffer);
         }
       } catch (err) {
         if (abort.signal.aborted || stale()) return;
@@ -330,6 +344,20 @@ export class StreamBackend extends BaseBackend {
          shell to stop the FFmpeg behind it. */
       if (stale()) abort.abort();
     }
+  }
+
+  /**
+   * Step the playhead onto the stream when the stream began after it.
+   *
+   * Some containers have no index of their keyframes, transport streams above
+   * all, and FFmpeg lands on the one after the place asked for rather than the
+   * one before. The element would wait there for seconds that are never coming.
+   */
+  private landOnStream(buffer: SourceBuffer): void {
+    const video = this.video;
+    if (!video || buffer.buffered.length === 0) return;
+    const start = buffer.buffered.start(0);
+    if (video.currentTime < start) video.currentTime = start;
   }
 
   /** The end of what is buffered, wherever the playhead is. */
@@ -412,7 +440,7 @@ export class StreamBackend extends BaseBackend {
    * inspection rather than a guess, and from what FFmpeg was told to produce
    * for any track being converted on the way.
    */
-  private openBuffer(offset: number): SourceBuffer | null {
+  private openBuffer(): SourceBuffer | null {
     const mediaSource = this.mediaSource;
     if (!mediaSource || mediaSource.readyState !== 'open') return null;
 
@@ -427,8 +455,9 @@ export class StreamBackend extends BaseBackend {
 
     const mime = mseCodecString(this.probedTracks, {
       copyVideo: this.copyVideo,
-      copyAudio: this.copyAudio,
+      copyAudio: this.copiesAudio(),
       audioFallback: fallbackFor(this.audioFallbacks, chosenAudio),
+      audioId: chosenAudio,
     });
     if (!MediaSource.isTypeSupported(mime)) {
       this.fail(`The browser will not accept ${mime}.`, true, undefined, true);
@@ -443,10 +472,8 @@ export class StreamBackend extends BaseBackend {
       return null;
     }
 
+    // The fragments say when they belong, on the film's own clock.
     buffer.mode = 'segments';
-    // FFmpeg rebases a seeked stream to zero, so the fragments arrive believing
-    // they are the start of the film. This puts them back where they belong.
-    if (offset > 0) buffer.timestampOffset = offset;
 
     this.sourceBuffer = buffer;
     return buffer;
@@ -740,8 +767,6 @@ export class StreamBackend extends BaseBackend {
       }
     }
 
-    // The fragments are offset back onto the real timeline, so the element ends
-    // up at the timestamp the viewer asked for rather than at zero.
     this.setState({ seeking: true, currentTime: target, ended: false }, true);
     this.beginRebuild();
     this.clearSeekTimer();

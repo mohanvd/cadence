@@ -97,6 +97,12 @@ export interface ProbeResult {
    * same film do not convert to the same thing.
    */
   audioFallbacks: Record<string, string>;
+  /**
+   * Whether each audio track can be copied, by stream index. `copyAudio` above
+   * is the answer for the first track; another track in the same film can hold
+   * a codec with a different answer.
+   */
+  audioCopies: Record<string, boolean>;
 }
 
 export interface EngineState {

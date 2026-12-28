@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { createEngine, describeBackend } from '@/engine/createEngine';
 import { decodes, markUndecodable } from '@/engine/decoding';
 import { MAX_BOOST } from '@/engine/audioChain';
-import { fileIsThere } from '@/lib/desktop';
+import { fileIsThere } from '@/desktop';
 import type { ProbeOptions } from '@/engine/probe';
 import type {
   BackendKind,

@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import { Mark } from './ui/mark';
-import { isDesktop } from '../lib/desktop';
+import { isDesktop } from '@/desktop';
 
 /* Inline styles, with each token's value as its fallback, because this is
    what renders when something has already gone wrong, and the less it depends

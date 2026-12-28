@@ -23,6 +23,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 
 use crate::pgs;
+use crate::pictures::{self, Pictures};
 
 use bytes::Bytes;
 use http_body_util::combinators::BoxBody;
@@ -155,13 +156,18 @@ pub struct Media {
     port: u16,
     /// Chosen once, because choosing means running FFmpeg to ask what it has.
     encoder: String,
-    /// Inspections already done, by path.
+    /// Inspections already done, by path, with the size and time of the file
+    /// they were done on.
     ///
     /// Every seek opens a new stream and every stream has to know whether it
     /// can copy, so without this a scrub down a timeline runs ffprobe once per
-    /// jump. Held for the life of the process: a file that changes underneath a
-    /// player mid-viewing is not a case worth paying for on every seek.
-    probed: std::sync::Mutex<HashMap<String, serde_json::Value>>,
+    /// jump.
+    probed: std::sync::Mutex<HashMap<String, (Stamp, serde_json::Value)>>,
+    /// Sleeves and posters, kept once made.
+    stills: Pictures,
+    /// Frames for the timeline, which are asked for as the pointer moves and
+    /// must not wait behind a wall of covers.
+    hovering: tokio::sync::Semaphore,
     /// The picture subtitle track currently in use, decoded.
     ///
     /// One, not a table of them. A film's worth of subtitle images is a few
@@ -171,10 +177,33 @@ pub struct Media {
     pictures: std::sync::Mutex<Option<(String, Arc<pgs::Track>)>>,
 }
 
+/// What a file was when it was looked at: how long, and when last changed.
+type Stamp = (u64, Option<std::time::SystemTime>);
+
+/// How many inspections are worth holding. A folder's worth of episodes.
+const PROBES_HELD: usize = 64;
+
 #[derive(Serialize, Clone)]
 pub struct Endpoint {
     pub base: String,
     pub token: String,
+}
+
+/// One picture out of one file.
+struct Still<'a> {
+    path: &'a str,
+    at: f64,
+    width: u32,
+}
+
+impl<'a> Still<'a> {
+    fn of(path: &'a str, width: u32) -> Self {
+        Self {
+            path,
+            at: 0.0,
+            width,
+        }
+    }
 }
 
 fn ffmpeg_command(program: &PathBuf) -> Command {
@@ -188,7 +217,7 @@ fn ffmpeg_command(program: &PathBuf) -> Command {
 
 impl Media {
     /// Resolve the bundled binaries and choose an encoder.
-    pub async fn prepare(dir: PathBuf) -> Result<Self, String> {
+    pub async fn prepare(dir: PathBuf, pictures: Option<PathBuf>) -> Result<Self, String> {
         let ffmpeg = dir.join("ffmpeg.exe");
         let ffprobe = dir.join("ffprobe.exe");
         if !ffmpeg.exists() {
@@ -204,6 +233,8 @@ impl Media {
             port: 0,
             encoder,
             probed: std::sync::Mutex::new(HashMap::new()),
+            stills: Pictures::new(pictures),
+            hovering: tokio::sync::Semaphore::new(2),
             pictures: std::sync::Mutex::new(None),
         })
     }
@@ -220,6 +251,8 @@ impl Media {
             port: 0,
             encoder: "libopenh264".to_owned(),
             probed: std::sync::Mutex::new(HashMap::new()),
+            stills: Pictures::new(None),
+            hovering: tokio::sync::Semaphore::new(2),
             pictures: std::sync::Mutex::new(None),
         }
     }
@@ -233,12 +266,30 @@ impl Media {
 
     /// Read a file's streams, duration and metadata.
     pub async fn probe(&self, path: &str) -> Result<serde_json::Value, String> {
+        let stamp: Stamp = std::fs::metadata(path)
+            .map(|meta| (meta.len(), meta.modified().ok()))
+            .unwrap_or_default();
         if let Ok(cache) = self.probed.lock() {
-            if let Some(hit) = cache.get(path) {
-                return Ok(hit.clone());
+            if let Some((then, probe)) = cache.get(path) {
+                if *then == stamp {
+                    return Ok(probe.clone());
+                }
             }
         }
 
+        let probe = self.inspect(path).await?;
+        if let Ok(mut cache) = self.probed.lock() {
+            if cache.len() >= PROBES_HELD {
+                cache.clear();
+            }
+            cache.insert(path.to_owned(), (stamp, probe.clone()));
+        }
+        Ok(probe)
+    }
+
+    /// The same, asked afresh and not remembered. For a scan, which wants each
+    /// file once and there are thousands.
+    pub async fn inspect(&self, path: &str) -> Result<serde_json::Value, String> {
         let output = ffmpeg_command(&self.ffprobe)
             .args([
                 "-v",
@@ -257,24 +308,32 @@ impl Media {
             return Err(format!("ffprobe could not read {path}"));
         }
 
-        let probe: serde_json::Value =
-            serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
-
-        if let Ok(mut cache) = self.probed.lock() {
-            cache.insert(path.to_owned(), probe.clone());
-        }
-
-        Ok(probe)
+        serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
     }
 
     /// The FFmpeg invocation that turns `path` into a fragment stream on stdout.
     ///
     /// `-ss` goes before `-i` so the seek lands on a keyframe without decoding
     /// everything before it, which is the difference between a seek in a 4GB
-    /// film taking a moment and taking a minute. It also rebases the output
-    /// clock to zero, so the page shifts the fragments back into place itself.
+    /// film taking a moment and taking a minute.
+    ///
+    /// `-copyts` keeps the file's own clock on the way out, and it has to. A
+    /// copied stream cannot start anywhere but a keyframe, so asked for 0:27
+    /// in a film with one every ten seconds it starts at 0:20. Rebased to
+    /// zero, those fragments arrived saying they were 0:27: the clock, the
+    /// subtitles and the resume position were all wrong by up to a whole
+    /// keyframe interval after every seek. Left alone, they say 0:20, and the
+    /// page plays from exactly the moment asked for.
     pub fn stream_args(&self, req: &StreamRequest) -> Vec<String> {
-        let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
+        let mut args: Vec<String> = vec![
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-copyts".into(),
+            // A transport stream's clock starts wherever the broadcast's was.
+            // The film still starts at zero.
+            "-start_at_zero".into(),
+        ];
 
         if req.start > 0.0 {
             args.push("-ss".into());
@@ -307,6 +366,7 @@ impl Media {
             args.push("copy".into());
         } else {
             args.push(self.encoder.clone());
+            args.extend(encoder_args(&self.encoder).iter().map(|arg| (*arg).into()));
         }
 
         args.push("-c:a".into());
@@ -317,12 +377,17 @@ impl Media {
             // would only be a bitrate to ignore.
             args.push("flac".into());
         } else {
-            args.extend(["aac".into(), "-b:a".into(), "192k".into()]);
+            /* Per channel, because 192k is generous for two of them and thin
+            for the six a film usually has. */
+            let rate = 96 * req.channels.clamp(2, 6);
+            args.extend(["aac".into(), "-b:a".into(), format!("{rate}k")]);
         }
 
         args.extend([
             "-movflags".into(),
-            "+frag_keyframe+empty_moov+default_base_moof".into(),
+            /* `frag_discont` is what writes the kept clock into the first
+            fragment rather than starting every stream from zero. */
+            "+frag_keyframe+empty_moov+default_base_moof+frag_discont".into(),
             /* A fragment is normally cut at each keyframe, and a fragment's
             header is written after its contents, so nothing can be played
             until the whole fragment has arrived. That is fine at the two to
@@ -332,10 +397,11 @@ impl Media {
             elapsed time as well bounds the wait to this. */
             "-frag_duration".into(),
             "2000000".into(),
-            // Media Source rejects a fragment whose timestamps run backwards,
-            // which is what a mid-GOP cut produces without this.
+            /* A fragment cannot carry a time before zero, which is where an
+            encoder's priming samples land. `make_zero` would shift every
+            stream back to the start and undo `-copyts`. */
             "-avoid_negative_ts".into(),
-            "make_zero".into(),
+            "make_non_negative".into(),
             "-f".into(),
             "mp4".into(),
             "pipe:1".into(),
@@ -355,6 +421,55 @@ pub struct StreamRequest {
     /// The source audio is lossless, so converting it must not be to AAC.
     /// Read only when `copy_audio` is false.
     pub lossless: bool,
+    /// How many channels the audio has, for choosing a bitrate.
+    pub channels: u32,
+}
+
+/// How to ask each encoder for a good picture.
+///
+/// Left to their defaults they aim at a bitrate and not a quality, and the
+/// bitrate is about 2 Mbps whatever the size of the frame, which turns a clean
+/// 1080p film into a soft one. These aim at a quality and let the size follow:
+/// the result crosses a loopback socket and is thrown away, so there is nothing
+/// to save.
+///
+/// The pixel format is named because most of what needs converting is ten-bit
+/// HEVC, and not every card encodes ten-bit H.264. The keyframe interval is
+/// what bounds how much is decoded to land a seek inside the buffer.
+fn encoder_args(encoder: &str) -> &'static [&'static str] {
+    match encoder {
+        "h264_nvenc" => &[
+            "-pix_fmt", "yuv420p", "-preset", "p4", "-tune", "hq", "-rc", "vbr", "-cq", "21",
+            "-b:v", "0", "-maxrate", "40M", "-bufsize", "80M", "-g", "60",
+        ],
+        "h264_qsv" => &[
+            "-pix_fmt",
+            "nv12",
+            "-preset",
+            "veryfast",
+            "-global_quality",
+            "21",
+            "-g",
+            "60",
+        ],
+        "h264_amf" => &[
+            "-pix_fmt", "nv12", "-quality", "balanced", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22",
+            "-g", "60",
+        ],
+        "h264_mf" => &[
+            "-pix_fmt",
+            "nv12",
+            "-rate_control",
+            "quality",
+            "-quality",
+            "80",
+            "-g",
+            "60",
+        ],
+        _ => &[
+            "-pix_fmt", "yuv420p", "-b:v", "12M", "-maxrate", "16M", "-g", "60",
+        ],
+    }
 }
 
 /// Ask FFmpeg which encoders this build and this machine actually offer.
@@ -545,7 +660,9 @@ async fn handle(
             .unwrap_or(420);
         let at = (start > 0.0).then_some(start);
 
-        return Ok(match media.frame(&path, at, width).await {
+        let keep = params.contains_key("keep");
+
+        return Ok(match media.frame(&path, at, width, keep).await {
             Ok(jpeg) => Response::builder()
                 .status(StatusCode::OK)
                 .header("content-type", "image/jpeg")
@@ -708,7 +825,12 @@ impl Media {
     /// copying and converting are different enough to tell the viewer apart.
     /// It is answered here rather than in both places: two copies of a codec
     /// list drift, and the one that drifts is always the one nobody ran.
-    fn decisions(probe: &serde_json::Value) -> (bool, bool) {
+    ///
+    /// `audio` is the stream index the viewer chose. The answer is about that
+    /// track: a disc with an AAC commentary and an AC-3 mix needs one copied
+    /// and the other converted, and judging both by whichever came first sent
+    /// AC-3 to a browser that had been promised AAC.
+    fn decisions(probe: &serde_json::Value, audio: Option<u32>) -> (bool, bool) {
         let empty = Vec::new();
         let streams = probe
             .get("streams")
@@ -740,10 +862,48 @@ impl Media {
             codec_of("video")
                 .map(|name| COPYABLE_VIDEO.contains(&name))
                 .unwrap_or(true),
-            codec_of("audio")
+            Self::audio_stream(probe, audio)
+                .and_then(|stream| stream.get("codec_name").and_then(|v| v.as_str()))
                 .map(|name| COPYABLE_AUDIO.contains(&name))
                 .unwrap_or(true),
         )
+    }
+
+    /// The audio stream about to be played: the one chosen, or the first,
+    /// which is what the muxer takes when nobody has chosen.
+    fn audio_stream(probe: &serde_json::Value, chosen: Option<u32>) -> Option<&serde_json::Value> {
+        probe
+            .get("streams")?
+            .as_array()?
+            .iter()
+            .filter(|stream| stream.get("codec_type").and_then(|v| v.as_str()) == Some("audio"))
+            .find(|stream| match chosen {
+                Some(index) => {
+                    stream.get("index").and_then(|v| v.as_u64()) == Some(u64::from(index))
+                }
+                None => true,
+            })
+    }
+
+    /// Which audio tracks can be copied, by stream index. The page needs this
+    /// for every track, because the viewer can change track without anything
+    /// being inspected again.
+    fn audio_copies(probe: &serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+        probe
+            .get("streams")
+            .and_then(|value| value.as_array())
+            .into_iter()
+            .flatten()
+            .filter(|stream| stream.get("codec_type").and_then(|v| v.as_str()) == Some("audio"))
+            .filter_map(|stream| {
+                let index = stream.get("index")?.as_u64()?;
+                let codec = stream.get("codec_name")?.as_str()?;
+                Some((
+                    index.to_string(),
+                    serde_json::Value::from(COPYABLE_AUDIO.contains(&codec)),
+                ))
+            })
+            .collect()
     }
 
     /// Which subtitle streams are written in one of these codecs.
@@ -831,7 +991,8 @@ impl Media {
     /// A file's streams, with what Cadence intends to do about them attached.
     pub async fn describe(&self, path: &str) -> Result<serde_json::Value, String> {
         let mut probe = self.probe(path).await?;
-        let (copy_video, copy_audio) = Self::decisions(&probe);
+        let (copy_video, copy_audio) = Self::decisions(&probe, None);
+        let audio_copies = Self::audio_copies(&probe);
         let audio_fallbacks = Self::audio_fallbacks(&probe);
         let subtitles = Self::subtitles_in(&probe, TEXT_SUBTITLES);
         let pictures = Self::subtitles_in(&probe, PICTURE_SUBTITLES);
@@ -843,6 +1004,7 @@ impl Media {
                 serde_json::json!({
                     "copyVideo": copy_video,
                     "copyAudio": copy_audio,
+                    "audioCopies": audio_copies,
                     "audioFallbacks": audio_fallbacks,
                     "subtitles": subtitles,
                     /* Three lists rather than one list of what works, because
@@ -1122,27 +1284,15 @@ impl Media {
         {
             return Err(format!("nothing readable in {path}"));
         }
-        let (copy_video, copy_audio) = Self::decisions(&probe);
-
-        /* Which track is about to be converted, so that converting it can be
-        told what it is. `audio` names a stream index when the viewer has
-        chosen one; without it the muxer takes the first, which is what this
-        has to agree with to be describing the same track. */
-        let lossless = probe
-            .get("streams")
-            .and_then(|value| value.as_array())
-            .and_then(|streams| {
-                let stream = match audio {
-                    Some(index) => streams.iter().find(|stream| {
-                        stream.get("index").and_then(|v| v.as_u64()) == Some(u64::from(index))
-                    }),
-                    None => streams.iter().find(|stream| {
-                        stream.get("codec_type").and_then(|v| v.as_str()) == Some("audio")
-                    }),
-                }?;
-                stream.get("codec_name").and_then(|v| v.as_str())
-            })
+        let (copy_video, copy_audio) = Self::decisions(&probe, audio);
+        let track = Self::audio_stream(&probe, audio);
+        let lossless = track
+            .and_then(|stream| stream.get("codec_name").and_then(|v| v.as_str()))
             .is_some_and(is_lossless);
+        let channels = track
+            .and_then(|stream| stream.get("channels").and_then(|v| v.as_u64()))
+            .and_then(|count| u32::try_from(count).ok())
+            .unwrap_or(2);
 
         Ok(StreamRequest {
             path,
@@ -1151,6 +1301,7 @@ impl Media {
             copy_video: copy_video && allow_copy_video,
             copy_audio: copy_audio && allow_copy_audio,
             lossless,
+            channels,
         })
     }
 
@@ -1278,132 +1429,159 @@ impl Media {
             });
         }
 
-        // The cached inspection describes the file as it was a moment ago.
-        if let Ok(mut cache) = self.probed.lock() {
-            cache.remove(path);
-        }
         Ok(())
     }
 
     /// The sleeve for a track, as a JPEG.
     ///
-    /// Two places to look, and the order matters. Inside the file first,
-    /// because that picture is about the *track*, on a compilation every
-    /// track has its own, and the folder has one that belongs to none of them.
-    /// Beside the file second, which is where every ripper and every download
-    /// puts it when the tagger did not embed one.
-    ///
-    /// No `-ss` here, unlike a film's thumbnail. An embedded sleeve is one
-    /// frame at the start of a stream that has no other frames, and seeking
-    /// 12% into it lands past the end and returns nothing at all.
+    /// Inside the file first, because that picture is about the *track*: on a
+    /// compilation every track has its own, and the folder has one that
+    /// belongs to none of them. Beside the file second, which is where every
+    /// ripper puts it when the tagger did not embed one.
     ///
     /// Scaled on the way out, and that is not a nicety: sleeves are routinely
-    /// stored at three thousand pixels square, and a wall of eighty album
-    /// tiles at that size is several hundred megabytes of decoded bitmap held
-    /// by the webview to draw squares two hundred pixels wide.
+    /// stored at three thousand pixels square, and eighty of those is several
+    /// hundred megabytes of bitmap to draw squares two hundred pixels wide.
     pub async fn artwork(&self, path: &str, width: u32) -> Result<Vec<u8>, String> {
-        if let Ok(embedded) = self.picture_from(path, width).await {
-            return Ok(embedded);
-        }
+        let width = width.clamp(16, 1920);
+        let file = PathBuf::from(path);
 
-        let beside = crate::music::sleeve_beside(std::path::Path::new(path))
-            .ok_or_else(|| format!("no artwork for {path}"))?;
-        self.picture_from(&beside.to_string_lossy(), width).await
-    }
-
-    /// The first picture in a file, scaled. Used for both halves of `artwork`.
-    async fn picture_from(&self, path: &str, width: u32) -> Result<Vec<u8>, String> {
-        let output = ffmpeg_command(&self.ffmpeg)
-            .args([
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-i",
-                path,
-                "-map",
-                "0:v:0",
-                "-frames:v",
-                "1",
-                "-an",
-                "-vf",
-                &format!("scale={}:-2", width.clamp(16, 1920)),
-                "-f",
-                "image2",
-                "-c:v",
-                "mjpeg",
-                "-q:v",
-                "4",
-                "pipe:1",
-            ])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .output()
+        let looking = file.clone();
+        let inside = tokio::task::spawn_blocking(move || crate::tags::picture(&looking))
             .await
             .map_err(|err| err.to_string())?;
+        let embedded = match inside {
+            Ok(Some(bytes)) => {
+                let key = pictures::key_of(&bytes, width);
+                self.stills.get(&key, self.scale(bytes, width)).await
+            }
+            Ok(None) => Err("nothing embedded".into()),
+            // Not a kind of file that can be read here. FFmpeg may know it.
+            Err(()) => {
+                let key = pictures::key_at(&file, None, width);
+                self.stills
+                    .get(&key, self.still(Still::of(path, width)))
+                    .await
+            }
+        };
+        if embedded.is_ok() {
+            return embedded;
+        }
 
+        let beside =
+            crate::files::sleeve_beside(&file).ok_or_else(|| format!("no artwork for {path}"))?;
+        let key = pictures::key_at(&beside, None, width);
+        let beside = beside.to_string_lossy();
+        self.stills
+            .get(&key, self.still(Still::of(&beside, width)))
+            .await
+    }
+
+    /// A picture already in hand, made smaller.
+    async fn scale(&self, bytes: Vec<u8>, width: u32) -> Result<Vec<u8>, String> {
+        use tokio::io::AsyncWriteExt;
+
+        let mut child = self
+            .still_command(&Still::of("pipe:0", width))
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|err| err.to_string())?;
+        let mut input = child.stdin.take().ok_or("no way in")?;
+        // Written from its own task: FFmpeg may start answering before it has
+        // read everything, and a pipe that is full both ways never empties.
+        let writing = tokio::spawn(async move {
+            let _ = input.write_all(&bytes).await;
+        });
+        let output = child
+            .wait_with_output()
+            .await
+            .map_err(|err| err.to_string())?;
+        let _ = writing.await;
         if output.stdout.is_empty() {
-            return Err(format!("no picture in {path}"));
+            return Err("that picture could not be read".into());
         }
         Ok(output.stdout)
     }
 
     /// One frame, as a JPEG, for a thumbnail.
     ///
-    /// `-ss` before `-i` again, and for the same reason it matters when
-    /// playing: FFmpeg jumps to the nearest keyframe rather than decoding up to
-    /// the timestamp, so a frame from the middle of a four gigabyte film costs
-    /// what a frame from the start of it does.
-    pub async fn frame(&self, path: &str, at: Option<f64>, width: u32) -> Result<Vec<u8>, String> {
-        // No timestamp asks for a frame that represents the file, which is not
-        // the first one: films open on black, on a logo, or on a fade.
-        let seconds = match at {
-            Some(value) => value.max(0.0),
-            None => self.duration(path).await.unwrap_or(0.0) * POSTER_FRACTION,
+    /// `keep` for the ones that stand for a film on a shelf and will be asked
+    /// for again next time. A frame under a moving pointer is not one of them.
+    pub async fn frame(
+        &self,
+        path: &str,
+        at: Option<f64>,
+        width: u32,
+        keep: bool,
+    ) -> Result<Vec<u8>, String> {
+        let width = width.clamp(16, 1920);
+        let make = async {
+            // No timestamp asks for a frame that represents the file, which is
+            // not the first one: films open on black, a logo, or a fade.
+            let at = match at {
+                Some(value) => value.max(0.0),
+                None => self.duration(path).await.unwrap_or(0.0) * POSTER_FRACTION,
+            };
+            self.still(Still { path, at, width }).await
         };
-
-        let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
-        if seconds > 0.0 {
-            args.push("-ss".into());
-            args.push(format!("{seconds:.3}"));
+        if keep {
+            let key = pictures::key_at(std::path::Path::new(path), at, width);
+            return self.stills.get(&key, make).await;
         }
-        args.extend([
-            "-i".into(),
-            path.to_owned(),
-            "-map".into(),
-            "0:v:0".into(),
-            "-frames:v".into(),
-            "1".into(),
-            "-an".into(),
-            // Height follows the width so the thumbnail keeps the source's
-            // shape; `-2` rounds to something the encoder will accept.
-            "-vf".into(),
-            format!("scale={}:-2", width.clamp(16, 1920)),
-            "-f".into(),
-            "image2".into(),
-            "-c:v".into(),
-            "mjpeg".into(),
-            "-q:v".into(),
-            "6".into(),
-            "pipe:1".into(),
-        ]);
+        let _turn = self
+            .hovering
+            .acquire()
+            .await
+            .map_err(|err| err.to_string())?;
+        make.await
+    }
 
-        let output = ffmpeg_command(&self.ffmpeg)
-            .args(args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+    async fn still(&self, wanted: Still<'_>) -> Result<Vec<u8>, String> {
+        let output = self
+            .still_command(&wanted)
             .output()
             .await
             .map_err(|err| err.to_string())?;
-
         if output.stdout.is_empty() {
-            return Err(format!("no frame at {seconds:.3}s in {path}"));
+            return Err(format!(
+                "no picture at {:.3}s in {}",
+                wanted.at, wanted.path
+            ));
         }
         Ok(output.stdout)
     }
 
+    /// `-ss` before `-i` for the reason it matters when playing: FFmpeg jumps
+    /// to a keyframe rather than decoding up to the moment, so a frame from the
+    /// middle of a four gigabyte film costs what one from the start does.
+    fn still_command(&self, wanted: &Still<'_>) -> Command {
+        let mut command = ffmpeg_command(&self.ffmpeg);
+        command.args(["-hide_banner", "-loglevel", "error"]);
+        if wanted.at > 0.0 {
+            command.args(["-ss", &format!("{:.3}", wanted.at)]);
+        }
+        command
+            .args(["-i", wanted.path])
+            .args(["-map", "0:v:0", "-frames:v", "1", "-an", "-vf"])
+            // Height follows the width so the picture keeps its shape; `-2`
+            // rounds to something the encoder will accept.
+            .arg(format!("scale={}:-2:flags=lanczos", wanted.width))
+            .args(["-f", "image2", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            // Scrolled past before it was drawn, it is not wanted any more.
+            .kill_on_drop(true);
+        command
+    }
+
+    /// Make room for new pictures, once there is time for it.
+    pub fn tidy(&self) {
+        self.stills.prune();
+    }
+
     /// Bind the loopback socket and start answering on it.
-    pub async fn start(dir: PathBuf) -> Result<Arc<Self>, String> {
-        let mut media = Self::prepare(dir).await?;
+    pub async fn start(dir: PathBuf, pictures: Option<PathBuf>) -> Result<Arc<Self>, String> {
+        let mut media = Self::prepare(dir, pictures).await?;
 
         // Port zero: the operating system picks a free one, which is the only
         // way not to collide with whatever else the user is running.
@@ -1413,6 +1591,8 @@ impl Media {
         media.port = listener.local_addr().map_err(|err| err.to_string())?.port();
 
         let media = Arc::new(media);
+        let tidying = media.clone();
+        tokio::task::spawn_blocking(move || tidying.tidy());
         let serving = media.clone();
 
         tauri::async_runtime::spawn(async move {
@@ -1482,6 +1662,7 @@ mod tests {
             copy_video: false,
             copy_audio,
             lossless,
+            channels: 2,
         }
     }
 
@@ -1491,7 +1672,7 @@ mod tests {
     /// video codec to Media Source for a stream that carries none.
     #[test]
     fn cover_art_is_not_a_video_track() {
-        assert_eq!(Media::decisions(&album_track()), (true, true));
+        assert_eq!(Media::decisions(&album_track(), None), (true, true));
     }
 
     /// The same selector, in the arguments FFmpeg actually receives. Capital
@@ -1539,6 +1720,50 @@ mod tests {
         assert_eq!(fallbacks.get("2").and_then(|v| v.as_str()), Some("aac"));
         // Only audio is answered for. Nothing else is ever converted to sound.
         assert_eq!(fallbacks.len(), 2);
+    }
+
+    /// The bug: the second track was copied because the first one could be.
+    #[test]
+    fn copying_is_decided_for_the_track_that_was_chosen() {
+        let film = serde_json::json!({
+            "streams": [
+                { "index": 0, "codec_type": "video", "codec_name": "h264" },
+                { "index": 1, "codec_type": "audio", "codec_name": "aac" },
+                { "index": 2, "codec_type": "audio", "codec_name": "ac3" },
+            ]
+        });
+        assert_eq!(Media::decisions(&film, None), (true, true));
+        assert_eq!(Media::decisions(&film, Some(1)), (true, true));
+        assert_eq!(Media::decisions(&film, Some(2)), (true, false));
+
+        let copies = Media::audio_copies(&film);
+        assert_eq!(copies.get("1"), Some(&serde_json::Value::from(true)));
+        assert_eq!(copies.get("2"), Some(&serde_json::Value::from(false)));
+    }
+
+    /// The bug: fragments rebased to zero, so a stream that began at the
+    /// keyframe before the seek claimed to begin at the seek.
+    #[test]
+    fn a_stream_keeps_the_clock_of_the_file() {
+        let mut plan = plan_for(true, false);
+        plan.start = 27.0;
+        let args = Media::for_tests().stream_args(&plan);
+        let at = |wanted: &str| args.iter().position(|arg| arg == wanted);
+        assert!(at("-copyts").is_some());
+        assert!(at("-start_at_zero").is_some());
+        assert!(at("-ss") < at("-i"), "seek the input, not the output");
+        assert!(!args.iter().any(|arg| arg == "make_zero"));
+        assert!(args.iter().any(|arg| arg.contains("frag_discont")));
+    }
+
+    /// Every encoder is told what quality to aim for. Their defaults are not.
+    #[test]
+    fn no_encoder_is_left_to_its_default_quality() {
+        for encoder in VIDEO_ENCODERS {
+            let args = encoder_args(encoder);
+            assert_eq!(args.len() % 2, 0, "{encoder}: flags come in pairs");
+            assert!(args.contains(&"-pix_fmt"), "{encoder}");
+        }
     }
 
     #[test]
@@ -1645,7 +1870,7 @@ mod tests {
     /// must be converted and whose subtitles can be lifted out.
     #[test]
     fn decisions_are_unchanged_by_subtitle_streams() {
-        let (copy_video, copy_audio) = Media::decisions(&probe());
+        let (copy_video, copy_audio) = Media::decisions(&probe(), None);
         assert!(copy_video, "h264 is copyable");
         assert!(!copy_audio, "ac3 is not");
     }

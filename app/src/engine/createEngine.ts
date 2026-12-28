@@ -34,6 +34,7 @@ export async function createEngine(
       copyVideo: true,
       copyAudio: true,
       audioFallbacks: {},
+      audioCopies: {},
     };
   }
 

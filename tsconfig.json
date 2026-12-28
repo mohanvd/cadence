@@ -32,5 +32,6 @@
       "@/*": ["./app/src/*"]
     }
   },
-  "include": ["app/src"]
+  "include": ["app/src"],
+  "exclude": ["app/src/**/*.test.ts"]
 }

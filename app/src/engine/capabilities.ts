@@ -64,7 +64,7 @@ const CONVERTED_VIDEO = 'avc1.64001E';
  * AAC for no reason anybody could have found.
  */
 export function mseCodecString(
-  tracks: readonly { type: string; codec: string }[],
+  tracks: readonly { type: string; codec: string; id?: string }[],
   {
     copyVideo = true,
     copyAudio = true,
@@ -74,10 +74,20 @@ export function mseCodecString(
        here would be a second opinion, so this one is only the value used when
        there is no track to have an opinion about. */
     audioFallback = 'mp4a.40.2',
-  }: { copyVideo?: boolean; copyAudio?: boolean; audioFallback?: string } = {},
+    /* The track being streamed, by id. The first one when nobody has chosen,
+       which is also what the muxer takes. */
+    audioId,
+  }: {
+    copyVideo?: boolean;
+    copyAudio?: boolean;
+    audioFallback?: string;
+    audioId?: string;
+  } = {},
 ): string {
   const video = tracks.find((track) => track.type === 'video');
-  const audio = tracks.find((track) => track.type === 'audio');
+  const audio =
+    tracks.find((track) => track.type === 'audio' && track.id === audioId) ??
+    tracks.find((track) => track.type === 'audio');
 
   const parts: string[] = [];
 

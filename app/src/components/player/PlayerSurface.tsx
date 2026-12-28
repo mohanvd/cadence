@@ -7,7 +7,7 @@ import { formatTime } from '@/lib/format';
 import type { MediaSourceInput } from '@/engine/types';
 import { useKeyboardShortcuts } from '@/features/keyboard/useKeyboardShortcuts';
 import { usePlayerFeatures } from '@/features/usePlayerFeatures';
-import { usePlaybackMemory } from '@/features/playback/usePlaybackMemory';
+import { usePlaybackMemory, useSavedLevels } from '@/features/playback/usePlaybackMemory';
 import { useWheelControls } from '@/features/playback/useWheelControls';
 import {
   useMediaSession,
@@ -18,7 +18,7 @@ import { useNowPlaying } from '@/features/playback/useNowPlaying';
 import { useVideoFit } from '@/features/playback/useVideoFit';
 import { useSettings } from '@/store/settingsStore';
 import { settingsOpen } from '@/store/viewStore';
-import { setWindowFullscreen } from '@/lib/desktop';
+import { setWindowFullscreen } from '@/desktop';
 import { MusicStage } from './MusicStage';
 import { Toaster, useToaster } from '@/components/ui/toaster';
 import { PortalContainerProvider } from '@/components/ui/portal-container';
@@ -39,9 +39,10 @@ import {
   usePlayerError,
   useVideoEl,
 } from '@/store/playerStore';
-import { useQueueStore } from '@/store/queueStore';
+import { useQueueControls, useSession } from '@/store/sessionStore';
+import { fileKey } from '@/lib/identity';
 import { ControlBar } from './ControlBar';
-import { MusicTransport } from '@/components/music/MusicTransport';
+import { MusicTransport } from './MusicTransport';
 import { SettingsMenu } from './SettingsMenu';
 import { SubtitleOverlay } from './SubtitleOverlay';
 
@@ -82,18 +83,6 @@ export interface PlayerSurfaceProps {
    * nobody browses while watching one, so back there still means back.
    */
   onMinimise?: (() => void) | undefined;
-  onNext?: (() => void) | undefined;
-  onPrevious?: (() => void) | undefined;
-  /**
-   * Whether the end of this file starts the next one.
-   *
-   * Always, for a queue somebody chose in the library: that is what a queue
-   * is. For the rest of a folder it is a setting, because the next episode
-   * starting by itself at two in the morning is not what everyone wants.
-   */
-  advanceOnEnd?: boolean;
-  /** Where this file sits in its folder, when there is more than one. */
-  position?: { index: number; total: number } | undefined;
 }
 
 /**
@@ -111,11 +100,12 @@ export function PlayerSurface({
   onMinimise,
   minimised = false,
   onExpand,
-  onNext,
-  onPrevious,
-  advanceOnEnd = true,
-  position,
 }: PlayerSurfaceProps) {
+  const queue = useQueueControls();
+  const onNext = queue.hasNext ? queue.next : undefined;
+  const onPrevious = queue.hasPrevious ? queue.previous : undefined;
+  const position = queue.total > 1 ? { index: queue.index, total: queue.total } : null;
+  const key = fileKey(source);
   const shellRef = React.useRef<HTMLDivElement>(null);
   // The portal target must be state, not just a ref: menus render on the same
   // pass the shell mounts, and a ref would still be null at that point.
@@ -144,30 +134,29 @@ export function PlayerSurface({
   const feedbackRef = React.useRef<GestureFeedbackHandle>(null);
 
   const { toasts, show: showToast } = useToaster();
-  const features = usePlayerFeatures({ fileKey: source.name, onToast: showToast });
+  const features = usePlayerFeatures({
+    fileKey: key,
+    name: source.name,
+    onToast: showToast,
+  });
   const fit = useVideoFit();
 
   /**
-   * Go on to the next file when this one runs out.
+   * Tell the queue how this file went: it ran out, or it would not play.
    *
-   * The whole point of the queue. Someone watching a season should not have to
-   * come back to the machine between episodes, which is the one thing a player
-   * with no playlist forces on them.
-   *
-   * Subscribed here rather than in the store so it can be conditional: looping
-   * is a deliberate instruction to play this file again, and advancing over it
-   * would obey the queue and disobey the viewer.
+   * Not while looping, which is an instruction to play this file again.
    */
   const looping = features.loop;
   React.useEffect(() => {
-    if (!onNext || looping || !advanceOnEnd) return undefined;
+    const { ended, failed } = useSession.getState();
     return usePlayerStore.subscribe((state, previous) => {
-      if (state.ended && !previous.ended) onNext();
+      if (state.ended && !previous.ended && !looping) ended();
+      if (state.error && !previous.error) failed();
     });
-  }, [onNext, looping, advanceOnEnd]);
+  }, [looping]);
 
-  // Volume, speed and playhead survive reloads and file switches.
-  const resume = usePlaybackMemory(source.name);
+  useSavedLevels();
+  const resume = usePlaybackMemory(key);
   const musicMode = useMusicMode(showToast);
   /* Music, as opposed to a film being listened to with the picture off. The
      forced flag is the honest test: it means the file has no video track at
@@ -178,7 +167,7 @@ export function PlayerSurface({
   const path = source.kind === 'path' ? source.path : null;
   /* What this track was played as part of, an album, an artist, a search, a
      playlist. Blank when a file was simply opened, which is its own answer. */
-  const queueLabel = useQueueStore((state) => state.label);
+  const queueLabel = useSession((state) => state.label);
   // Media keys, the OS Now Playing panel, and the taskbar transport.
   useMediaSession(
     song?.title ?? title,

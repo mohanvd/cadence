@@ -7,7 +7,7 @@ import {
   scriptSubtitleTrack,
   pictureSubtitleTrack,
   installedFonts,
-} from '../lib/desktop';
+} from '@/desktop';
 
 /* The style lives in the settings store, so the one the Settings screen shows
    and the one on screen over a film are the same style. The values it may take
@@ -54,7 +54,7 @@ export function useSubtitles(videoRef, videoEl = null) {
    * element the browser parses, and this is a list the overlay walks itself.
    * One of the two is on screen and the other is null.
    *
-   * @type {[import('../lib/desktop').PictureTrack | null, Function]}
+   * @type {[import('@/desktop').PictureTrack | null, Function]}
    */
   const [pictures, setPictures] = useState(null);
 
@@ -64,7 +64,7 @@ export function useSubtitles(videoRef, videoEl = null) {
    * The third of three, and like the other two it is set only when the others
    * are null. A track is words, or a script, or pictures.
    *
-   * @type {[import('../lib/desktop').SubtitleScript | null, Function]}
+   * @type {[import('@/desktop').SubtitleScript | null, Function]}
    */
   const [script, setScript] = useState(null);
   /**
@@ -229,7 +229,7 @@ export function useSubtitles(videoRef, videoEl = null) {
   /**
    * Put a script on screen, whatever produced it.
    *
-   * @param {import('../lib/desktop').SubtitleScript} next
+   * @param {import('@/desktop').SubtitleScript} next
    * @param {string} name Shown in the menu.
    * @param {string} id `'file'`, or a demuxer stream index.
    */

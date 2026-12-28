@@ -43,7 +43,7 @@ import {
   labelOf,
   type Binding,
 } from '@/features/keyboard/useKeyboardShortcuts';
-import { isDesktop, pickFolder } from '@/lib/desktop';
+import { isDesktop, pickFolder } from '@/desktop';
 
 /**
  * Settings: everything Cadence can be told, in one place.
@@ -873,7 +873,7 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
   const [section, setSection] = React.useState<SectionId>('general');
   const [query, setQuery] = React.useState('');
   const searchRef = React.useRef<HTMLInputElement>(null);
-  const close = React.useCallback(() => useViewStore.getState().go({ settings: false }), []);
+  const close = React.useCallback(() => useViewStore.getState().setSettings(false), []);
 
   /* Escape clears a search first and closes the screen second, and Ctrl+F
      goes to the search box, the way it does in every other window. */

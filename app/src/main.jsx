@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { pruneUnopenableRecents } from './utils/pruneRecents';
 import { initAppearance } from './store/appearanceStore';
 import App from './App';
 // Single stylesheet entry: theme.css pulls in Tailwind and then the legacy
@@ -17,14 +16,6 @@ if (import.meta.env.DEV) {
   });
 }
 
-/* Drops recent entries left over from before a recent file was remembered by
-   path. They render a tile that cannot open anything.
-
-   The two storage migrations that used to run here went with the browser: they
-   copied data forward from the names this project shipped under before, and the
-   application reads its storage at a different origin than the website ever
-   did, so there is nothing at those old names to find. */
-pruneUnopenableRecents();
 
 // Paint the saved theme onto the root before React's first render, so the app
 // never flashes the default accent on the way to the chosen one.

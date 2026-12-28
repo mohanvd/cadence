@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { setDiscordPresence } from '@/lib/desktop';
+import { setDiscordPresence } from '@/desktop';
 
 /**
  * Whether Discord is told what is playing.

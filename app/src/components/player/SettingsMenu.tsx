@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useDiscordStore } from '@/store/discordStore';
-import { discordStatus } from '@/lib/desktop';
+import { discordStatus } from '@/desktop';
 import { cn } from '@/lib/utils';
 import { useViewStore } from '@/store/viewStore';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
@@ -194,7 +194,7 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
             <MenuItem
               onSelect={() => {
                 onOpenChange(false);
-                useViewStore.getState().go({ settings: true });
+                useViewStore.getState().setSettings(true);
               }}
               trailing={<span>Ctrl+,</span>}
             >

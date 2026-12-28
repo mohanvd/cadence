@@ -139,13 +139,18 @@ ContextMenuRadioItem.displayName = ContextMenuPrimitive.RadioItem.displayName;
 
 export const ContextMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & { icon?: IconName }
+>(({ className, children, icon, ...props }, ref) => (
   <ContextMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(row, 'data-[state=open]:bg-surface-3 data-[state=open]:text-fg', className)}
     {...props}
   >
+    {icon && (
+      <span className="absolute left-2 flex size-4 items-center justify-center text-fg-subtle">
+        <Icon name={icon} size={14} />
+      </span>
+    )}
     <span className="flex-1 truncate">{children}</span>
     <Icon name="submenu" size={14} className="ml-auto text-fg-subtle" />
   </ContextMenuPrimitive.SubTrigger>

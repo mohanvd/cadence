@@ -29,8 +29,8 @@ export function Icon({
   className,
 }: {
   name: IconName;
-  /** Rendered box, in pixels. */
-  size?: number;
+  /** Rendered box, in pixels, or as a share of what holds it. */
+  size?: number | string;
   className?: string;
 }) {
   return (

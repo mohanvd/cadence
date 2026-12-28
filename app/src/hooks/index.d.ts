@@ -25,8 +25,8 @@ export interface BookmarksApi {
   add: (time: number, note?: string) => Promise<BookmarkRecord | null>;
   remove: (id: string) => Promise<void>;
   updateNote: (id: string, note: string) => Promise<void>;
-  exportAsMarkdown: () => void;
-  exportAsText: () => void;
+  /** All of them as lines of text. */
+  asText: () => string;
 }
 
 export interface SubtitleStyle {
@@ -230,10 +230,6 @@ export interface SleepTimerApi {
 }
 
 type VideoRef = RefObject<HTMLVideoElement | null>;
-
-declare module '@/hooks/useBookmarks' {
-  export function useBookmarks(videoKey: string): BookmarksApi;
-}
 
 declare module '@/hooks/useSubtitles' {
   export const SUBTITLE_OPTIONS: {

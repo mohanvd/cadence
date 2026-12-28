@@ -1,4 +1,4 @@
-import { toPlayableUrl } from '@/lib/desktop';
+import { toPlayableUrl } from '@/desktop';
 import { BaseBackend } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';

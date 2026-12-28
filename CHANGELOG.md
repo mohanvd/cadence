@@ -7,6 +7,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **One queue.** A folder and a list chosen in the library now play through the
+  same queue, so next, previous, shuffle and repeat always mean the same thing.
+- Bookmarks are copied to the clipboard as text. The Markdown export has gone.
+
+### Fixed
+
+- **Two files with the same name no longer share a position or bookmarks.** Both
+  are kept by the whole path. What older versions saved is taken over the first
+  time a file of that name is opened, and the old copy is left where it was.
+
 ## [0.10.2] - 2026-11-24
 
 ### Fixed
