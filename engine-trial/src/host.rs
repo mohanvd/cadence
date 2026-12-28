@@ -7,13 +7,14 @@
 
 use std::ptr::{null, null_mut};
 
-use windows_sys::Win32::Foundation::{HWND, RECT};
-use windows_sys::Win32::Graphics::Gdi::{GetStockObject, BLACK_BRUSH};
+use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+use windows_sys::Win32::Graphics::Gdi::{
+    ClientToScreen, GetDC, GetPixel, GetStockObject, ReleaseDC, BLACK_BRUSH,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetClientRect, RegisterClassW, SetWindowPos, HWND_BOTTOM,
-    SWP_NOACTIVATE, SWP_SHOWWINDOW, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
-    WS_EX_NOPARENTNOTIFY, WS_VISIBLE,
+    SWP_NOACTIVATE, SWP_SHOWWINDOW, WNDCLASSW, WS_CHILD, WS_EX_NOPARENTNOTIFY, WS_VISIBLE,
 };
 
 /// A window handle, kept as a number so it can cross threads.
@@ -46,7 +47,11 @@ impl Host {
                 WS_EX_NOPARENTNOTIFY,
                 class.as_ptr(),
                 null(),
-                WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                /* Without WS_CLIPSIBLINGS, and that is the whole trick. With it,
+                Windows takes the part of this window that the page covers out
+                of what it will show, which is all of it, whether or not the
+                page draws anything there. */
+                WS_CHILD | WS_VISIBLE,
                 0,
                 0,
                 1,
@@ -68,6 +73,14 @@ impl Host {
         }
     }
 
+    /// No window of our own: libmpv makes its own, straight inside the parent.
+    pub fn none(parent: HWND) -> Self {
+        Self {
+            parent: parent as isize,
+            window: parent as isize,
+        }
+    }
+
     /// What libmpv is given to draw in.
     pub fn id(&self) -> String {
         self.window.to_string()
@@ -75,6 +88,9 @@ impl Host {
 
     /// Cover the whole of the parent, underneath everything else in it.
     pub fn fill(&self) {
+        if self.window == self.parent {
+            return;
+        }
         let (width, height) = size(self.parent);
         // SAFETY: both windows live as long as the program.
         unsafe {
@@ -93,6 +109,35 @@ impl Host {
     /// Whether the picture's window is exactly as large as the one around it.
     pub fn fits(&self) -> bool {
         size(self.parent) == size(self.window)
+    }
+
+    /// The colours in the middle of the window, as they are on the screen, after
+    /// Windows has put everything together. The only honest answer to whether
+    /// the film can be seen.
+    pub fn seen(&self) -> Vec<[i32; 3]> {
+        let (width, height) = size(self.parent);
+        // SAFETY: reads the screen, and gives back what it was read through.
+        unsafe {
+            let screen = GetDC(null_mut());
+            let mut colours = Vec::new();
+            for across in 1..=6 {
+                for down in 1..=5 {
+                    let mut point = POINT {
+                        x: width * (20 + across * 5) / 100,
+                        y: height * (25 + down * 7) / 100,
+                    };
+                    ClientToScreen(self.parent as HWND, &mut point);
+                    let colour = GetPixel(screen, point.x, point.y);
+                    colours.push([
+                        (colour & 0xFF) as i32,
+                        (colour >> 8 & 0xFF) as i32,
+                        (colour >> 16 & 0xFF) as i32,
+                    ]);
+                }
+            }
+            ReleaseDC(null_mut(), screen);
+            colours
+        }
     }
 }
 

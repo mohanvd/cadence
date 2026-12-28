@@ -150,7 +150,7 @@ function draw() {
     const card = now['hwdec-current'] && now['hwdec-current'] !== 'no';
     $('facts').textContent = [
       now['video-params/w'] + ' × ' + now['video-params/h'],
-      (now['video-codec-name'] || '').toUpperCase() + (/10|p010/.test(now['video-params/pixelformat'] || '') ? ' 10-bit' : ''),
+      (now['current-tracks/video/codec'] || '').toUpperCase() + (/10|p010/.test(now['video-params/pixelformat'] || '') ? ' 10-bit' : ''),
       now['video-params/gamma'] === 'pq' ? 'HDR10' : now['video-params/gamma'] === 'hlg' ? 'HLG' : '',
       card ? 'decoded on the graphics card' : 'decoded on the processor',
       (now['frame-drop-count'] || 0) + ' frames dropped',

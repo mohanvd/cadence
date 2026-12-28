@@ -3,33 +3,36 @@
   "productName": "Cadence Engine Trial",
   "version": "0.1.0",
   "identifier": "dev.auva.cadence.enginetrial",
-  "build": { "frontendDist": "ui" },
+  "build": {
+    "frontendDist": "ui"
+  },
   "app": {
     "withGlobalTauri": true,
-    "windows": [
-      {
-        "label": "main",
-        "title": "Cadence Engine Trial",
-        "width": 1280,
-        "height": 760,
-        "minWidth": 640,
-        "minHeight": 400,
-        "center": true,
-        "decorations": false,
-        "transparent": true,
-        "shadow": true,
-        "theme": "Dark",
-        "dragDropEnabled": true
-      }
-    ],
-    "security": { "csp": null }
+    "windows": [],
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "resources": { "lib/libmpv-2.dll": "libmpv-2.dll", "NOTICE.txt": "NOTICE.txt" },
+    "targets": [
+      "nsis"
+    ],
+    "resources": {
+      "lib/libmpv-2.dll": "libmpv-2.dll",
+      "NOTICE.txt": "NOTICE.txt"
+    },
     "publisher": "Auva",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
-    "windows": { "nsis": { "installMode": "currentUser", "installerIcon": "icons/icon.ico" } }
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   }
 }

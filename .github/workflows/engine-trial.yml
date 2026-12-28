@@ -78,9 +78,10 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $failed = $false
-          foreach ($film in 'sparse', 'hdr') {
-            $dir = "$pwd\shots\$film"; New-Item -ItemType Directory -Force $dir | Out-Null
-            $app = Start-Process "$pwd\target\release\engine-trial.exe" -ArgumentList '--check', "`"$dir`"", "`"$pwd\films\$film.mkv`"" -PassThru -RedirectStandardError "$dir\log.txt" -RedirectStandardOutput "$dir\out.txt"
+          foreach ($try in 'sparse solid', 'sparse clear', 'sparse direct', 'hdr solid') {
+            $film, $layers = $try -split ' '
+            $dir = "$pwd\shots\$film-$layers"; New-Item -ItemType Directory -Force $dir | Out-Null
+            $app = Start-Process "$pwd\target\release\engine-trial.exe" -ArgumentList '--layers', $layers, '--check', "`"$dir`"", "`"$pwd\films\$film.mkv`"" -PassThru -RedirectStandardError "$dir\log.txt" -RedirectStandardOutput "$dir\out.txt"
             $taken = @{}; $until = (Get-Date).AddMinutes(4)
             while (-not $app.HasExited -and (Get-Date) -lt $until) {
               foreach ($mark in Get-ChildItem $dir -Filter *.ready) {
@@ -93,8 +94,8 @@ jobs:
               }
               Start-Sleep -Milliseconds 200
             }
-            if (-not $app.HasExited) { "$film did not finish"; $app.Kill(); $failed = $true }
-            "== $film"
+            if (-not $app.HasExited) { "$try did not finish"; $app.Kill(); $failed = $true }
+            "== $try"
             Get-Content "$dir\out.txt", "$dir\log.txt" -ErrorAction SilentlyContinue | Select-Object -First 40
             if (Test-Path "$dir\report.json") {
               foreach ($line in (Get-Content "$dir\report.json" -Raw -Encoding utf8 | ConvertFrom-Json).lines) {
@@ -103,20 +104,6 @@ jobs:
             } else { 'no report'; $failed = $true }
           }
           if ($failed) { exit 1 }
-
-      # Small enough to be read out of the log by somebody without a browser.
-      - name: Pictures in the log
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $jpeg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          $quality = [Drawing.Imaging.EncoderParameters]::new(1); $quality.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, 62L)
-          foreach ($file in Get-ChildItem shots -Recurse -Filter *.png -ErrorAction SilentlyContinue) {
-            $full = [Drawing.Image]::FromFile($file.FullName); $small = [Drawing.Bitmap]::new($full, 800, [int](800 * $full.Height / $full.Width))
-            $stream = [IO.MemoryStream]::new(); $small.Save($stream, $jpeg, $quality)
-            "PICTURE $($file.Directory.Name)-$($file.BaseName) $([Convert]::ToBase64String($stream.ToArray()))"
-          }
 
       - uses: actions/upload-artifact@v4
         if: always()

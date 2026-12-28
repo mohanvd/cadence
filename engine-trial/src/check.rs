@@ -79,7 +79,7 @@ pub fn run(
             "{} × {}, {}, {}, {} fps",
             get("video-params/w"),
             get("video-params/h"),
-            get("video-codec-name"),
+            get("current-tracks/video/codec"),
             get("video-params/pixelformat"),
             mpv.number("container-fps")
                 .map_or("?".into(), |fps| format!("{fps:.3}")),
@@ -112,10 +112,35 @@ pub fn run(
         "Sound",
         format!(
             "{}, {} channels, {}",
-            get("audio-codec-name"),
+            get("current-tracks/audio/codec"),
             get("audio-params/channel-count"),
             get("current-ao")
         ),
+    );
+
+    /* ── Whether anybody can see it ──
+    Everything below can pass with the picture hidden behind something, and
+    once did. So the film is turned white and then black, and the screen is
+    asked whether it changed. */
+    let _ = mpv.set("pause", "yes");
+    let shade = |level: &str| {
+        let _ = mpv.set("brightness", level);
+        std::thread::sleep(Duration::from_millis(700));
+        host.seen()
+    };
+    let (light, dark) = (shade("100"), shade("-100"));
+    let _ = mpv.set("brightness", "0");
+    let _ = mpv.set("pause", "no");
+    let difference = light
+        .iter()
+        .zip(&dark)
+        .map(|(a, b)| (0..3).map(|i| (a[i] - b[i]).abs()).sum::<i32>() / 3)
+        .sum::<i32>()
+        / light.len().max(1) as i32;
+    out.test(
+        "The film can be seen",
+        difference > 60,
+        format!("the screen changed by {difference} of 255 when the film did"),
     );
 
     let duration = mpv.number("duration").unwrap_or(0.0);

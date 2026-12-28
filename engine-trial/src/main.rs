@@ -14,7 +14,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{
+    window::Color, AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+};
 
 use check::{Marks, Report};
 use host::Host;
@@ -34,7 +37,7 @@ const WATCHED: &[&str] = &[
     "media-title",
     "path",
     "hwdec-current",
-    "video-codec-name",
+    "current-tracks/video/codec",
     "video-params/w",
     "video-params/h",
     "video-params/gamma",
@@ -216,17 +219,36 @@ fn start(app: &AppHandle, host: Host) -> Result<Engine, String> {
 struct Launch {
     film: Option<String>,
     check: Option<PathBuf>,
+    layers: Layers,
+}
+
+/// Three ways of putting a page over a film.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Layers {
+    /// An ordinary window. Only the page in it is see-through.
+    Solid,
+    /// The window is see-through as well, all the way to the desktop.
+    Clear,
+    /// As `Clear`, with libmpv's window straight inside ours.
+    Direct,
 }
 
 fn launch() -> Launch {
     let mut out = Launch {
         film: None,
         check: None,
+        layers: Layers::Solid,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--check" {
             out.check = args.next().map(PathBuf::from);
+        } else if arg == "--layers" {
+            out.layers = match args.next().as_deref() {
+                Some("clear") => Layers::Clear,
+                Some("direct") => Layers::Direct,
+                _ => Layers::Solid,
+            };
         } else {
             out.film = Some(arg);
         }
@@ -272,10 +294,27 @@ fn main() {
             run_check
         ])
         .setup(move |app| {
-            let window = app
-                .get_webview_window("main")
-                .ok_or("the window is missing")?;
-            let host = Host::new(window.hwnd()?.0)?;
+            let launch = launch();
+            let layers = launch.layers;
+            let window =
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .title("Cadence Engine Trial")
+                    .inner_size(1280.0, 760.0)
+                    .min_inner_size(640.0, 400.0)
+                    .center()
+                    .decorations(false)
+                    .shadow(true)
+                    .transparent(layers != Layers::Solid)
+                    // No opacity at all: this is the page's own colour, under
+                    // everything it draws and over the film.
+                    .background_color(Color(14, 15, 17, 0))
+                    .build()?;
+            let parent = window.hwnd()?.0;
+            let host = if layers == Layers::Direct {
+                Host::none(parent)
+            } else {
+                Host::new(parent)?
+            };
             window.on_window_event(move |event| {
                 if matches!(
                     event,
@@ -297,7 +336,6 @@ fn main() {
                 let _ = slot.set(started);
                 let _ = handle.emit("started", ());
 
-                let launch = launch();
                 match (engine(&slot), launch.check) {
                     (Ok(engine), Some(dir)) => {
                         // Long enough for the page to be up and drawing its controls.
