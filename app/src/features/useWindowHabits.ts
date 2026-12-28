@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { closeMenus } from '@/components/ui/popover';
 import { pickMediaFile } from '@/desktop';
+import { leaveMini, toggleMini } from '@/features/mini';
 import { useSession } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';
 
@@ -12,6 +13,7 @@ const isField = (target: EventTarget | null): boolean =>
 export function useWindowHabits(): void {
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && useViewStore.getState().mini) leaveMini();
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
       if (event.key === ',') {
         closeMenus();
@@ -23,6 +25,8 @@ export function useWindowHabits(): void {
         if (!searchOpen && document.querySelector('[aria-modal="true"]')) return;
         closeMenus();
         setSearch(!searchOpen);
+      } else if (event.key.toLowerCase() === 'm') {
+        void toggleMini();
       } else if (event.key.toLowerCase() === 'o') {
         void pickMediaFile().then((path) => path && useSession.getState().openPath(path));
       } else return;

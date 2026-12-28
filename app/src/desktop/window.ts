@@ -13,6 +13,14 @@ export const closeWindow = (): void => void (isDesktop() && getCurrentWindow().c
  */
 export const showSnapLayouts = (): void => void (isDesktop() && ask('snap_layouts', null));
 
+/** Move the window with the pointer that is down on it now. */
+export const startDragging = (): void => void (isDesktop() && getCurrentWindow().startDragging());
+
+/** Make the window the mini player, of this shape, or give it back its own size. */
+export const setMiniWindow = (
+  shape: { width: number; height: number; resizable: boolean } | null,
+): void => void (isDesktop() && ask('mini_player', null, { shape }));
+
 /** Follow whether the window is maximised, starting with now. */
 export const onMaximised = (handler: (maximised: boolean) => void): (() => void) =>
   until(async () => {

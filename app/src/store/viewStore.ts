@@ -6,6 +6,7 @@ import { readSaved, save } from './storage';
 import { settings } from './settingsStore';
 
 const QUEUE = 'cadence-queue-open';
+const MINI_TALL = 'cadence-mini-tall';
 
 interface ViewState extends Trail {
   /** The panel of what plays next, beside the page. */
@@ -14,6 +15,10 @@ interface ViewState extends Trail {
   queueOver: boolean;
   /** The search box, which lies over whatever is open. */
   searchOpen: boolean;
+  /** The window is the mini player. */
+  mini: boolean;
+  /** Music in it is a sleeve, and not a bar. */
+  miniTall: boolean;
 
   visit: (section: Section, id?: string | null) => void;
   /** Open something beside the list it was chosen in. */
@@ -27,6 +32,8 @@ interface ViewState extends Trail {
   toggleQueue: () => void;
   setQueueOver: (open: boolean) => void;
   setSearch: (open: boolean) => void;
+  setMini: (mini: boolean) => void;
+  setMiniTall: (tall: boolean) => void;
 }
 
 const START: Record<string, Section> = { home: 'home', music: 'albums' };
@@ -36,11 +43,14 @@ export const useViewStore = create<ViewState>((set, get) => ({
   queueOpen: readSaved(QUEUE) !== false,
   queueOver: false,
   searchOpen: false,
+  mini: false,
+  miniTall: readSaved(MINI_TALL) === true,
 
   visit: (section, id = null) => set((state) => trail.visit(state, { section, id })),
   swap: (id) => set((state) => trail.swap(state, id)),
   setPlayer: (player) => set((state) => trail.overlay(state, { player })),
-  setSettings: (open) => set((state) => trail.overlay(state, { settings: open })),
+  setSettings: (open) =>
+    set((state) => ({ ...trail.overlay(state, { settings: open }), ...(open && { mini: false }) })),
   back: () => set((state) => trail.back(state)),
   forward: () => set((state) => trail.forward(state)),
   forgetPlayer: () => set((state) => trail.withoutPlayer(state)),
@@ -51,7 +61,13 @@ export const useViewStore = create<ViewState>((set, get) => ({
     save(QUEUE, open);
   },
   setQueueOver: (queueOver) => set({ queueOver }),
-  setSearch: (searchOpen) => set({ searchOpen }),
+  // Neither of these fits in the mini player, so they bring the window back.
+  setSearch: (searchOpen) => set(searchOpen ? { searchOpen, mini: false } : { searchOpen }),
+  setMini: (mini) => set({ mini }),
+  setMiniTall: (miniTall) => {
+    set({ miniTall });
+    save(MINI_TALL, miniTall);
+  },
 }));
 
 export const useView = (): View => useViewStore((state) => state.view);

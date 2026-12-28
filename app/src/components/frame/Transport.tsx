@@ -4,6 +4,7 @@ import { Hit } from '@/components/ui/hit';
 import { Icon } from '@/components/ui/icons';
 import { Tooltip } from '@/components/ui/tooltip';
 import { toggleQueue, useRoomForQueue } from '@/features/useMedia';
+import { toggleMini } from '@/features/mini';
 import type { Song } from '@/lib/library';
 import { stemOf } from '@/lib/identity';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -84,6 +85,7 @@ export function Transport({
           onClick={toggleQueue}
         />
         {extra}
+        <Hit label="Mini player" icon="miniPlayer" shortcut="Ctrl M" onClick={() => void toggleMini()} className="max-[899px]:hidden" />
         <VolumeBars className="ml-2" />
       </div>
     </footer>

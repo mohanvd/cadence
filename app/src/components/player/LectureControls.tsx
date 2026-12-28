@@ -7,6 +7,7 @@ import { MenuGroup } from '@/components/ui/popover';
 import { useWidth } from '@/components/ui/scroller';
 import { Waveform } from '@/components/ui/waveform';
 import type { Section } from '@/features/playback/useSection';
+import { toggleMini } from '@/features/mini';
 import { useLevels } from '@/features/useLevels';
 import type { Lesson } from '@/features/useLesson';
 import { useScrub } from '@/features/useScrub';
@@ -204,6 +205,7 @@ export function LectureControls({
           />
           <SettingsMenu {...menu} lecture className="size-9" />
         </MenuGroup>
+        <Hit label="Mini player" icon="miniPlayer" shortcut="Ctrl M" onClick={() => void toggleMini()} className="max-[720px]:hidden" />
         <Hit label="Full screen" icon="fullscreen" onClick={onFullscreen} {...hint('fullscreen')} />
         {roomy && <Left />}
       </div>

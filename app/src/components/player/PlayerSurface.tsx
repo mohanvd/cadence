@@ -20,6 +20,7 @@ import { useNowPlaying } from '@/features/playback/useNowPlaying';
 import { useSection } from '@/features/playback/useSection';
 import { useVideoFit } from '@/features/playback/useVideoFit';
 import { takeSubtitles } from '@/features/dropped';
+import { leaveMini, useWindowDrag } from '@/features/mini';
 import { useFilmFacts } from '@/features/useFilmFacts';
 import { useLesson } from '@/features/useLesson';
 import { useMedia } from '@/features/useMedia';
@@ -27,7 +28,7 @@ import { pictureFacts } from '@/lib/facts';
 import { titleOf } from '@/lib/videos';
 import { enterCourse } from '@/store/speedStore';
 import { useSettings } from '@/store/settingsStore';
-import { settingsOpen } from '@/store/viewStore';
+import { settingsOpen, useViewStore } from '@/store/viewStore';
 import { setWindowFullscreen, toPlayableUrl } from '@/desktop';
 import { MusicStage } from './MusicStage';
 import { Toaster, useToaster } from '@/components/ui/toaster';
@@ -55,6 +56,7 @@ import { fileKey, nameOf } from '@/lib/identity';
 import { FilmControls, FilmHead } from './FilmControls';
 import { LectureControls, LectureHead } from './LectureControls';
 import { LecturePanel } from './LecturePanel';
+import { MiniFilm, MiniMusic } from './MiniPlayer';
 import { SettingsMenu } from './SettingsMenu';
 import { SubtitleOverlay } from './SubtitleOverlay';
 import { TracksPanel } from './TracksPanel';
@@ -165,7 +167,8 @@ export function PlayerSurface({
      at a desk. The element that holds the picture is the same one in both, so
      going from one to the other does not touch what is playing. */
   const lesson = useLesson(music ? null : path);
-  const lecture = !isFullscreen && path !== null ? lesson : null;
+  const mini = useViewStore((state) => state.mini);
+  const lecture = !isFullscreen && !mini && path !== null ? lesson : null;
   const roomForNotes = useMedia('(min-width: 980px)');
   const course = lesson?.course.id ?? null;
   React.useEffect(() => {
@@ -176,7 +179,13 @@ export function PlayerSurface({
   React.useEffect(() => {
     setTracksOpen(false);
     setNotesOpen(false);
-  }, [key]);
+  }, [key, mini]);
+
+  // There is no room in it to say what went wrong, or for a list of keys.
+  React.useEffect(() => {
+    if (mini && ((error && !music) || shortcutsOpen)) leaveMini();
+  }, [mini, music, error, shortcutsOpen]);
+  const drag = useWindowDrag(mini && !music);
 
   // Media keys, the OS Now Playing panel, and the taskbar transport.
   useMediaSession(
@@ -324,6 +333,7 @@ export function PlayerSurface({
   const fullscreenBusyUntil = React.useRef(0);
   const toggleFullscreen = React.useCallback(() => {
     if (performance.now() < fullscreenBusyUntil.current) return;
+    leaveMini();
     const shell = shellRef.current;
     const change = document.fullscreenElement
       ? document.exitFullscreen()
@@ -383,7 +393,7 @@ export function PlayerSurface({
 
   const handlePanStart = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!isZoomed || event.button !== 0 || event.pointerType === 'touch') return;
+      if (!isZoomed || mini || event.button !== 0 || event.pointerType === 'touch') return;
       dragOrigin.current = { x: event.clientX, y: event.clientY };
       dragMoved.current = false;
       try {
@@ -394,7 +404,7 @@ export function PlayerSurface({
       }
       startPan(event);
     },
-    [isZoomed, startPan],
+    [isZoomed, mini, startPan],
   );
 
   const handlePanMove = React.useCallback(
@@ -461,8 +471,9 @@ export function PlayerSurface({
   const handleSurfaceDoubleClick = React.useCallback(() => {
     window.clearTimeout(clickTimer.current);
     clickTimer.current = undefined;
-    toggleFullscreen();
-  }, [toggleFullscreen]);
+    if (mini) leaveMini();
+    else toggleFullscreen();
+  }, [toggleFullscreen, mini]);
 
   /**
    * Wheel over the picture adjusts volume; a horizontal trackpad swipe scrubs.
@@ -524,7 +535,8 @@ export function PlayerSurface({
       {/* With music the overlay is hidden, and a menu mounted in it would open
           where nobody can see it. */}
       <PortalContainerProvider container={music ? null : shellEl}>
-        {music && (
+        {music && mini && <MiniMusic path={path} title={title} song={song} />}
+        {music && !mini && (
           <Transport
             path={path}
             title={title}
@@ -540,7 +552,7 @@ export function PlayerSurface({
             }
           />
         )}
-        {music && resume && <ResumeNotice resume={resume} className="fixed bottom-[88px] left-3.5" />}
+        {music && !mini && resume && <ResumeNotice resume={resume} className="fixed bottom-[88px] left-3.5" />}
         {music && shortcutsOpen && (
           <div className="fixed inset-0 z-[210]">
             <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />
@@ -559,7 +571,11 @@ export function PlayerSurface({
           lecture && !covered && 'flex',
           !shown && 'cursor-none',
         )}
-        onPointerMove={revealChrome}
+        {...drag}
+        onPointerMove={(event) => {
+          revealChrome();
+          drag.onPointerMove(event);
+        }}
         onPointerLeave={() => !paused && !tracksOpen && setChromeVisible(false)}
       >
         <div className={lecture ? 'flex min-w-0 flex-[999_1_640px] flex-col bg-base' : 'contents'}>
@@ -662,7 +678,7 @@ export function PlayerSurface({
           />
         )}
 
-        {!music && resume && shown && !tracksOpen && (
+        {!music && !mini && resume && shown && !tracksOpen && (
           <ResumeNotice
             resume={resume}
             className={cn('absolute', lecture ? 'bottom-4 left-4' : 'bottom-28 left-6')}
@@ -672,7 +688,9 @@ export function PlayerSurface({
         <GestureFeedback ref={feedbackRef} />
           </div>
 
-          {lecture ? (
+          {mini && !music ? (
+            <MiniFilm shown={shown && !error} />
+          ) : lecture ? (
             <LectureControls path={path!} section={section} {...controls} />
           ) : (
             !music && (

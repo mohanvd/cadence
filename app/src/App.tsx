@@ -8,6 +8,7 @@ import { Search } from '@/components/search/Search';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
+import { useMiniWindow } from '@/features/mini';
 import { dropped } from '@/features/dropped';
 import { useSavedLevels } from '@/features/playback/usePlaybackMemory';
 import { useLiveColour } from '@/features/useLiveColour';
@@ -34,10 +35,12 @@ export default function App() {
   const playingMusic = isMusic(source);
   const room = useRoomForQueue();
   const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver)) && playingMusic;
+  const mini = useViewStore((state) => state.mini);
   const searchOpen = useViewStore((state) => state.searchOpen);
   const onAlbum = !settings && page.section === 'albums' && page.id !== null;
 
   useWindowHabits();
+  useMiniWindow();
   // Here and not in the player: Home says how long things take at this speed.
   useSavedLevels();
   useLiveColour(playingMusic && source?.kind === 'path' ? source.path : null);
@@ -76,7 +79,7 @@ export default function App() {
     <TooltipProvider delayDuration={400}>
       <div className="app fixed inset-0 flex flex-col bg-base text-fg">
         {/* Not drawn behind a film, and nothing in it can be reached with Tab. */}
-        <div className={cn('relative flex min-h-0 flex-1', source && !playingMusic && !settings && 'invisible')}>
+        <div className={cn('relative flex min-h-0 flex-1', ((source && !playingMusic && !settings) || mini) && 'invisible')}>
           <Sidebar />
           <div
             className={cn(

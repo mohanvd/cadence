@@ -45,6 +45,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Ctrl+K searches everything**, over whatever is open: films, episodes, songs,
   albums, lessons, playlists and commands, best first. Spelling does not have to
   match, so اخر finds آخر. Paste a link into it to play the link.
+- **A mini player, on Ctrl+M.** The window shrinks to the picture, or to the song
+  and its sleeve, and stays above the others until you bring it back. It is the
+  same player, so nothing stops on the way.
 - **The film player is laid out afresh.** The title says what the picture is and
   how it is really being played, "1920 × 1080, H.264, played as is". The line is
   split at the film's chapters. Subtitles and audio share one panel, and the

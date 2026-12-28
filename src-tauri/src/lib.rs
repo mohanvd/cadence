@@ -16,6 +16,8 @@ mod fonts;
 mod library;
 mod measured;
 mod media;
+#[cfg(desktop)]
+mod mini;
 #[cfg(windows)]
 mod nowplaying;
 mod pgs;
@@ -174,7 +176,9 @@ pub fn run() {
     let builder = builder.manage(nowplaying::NowPlaying::idle());
 
     #[cfg(desktop)]
-    let builder = builder.manage(discord::Presence::start());
+    let builder = builder
+        .manage(discord::Presence::start())
+        .manage(mini::Mini::default());
 
     builder
         .invoke_handler(tauri::generate_handler![
@@ -220,6 +224,8 @@ pub fn run() {
             now_playing,
             #[cfg(windows)]
             snap::snap_layouts,
+            #[cfg(desktop)]
+            mini::mini_player,
             #[cfg(desktop)]
             discord_presence,
             #[cfg(desktop)]

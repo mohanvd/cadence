@@ -3,6 +3,7 @@ import { VolumeBars } from '@/components/frame/VolumeBars';
 import { WindowButtons } from '@/components/frame/WindowButtons';
 import { Hit } from '@/components/ui/hit';
 import { MenuGroup } from '@/components/ui/popover';
+import { toggleMini } from '@/features/mini';
 import { partAt, partsOf, type Chapter } from '@/lib/chapters';
 import { cn } from '@/lib/utils';
 import { useDuration, usePlayerStore } from '@/store/playerStore';
@@ -115,6 +116,7 @@ export function FilmControls({
               className={cn('size-10', tracksOpen ? 'bg-accent text-accent-fg hover:bg-accent hover:text-accent-fg' : ON_PICTURE)}
             />
             <SettingsMenu {...menu} className={BUTTON} />
+            <Hit label="Mini player" icon="miniPlayer" shortcut="Ctrl M" onClick={() => void toggleMini()} className={BUTTON} />
             <Hit
               label={fullscreen ? 'Leave full screen' : 'Full screen'}
               icon={fullscreen ? 'exitFullscreen' : 'fullscreen'}

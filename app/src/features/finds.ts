@@ -1,6 +1,7 @@
 import type { IconName } from '@/components/ui/icons';
 import { showDialog } from '@/components/library/dialogs';
 import { BINDINGS, hintOf } from '@/features/keyboard/useKeyboardShortcuts';
+import { canMini, toggleMini } from '@/features/mini';
 import { addFolder, openFile } from '@/features/pick';
 import { toggleQueue } from '@/features/useMedia';
 import { shortFolder } from '@/lib/identity';
@@ -144,6 +145,7 @@ export function commands(): Find[] {
       offer('Show or hide the queue', 'queue', toggleQueue, 'up next');
     }
   }
+  if (canMini()) offer('Mini player', 'miniPlayer', () => void toggleMini(), 'small window picture in picture pip', 'Ctrl M');
   offer('Open a file', 'film', () => void openFile(), 'play', 'Ctrl O');
   offer('Add a folder', 'folder', () => void addFolder(), 'watch library');
   if (folders.length > 0) {

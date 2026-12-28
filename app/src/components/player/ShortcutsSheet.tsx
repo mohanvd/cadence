@@ -14,9 +14,13 @@ const GROUP_TITLES: Record<Binding['group'], string> = {
 
 const GROUP_ORDER: Binding['group'][] = ['playback', 'navigation', 'audio', 'view'];
 
-/** Shortcuts that are handled before the binding table and so are not in it. */
+/** Shortcuts that are handled apart from the binding table and so are not in it. */
 const EXTRA: Array<{ label: string; hint: string; group: Binding['group'] }> = [
   { label: 'Jump to 0–90% of the file', hint: '0 – 9', group: 'navigation' },
+  { label: 'Mini player', hint: 'Ctrl + M', group: 'view' },
+  { label: 'Search and commands', hint: 'Ctrl + K', group: 'view' },
+  { label: 'Open a file', hint: 'Ctrl + O', group: 'view' },
+  { label: 'Settings', hint: 'Ctrl + ,', group: 'view' },
 ];
 
 /**
