@@ -90,6 +90,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sound from this computer, play a link you paste, and look up album covers when
   you have turned that on. Any other script, or a connection to anywhere else, is
   refused.
+- Tauri and the libraries under it are up to date, which closes 18 known
+  vulnerabilities, some of them in what the updater uses to download and unpack.
 
 ## [0.10.2] - 2026-11-24
 

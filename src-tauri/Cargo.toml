@@ -6,7 +6,7 @@ version = "0.1.0"
 description = "Everything plays. A keyboard-first media player for Windows."
 authors = ["Mohanad Tarek"]
 edition = "2021"
-rust-version = "1.89"
+rust-version = "1.97"
 
 [lib]
 # `cadence_lib` rather than `cadence`: the binary target already owns that name,
