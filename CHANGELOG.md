@@ -14,12 +14,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   icon and the icons in the window are redrawn to match.
 - Bone is the new default accent. The other accents, Ember included, and the
   three backgrounds are still in Settings, and a saved choice is kept.
+- **A new frame.** Everything in the library is down the left, and what is
+  playing is along the bottom, whichever page is open. A narrow window keeps the
+  icons and loses the words. Music no longer takes over the window to play.
+- **The window buttons are Windows' own** in size, icon and colour, and resting
+  on maximise offers Snap Layouts.
+- Opening Settings over a film pauses it, and closing Settings carries on.
 - **One queue.** A folder and a list chosen in the library now play through the
   same queue, so next, previous, shuffle and repeat always mean the same thing.
 - Bookmarks are copied to the clipboard as text. The Markdown export has gone.
 
 ### Fixed
 
+- Space presses the button that was reached with Tab, where it used to play or
+  pause whatever had the focus.
 - **Two files with the same name no longer share a position or bookmarks.** Both
   are kept by the whole path. What older versions saved is taken over the first
   time a file of that name is opened, and the old copy is left where it was.

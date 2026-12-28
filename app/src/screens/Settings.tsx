@@ -922,7 +922,7 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
   const shown = searching ? SECTIONS : SECTIONS.filter((s) => s.id === section);
 
   return (
-    <div className="settings-screen" role="dialog" aria-modal="true" aria-label="Settings">
+    <div className="settings-screen" role="region" aria-label="Settings">
       <aside className="settings-screen__nav">
         <div className="relative mb-3">
           <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle" />

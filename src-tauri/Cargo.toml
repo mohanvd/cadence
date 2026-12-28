@@ -54,9 +54,14 @@ png = "0.17"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 
-# Two things Windows will only hear from a program, not from a web page: which
-# fonts are installed, and which application this is. Already in Tauri's tree.
-windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation"] }
+# Things Windows will only hear from a program, not from a web page: which
+# fonts are installed, which application this is, and Win+Z for Snap Layouts.
+# Already in Tauri's tree.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+] }
 
 # The "Now Playing" panel. It is a WinRT interface, so it wants the other
 # binding, the one with the projections rather than the raw functions.

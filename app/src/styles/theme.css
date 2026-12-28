@@ -49,6 +49,7 @@
   --color-line-strong: var(--cd-line-strong);
 
   --color-fg: var(--cd-text);
+  --color-fg-soft: var(--cd-ink-300);
   --color-fg-muted: var(--cd-text-muted);
   --color-fg-subtle: var(--cd-text-subtle);
 
@@ -78,6 +79,9 @@
 
 @layer base {
   :root {
+    /* Windows draws its own parts, scrollbars and pickers, to match. */
+    color-scheme: dark;
+
     /* Overwritten by the appearance store. Declared here so the control bar
        has a sane value on the very first paint, before any script runs. */
     --control-scale: 1;

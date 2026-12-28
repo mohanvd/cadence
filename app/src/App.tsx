@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { Dialogs } from '@/components/library/dialogs';
 import { PlayerSurface } from '@/components/player/PlayerSurface';
-import { TitleBar } from '@/components/TitleBar';
-import { closeMenus } from '@/components/ui/popover';
+import { Sidebar } from '@/components/frame/Sidebar';
+import { Strip } from '@/components/frame/Strip';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
@@ -15,7 +15,7 @@ import { useNotices } from '@/store/noticeStore';
 import { usePlaylistStore } from '@/store/playlistStore';
 import { isMusic, useSession } from '@/store/sessionStore';
 import { useUpdates } from '@/store/updateStore';
-import { useView, useViewStore } from '@/store/viewStore';
+import { useView } from '@/store/viewStore';
 
 export default function App() {
   const { player, settings } = useView();
@@ -23,8 +23,7 @@ export default function App() {
   const notices = useNotices((state) => state.notices);
   const updates = useUpdates();
   const [dragging, setDragging] = React.useState(false);
-  const { setPlayer } = useViewStore.getState();
-  const docked = source !== null && !player;
+  const playingMusic = isMusic(source);
 
   useWindowHabits();
 
@@ -51,33 +50,37 @@ export default function App() {
     };
   }, []);
 
-  /* Leaving a film closes it. Music plays on, with a bar to come back by.
-     Watched here because there are several ways to leave. */
+  /* Leaving a film closes it. Watched here because there are several ways to
+     leave. Music has nothing to leave: it plays along the bottom throughout. */
   React.useEffect(() => {
-    if (docked && !isMusic(source)) useSession.getState().close();
-  }, [docked, source]);
+    if (source && !player && !playingMusic) useSession.getState().close();
+  }, [source, player, playingMusic]);
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div className={`app-shell${docked ? ' app-shell--playing' : ''}`}>
-        <TitleBar />
-        <main className="absolute inset-x-0 top-[var(--titlebar-h)] bottom-0 overflow-hidden">
-          <Library />
-        </main>
+      <div className="fixed inset-0 flex flex-col bg-base text-fg">
+        <div className="flex min-h-0 flex-1">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Strip />
+            <main className="relative min-h-0 flex-1">
+              {settings ? (
+                <SettingsScreen updates={{ ...updates, onInstall: () => void updates.install() }} />
+              ) : (
+                <Library />
+              )}
+            </main>
+          </div>
+        </div>
+        {/* A film covers the frame. Music adds the transport under it. */}
         {source && (
           <PlayerSurface
             source={source}
             title={source.name}
-            minimised={!player}
-            onExpand={() => setPlayer(true)}
+            covered={settings}
             onBack={() => useSession.getState().close()}
-            onMinimise={() => {
-              closeMenus();
-              setPlayer(false);
-            }}
           />
         )}
-        {settings && <SettingsScreen updates={{ ...updates, onInstall: () => void updates.install() }} />}
         {dragging && (
           <div className="pointer-events-none fixed inset-2 z-[200] rounded-[10px] border-2 border-fg/70" aria-hidden />
         )}

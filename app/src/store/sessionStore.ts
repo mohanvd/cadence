@@ -88,6 +88,8 @@ export const useSession = create<SessionState>((set, get) => {
   };
 
   const open = (source: MediaSourceInput, next: Queue, rest: Partial<SessionState> = {}) => {
+    // Before the source, so nothing sees a film playing with nowhere to show it.
+    useViewStore.getState().setPlayer(!isMusic(source));
     set({ source, queue: next, ...rest });
     useHistoryStore.getState().open(source);
   };
@@ -110,7 +112,6 @@ export const useSession = create<SessionState>((set, get) => {
     openPath: (path) => {
       failures = 0;
       play(alone([path]), { from: 'folder', label: '' });
-      useViewStore.getState().setPlayer(true);
       // The folder follows once it has been read. The film does not wait for it.
       void folderPlaylist(path).then((beside) => {
         if (get().from === 'folder') set((state) => ({ queue: queue.adopt(state.queue, beside) }));
@@ -121,13 +122,11 @@ export const useSession = create<SessionState>((set, get) => {
       failures = 0;
       const name = decodeName(url);
       open({ kind: 'url', url, name }, alone(), { from: 'folder', label: '' });
-      useViewStore.getState().setPlayer(true);
     },
 
     openFile: (file) => {
       failures = 0;
       open({ kind: 'file', file, name: file.name }, alone(), { from: 'folder', label: '' });
-      useViewStore.getState().setPlayer(true);
     },
 
     playList: (paths, at, label) => {
@@ -169,8 +168,12 @@ export const useSession = create<SessionState>((set, get) => {
 
     failed: () => {
       const { from, queue: now, source } = get();
-      // A file opened by itself says why on its own screen, and waits.
-      if (from !== 'list' || !source) return;
+      if (!source) return;
+      if (from !== 'list') {
+        // A film says why on its own screen, and waits. A song has no screen.
+        if (isMusic(source)) notify(`Could not play ${source.name}`);
+        return;
+      }
       failures += 1;
       const moved = failures < now.items.length ? queue.next(now) : null;
       notify(`Could not play ${source.name}`);
@@ -238,6 +241,6 @@ export const useQueueControls = () =>
 export const usePlayingPath = (): string | null =>
   useSession((state) => (state.source?.kind === 'path' ? state.source.path : null));
 
-/** Music carries on when the player is put away. A film does not. */
+/** Music plays along the bottom of the window. Anything else fills it. */
 export const isMusic = (source: MediaSourceInput | null): boolean =>
   source !== null && isSoundOnly(source.name);

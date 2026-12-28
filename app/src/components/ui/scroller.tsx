@@ -33,7 +33,7 @@ export function Scroller({
   }, [element, place]);
 
   return (
-    <div ref={setElement} className={cn('scroll-area h-full overflow-y-auto', className)}>
+    <div ref={setElement} className={cn('scroll-slim h-full overflow-y-auto', className)}>
       <ScrollerContext.Provider value={element}>{children}</ScrollerContext.Provider>
     </div>
   );

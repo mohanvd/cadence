@@ -18,6 +18,8 @@ mod nowplaying;
 mod pgs;
 mod pictures;
 mod playlists;
+#[cfg(windows)]
+mod snap;
 mod store;
 mod tags;
 
@@ -200,6 +202,8 @@ pub fn run() {
             files::reveal,
             #[cfg(windows)]
             now_playing,
+            #[cfg(windows)]
+            snap::snap_layouts,
             #[cfg(desktop)]
             discord_presence,
             #[cfg(desktop)]

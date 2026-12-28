@@ -6,6 +6,13 @@ export const minimise = (): void => void (isDesktop() && getCurrentWindow().mini
 export const toggleMaximise = (): void => void (isDesktop() && getCurrentWindow().toggleMaximize());
 export const closeWindow = (): void => void (isDesktop() && getCurrentWindow().close());
 
+/**
+ * Offer Windows 11's Snap Layouts for this window.
+ *
+ * Nothing happens on Windows 10, which has none.
+ */
+export const showSnapLayouts = (): void => void (isDesktop() && ask('snap_layouts', null));
+
 /** Follow whether the window is maximised, starting with now. */
 export const onMaximised = (handler: (maximised: boolean) => void): (() => void) =>
   until(async () => {

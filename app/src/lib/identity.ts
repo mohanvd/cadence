@@ -34,3 +34,7 @@ export const stemOf = (path: string): string => {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(0, dot) : name;
 };
+
+/** A folder in few words: all of it when it is near the top of its drive, else its name. */
+export const shortFolder = (folder: string): string =>
+  folder.split(/[\\/]/).filter(Boolean).length <= 2 ? folder : nameOf(folder);
