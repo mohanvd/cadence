@@ -78,6 +78,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A file that is renamed or moved keeps its place and its bookmarks.** Terso
   knows it again by its contents. A copy starts fresh, and a file on a drive that
   is unplugged keeps what it had.
+- **Opening the installer goes straight to the player**, with no questions on the
+  way. It was meant to, but the usual wizard still appeared.
 - Space presses the button that was reached with Tab, where it used to play or
   pause whatever had the focus.
 - **Two files with the same name no longer share a position or bookmarks.** Both

@@ -200,6 +200,17 @@ if ($Old) {
   Check 'an update makes no shortcut' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))
   Run $New @('/S')
   Check 'nor does running the installer by hand' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))
+
+  # No flags at all, which is a double-click. A wizard would wait for an answer.
+  $process = Start-Process -FilePath $New -PassThru
+  $finished = $process.WaitForExit(180000)
+  Check 'a double-click installs without asking anything' $finished
+  if (-not $finished) { $process.Kill() }
+  for ($waited = 0; $waited -lt 30 -and -not (Get-Process cadence -ErrorAction SilentlyContinue); $waited++) { Start-Sleep 1 }
+  Check 'and opens the player' ($null -ne (Get-Process cadence -ErrorAction SilentlyContinue))
+  Get-Process cadence -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep 2
+  Check 'and makes no shortcut either' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))
   Check "somebody else's Cadence shortcut is left alone" ((Target "$desktop\Cadence.lnk") -like '*notepad.exe')
   Remove-Item "$desktop\Cadence.lnk"
 

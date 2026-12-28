@@ -363,7 +363,17 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 ; 4. Custom page to ask user if he wants to reinstall/uninstall
 ;    only if a previous installation was detected
 !include "pages\reinstall.nsh"
-Page custom PageReinstall PageLeaveReinstall
+;
+; ---- Terso ----
+; With no page to choose on, the stock function takes the same version to mean
+; "uninstall first". That would forget a default chosen under "Open with" and
+; unpin the taskbar button, so the same version is installed over instead.
+Function PageReinstallUnlessSame
+  ReadRegStr $ExistingVersion SHCTX "${UNINSTKEY}" "DisplayVersion"
+  ${IfThen} $ExistingVersion == "${VERSION}" ${|} Abort ${|}
+  Call PageReinstall
+FunctionEnd
+Page custom PageReinstallUnlessSame PageLeaveReinstall
 
 ; 5. Choose install directory page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
@@ -433,6 +443,10 @@ LangString choowHowToInstall 0 ""
 
 Function .onInit
   ${GetParameters} $InstallerArgs
+  ${GetOptions} $InstallerArgs "/P" $PassiveMode
+  ${IfNot} ${Errors}
+    StrCpy $PassiveMode 1
+  ${EndIf}
 
   ; ---- Terso: no wizard ----
   ;
@@ -442,15 +456,10 @@ Function .onInit
   ; application. Nobody has ever made a better decision on the "choose install
   ; directory" page than the default it was offered.
   ;
-  ; Every page in this template already guards itself with SkipIfPassive, so
-  ; this one assignment is the whole change. /P remains accepted and remains a
-  ; no-op, which keeps the updater's command line working untouched.
+  ; Every page in this template already guards itself with SkipIfPassive. It has
+  ; to come after /P is read, because GetOptions empties the variable when the
+  ; flag is missing. /P is still accepted and changes nothing.
   StrCpy $PassiveMode 1
-
-  ${GetOptions} $InstallerArgs "/P" $PassiveMode
-  ${IfNot} ${Errors}
-    StrCpy $PassiveMode 1
-  ${EndIf}
 
   ${GetOptions} $InstallerArgs "/NS" $NoShortcutMode
   ${IfNot} ${Errors}
