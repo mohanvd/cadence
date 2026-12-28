@@ -1,0 +1,12 @@
+Cadence Engine Trial plays through libmpv, from the mpv project (https://mpv.io),
+built with -Dgpl=false and used under the GNU Lesser General Public License,
+version 2.1 or later. The build includes FFmpeg under the LGPL, version 3.
+
+It is the file libmpv-2.dll beside the program, unmodified, opened when the
+program starts. You may replace it with a version of your own.
+
+Build used:  https://github.com/zhongfly/mpv-winbuild
+Source code: https://github.com/mpv-player/mpv
+             https://github.com/FFmpeg/FFmpeg
+Licence:     https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+             https://www.gnu.org/licenses/lgpl-3.0.html
