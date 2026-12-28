@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use crate::facts::Facts;
 use crate::measured::Measured;
 use crate::{fonts, media};
 
@@ -70,6 +71,18 @@ pub async fn media_probe(
 ) -> Result<serde_json::Value, String> {
     match pipeline(&state).await {
         Some(media) => media.describe(&path).await,
+        None => Err("playback support is not available".into()),
+    }
+}
+
+/// What a film says about itself that playback has no use for.
+#[tauri::command]
+pub async fn media_facts(
+    state: tauri::State<'_, MediaState>,
+    path: String,
+) -> Result<Facts, String> {
+    match pipeline(&state).await {
+        Some(media) => Facts::of(&media, &path).await,
         None => Err("playback support is not available".into()),
     }
 }

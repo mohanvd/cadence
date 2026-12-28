@@ -42,12 +42,27 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The window buttons are Windows' own** in size, icon and colour, and resting
   on maximise offers Snap Layouts.
 - Opening Settings over a film pauses it, and closing Settings carries on.
+- **The film player is laid out afresh.** The title says what the picture is and
+  how it is really being played, "1920 × 1080, H.264, played as is". The line is
+  split at the film's chapters. Subtitles and audio share one panel, and the
+  subtitle moves clear of it. Subtitles are drawn in Alexandria with no box
+  behind them, unless you had chosen a look of your own.
+- **Lessons have a player of their own.** The picture sits beside your notes and
+  the rest of the course. Type to add a note at that moment, and playback does not
+  stop. Speed is one click, and each course keeps its own.
+- A part of a lesson can be looped.
+- Subtitles dropped on the window go to the film that is open.
 - **One queue.** A folder and a list chosen in the library now play through the
   same queue, so next, previous, shuffle and repeat always mean the same thing.
 - Bookmarks are copied to the clipboard as text. The Markdown export has gone.
 
 ### Fixed
 
+- **Films with 5.1 sound in AC-3 or DTS play.** The sound was converted to an
+  arrangement of speakers the player refuses, so the film did not start.
+- **One faulty film no longer has every later one converted.** H.264 is never
+  again remembered as something this computer cannot play.
+- A second sound track can be chosen in a file that plays without FFmpeg.
 - **A file that is renamed or moved keeps its place and its bookmarks.** Terso
   knows it again by its contents. A copy starts fresh, and a file on a drive that
   is unplugged keeps what it had.

@@ -1,7 +1,4 @@
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icons';
 import {
-  MenuLabel,
   MenuItem,
   MenuSeparator,
   MenuSlider,
@@ -10,67 +7,65 @@ import {
   PopoverTrigger,
   useExclusiveMenu,
 } from '@/components/ui/popover';
+import { Icon } from '@/components/ui/icons';
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatSpeed } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { usePlaybackRate, usePlayerActions } from '@/store/playerStore';
 
-const PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+/** The speeds a lecture has on its bar, one press away. */
+export const LECTURE_SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+const SPEEDS = [0.5, 0.75, ...LECTURE_SPEEDS, 2.5, 3];
 
-/**
- * Playback speed: an icon at normal speed, the figure at any other.
- *
- * No icon communicates "1.5×" as directly as the number, so the number is what
- * is shown while the speed is doing something. At 1× it is saying nothing, and
- * a permanent "1×" among a row of icons reads as a setting that is on. The
- * amplifier beside the volume behaves the same way, which is what makes the
- * two look like one idea rather than two.
- */
-export function SpeedMenu() {
+export const isSpeed = (rate: number, speed: number): boolean => Math.abs(rate - speed) < 0.01;
+
+/** The speed, and the way to any other. */
+export function SpeedMenu({
+  besideBar = false,
+  className,
+}: {
+  /** Next to the five above, so it says a speed only when it is none of them. */
+  besideBar?: boolean;
+  className?: string;
+}) {
   const menu = useExclusiveMenu('speed');
   const rate = usePlaybackRate();
   const { setRate } = usePlayerActions();
-  const isDefault = Math.abs(rate - 1) < 0.01;
+  const onBar = besideBar && LECTURE_SPEEDS.some((speed) => isSpeed(rate, speed));
 
   return (
     <Popover {...menu}>
-      <Tooltip label="Playback speed" shortcut="Shift + .">
+      <Tooltip label={besideBar ? 'Other speeds' : 'Speed'} shortcut="Shift + .">
         <PopoverTrigger asChild>
-          <Button
-            variant="chrome"
-            size={isDefault ? 'icon' : 'chip'}
-            // No colour: "2.5×" already says the speed. Tinting it as well is
-            // saying the same thing twice, louder.
-            className={cn(!isDefault && 'tabular-nums font-bold text-white')}
-            aria-label="Playback speed"
+          <button
+            type="button"
+            aria-label={`Speed, ${formatSpeed(rate)}`}
+            className={cn(
+              'grid shrink-0 place-items-center font-semibold tabular-nums transition-colors duration-[120ms]',
+              className,
+            )}
           >
-            {isDefault ? <Icon name="speed" /> : formatSpeed(rate)}
-          </Button>
+            {onBar ? <Icon name="submenu" size={16} className="-rotate-90" /> : formatSpeed(rate)}
+          </button>
         </PopoverTrigger>
       </Tooltip>
 
       <PopoverContent className="w-52">
-        <MenuLabel>Speed</MenuLabel>
-        {PRESETS.map((preset) => (
-          <MenuItem
-            key={preset}
-            active={Math.abs(rate - preset) < 0.01}
-            onSelect={() => setRate(preset)}
-          >
-            {preset === 1 ? 'Normal' : formatSpeed(preset)}
+        {SPEEDS.map((speed) => (
+          <MenuItem key={speed} active={isSpeed(rate, speed)} onSelect={() => setRate(speed)}>
+            {formatSpeed(speed)}
           </MenuItem>
         ))}
         <MenuSeparator />
-        {/* Fine control for the gaps between presets: some lecturers sit
-            right between 1.5 and 1.75. */}
+        {/* Some lecturers sit right between 1.5 and 1.75. */}
         <MenuSlider
-          label="Fine"
+          label="Exactly"
           value={rate}
           min={0.25}
           max={4}
           step={0.05}
           format={formatSpeed}
-          onChange={setRate}
+          onChange={(next) => setRate(Math.round(next * 100) / 100)}
         />
       </PopoverContent>
     </Popover>

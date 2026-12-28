@@ -9,6 +9,7 @@ use tauri::{Emitter, Manager};
 mod commands;
 #[cfg(desktop)]
 mod discord;
+mod facts;
 mod files;
 mod fingerprint;
 mod fonts;
@@ -180,6 +181,7 @@ pub fn run() {
             take_launch_file,
             commands::media::media_endpoint,
             commands::media::media_probe,
+            commands::media::media_facts,
             commands::media::media_levels,
             commands::media::media_subtitle,
             commands::media::media_script,

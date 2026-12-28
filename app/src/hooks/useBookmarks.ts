@@ -94,8 +94,12 @@ export function useBookmarks(key: string, name: string, path: string | null): Bo
   /** Which file this is, once that has been read. */
   const file = React.useRef<Pick<BookmarkRecord, 'path' | 'fingerprint'>>({});
 
+  /** The file on screen now. A note can be kept on the way out of another. */
+  const open = React.useRef(key);
+
   React.useEffect(() => {
     let live = true;
+    open.current = key;
     file.current = {};
     setBookmarks([]);
     setIsLoading(true);
@@ -133,10 +137,10 @@ export function useBookmarks(key: string, name: string, path: string | null): Bo
         time,
         note,
         createdAt: Date.now(),
-        ...file.current,
+        ...(open.current === key && file.current),
       };
       if (!(await put([made]))) return null;
-      setBookmarks((now) => [...now, made].sort(byTime));
+      if (open.current === key) setBookmarks((now) => [...now, made].sort(byTime));
       return made;
     },
     [key],

@@ -25,11 +25,21 @@
 
 const KEY = 'cadence-undecodable';
 
+/**
+ * The one codec every copy of this webview decodes by itself.
+ *
+ * A file of it that fails says something about that file. The verdict still
+ * lasts as long as the window, which gets that file converted, and is never
+ * kept: up to 0.10.2 one film whose sound was at fault had every film after it
+ * converted for good.
+ */
+const CERTAIN = 'h264';
+
 function read(): Set<string> {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((c) => typeof c === 'string') : []);
+    return new Set(Array.isArray(parsed) ? parsed.filter((c) => typeof c === 'string' && c !== CERTAIN) : []);
   } catch {
     return new Set();
   }
@@ -61,7 +71,7 @@ export function markUndecodable(codec: string | undefined): void {
   if (set.has(name)) return;
   set.add(name);
   try {
-    localStorage.setItem(KEY, JSON.stringify([...set]));
+    localStorage.setItem(KEY, JSON.stringify([...set].filter((codec) => codec !== CERTAIN)));
   } catch {
     /* A verdict that survives only this session is still worth having. */
   }

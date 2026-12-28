@@ -1,5 +1,6 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { useSyncExternalStore } from 'react';
+import type { Chapter } from '@/lib/chapters';
 import type { PictureCue, PictureTrack, SubtitleScript } from '@/hooks';
 import { ask, call } from './core';
 
@@ -113,6 +114,16 @@ export const probeMedia = (path: string): Promise<Record<string, unknown> | null
 
 /** How loud a file is from beginning to end, as numbers up to 255. Empty when it cannot be heard. */
 export const mediaLevels = (path: string): Promise<number[]> => ask('media_levels', [], { path });
+
+export interface FilmFacts {
+  /** Bits to each colour of the picture. */
+  bits: number | null;
+  chapters: Chapter[];
+}
+
+/** What a film says about itself that playback has no use for. */
+export const filmFacts = (path: string): Promise<FilmFacts> =>
+  ask('media_facts', { bits: null, chapters: [] }, { path });
 
 /* The three kinds of subtitle a file can carry. Each rejects with a reason
    instead of answering with nothing: an empty track, a picture where words were

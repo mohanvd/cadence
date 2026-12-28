@@ -12,9 +12,9 @@ import { episodeName, lessonTitle } from '@/lib/kinds';
 import { titleOf } from '@/lib/videos';
 import { useHistoryStore } from '@/store/historyStore';
 import { useLibraryStore } from '@/store/libraryStore';
-import { usePlaybackRate } from '@/store/playerStore';
 import { useSession } from '@/store/sessionStore';
 import { useSettings } from '@/store/settingsStore';
+import { useSpeedIn } from '@/store/speedStore';
 
 /** What to go on with, what is new, and what was played. A section with nothing in it is not drawn. */
 export function Home() {
@@ -80,7 +80,7 @@ const FirstRun = () => (
 
 /** What a thing is called, where it belongs, and how much of it is left. */
 function useWords({ kind, name, shelf, number, position, duration }: Going) {
-  const rate = usePlaybackRate();
+  const rate = useSpeedIn(kind === 'course' ? shelf!.id : null);
   const left = duration > 0 ? formatLength((duration - position) / rate) : '';
   const time = [left, position > 0 && left && 'left', rate !== 1 && left && `at ${formatSpeed(rate)}`]
     .filter(Boolean)

@@ -468,11 +468,6 @@ video::cue {
   position: fixed;
   inset: 0;
   z-index: 100;
-  /* Pure black, and the only place it belongs: a film letterboxed on grey has
-     a grey frame around the picture, and this is the one surface whose job is
-     to disappear. Music never sees it, the stage paints over it with the
-     window's own colour. */
-  background: #000;
 }
 
 /* Put away, not torn down. `display: none` rather than unmounting: the element

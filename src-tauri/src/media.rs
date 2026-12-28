@@ -60,6 +60,13 @@ pub const COPYABLE_VIDEO: &[&str] = &["h264", "hevc", "av1"];
 /// length. Far enough in to clear titles, fades and distributor logos.
 const POSTER_FRACTION: f64 = 0.12;
 
+/// The arrangements of speakers that AAC has a number for.
+///
+/// The encoder describes any other in a table of its own, and the page's demuxer
+/// refuses a file with one. AC-3 and DTS put their rear pair at the sides, which
+/// is not among these, so without this most films with 5.1 sound did not play.
+const AAC_LAYOUTS: &str = "aformat=channel_layouts=mono|stereo|3.0|4.0|5.0|5.1";
+
 /// Audio a browser will play from an MP4 fragment.
 ///
 /// FLAC and Opus are on the list because of music. They used to be re-encoded
@@ -262,6 +269,11 @@ impl Media {
         ffmpeg_command(&self.ffmpeg)
     }
 
+    /// The bundled ffprobe, the same.
+    pub fn ffprobe(&self) -> Command {
+        ffmpeg_command(&self.ffprobe)
+    }
+
     pub fn endpoint(&self) -> Endpoint {
         Endpoint {
             base: format!("http://127.0.0.1:{}", self.port),
@@ -386,6 +398,7 @@ impl Media {
             for the six a film usually has. */
             let rate = 96 * req.channels.clamp(2, 6);
             args.extend(["aac".into(), "-b:a".into(), format!("{rate}k")]);
+            args.extend(["-af".into(), AAC_LAYOUTS.into()]);
         }
 
         args.extend([
@@ -1705,6 +1718,7 @@ mod tests {
     fn lossy_audio_still_converts_to_aac() {
         let args = Media::for_tests().stream_args(&plan_for(false, false));
         assert!(args.contains(&"aac".to_owned()));
+        assert!(args.contains(&AAC_LAYOUTS.to_owned()));
         assert!(!args.iter().any(|arg| arg == "flac"));
     }
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEFAULT_SUBTITLE_STYLE, sanitizeSubtitleStyle, type SubtitleStyle } from '@/lib/subtitleStyle';
+import { adoptSubtitleStyle, DEFAULT_SUBTITLE_STYLE, sanitizeSubtitleStyle, type SubtitleStyle } from '@/lib/subtitleStyle';
 
 /**
  * Every preference Terso keeps, in one place.
@@ -93,7 +93,8 @@ export const CHOICES = {
 } as const;
 
 const STORAGE_KEY = 'cadence-settings';
-const VERSION = 1;
+// 2: subtitles nobody restyled moved to the new default.
+const VERSION = 2;
 
 function read(key: string): string | null {
   try {
@@ -187,13 +188,17 @@ function migrate(): Settings {
     filterPreset: filters ? null : 'Normal',
     eqGains: isObject(eq) ? eq.gains : undefined,
     eqPreset: isObject(eq) && typeof eq.preset === 'string' ? eq.preset : isObject(eq) ? null : 'Flat',
-    subtitleStyle: json('cadence-subtitle-style'),
+    subtitleStyle: adoptSubtitleStyle(json('cadence-subtitle-style')),
   });
 }
 
 function load(): Settings {
   const saved = json(STORAGE_KEY);
-  if (isObject(saved) && isObject(saved.settings)) return validate(saved.settings);
+  if (isObject(saved) && isObject(saved.settings)) {
+    const { settings } = saved;
+    if (saved.version !== 1) return validate(settings);
+    return validate({ ...settings, subtitleStyle: adoptSubtitleStyle(settings.subtitleStyle) });
+  }
   return migrate();
 }
 

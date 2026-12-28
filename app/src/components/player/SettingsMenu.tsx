@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { MAX_BOOST } from '@/engine/audioChain';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
 import { Mark } from '@/components/ui/mark';
@@ -20,7 +21,8 @@ import { useViewStore } from '@/store/viewStore';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
 import type { MusicModeApi } from '@/features/playback/useMusicMode';
 import type { VideoFitApi } from '@/features/playback/useVideoFit';
-import { useAudioProcessing } from '@/store/playerStore';
+import { useAudioProcessing, usePlayerActions } from '@/store/playerStore';
+import { BookmarkList } from './BookmarkList';
 import {
   ACCENTS,
   DENSITIES,
@@ -29,7 +31,7 @@ import {
   useAppearanceStore,
 } from '@/store/appearanceStore';
 
-type Panel = 'root' | 'video' | 'audio' | 'timer' | 'zoom' | 'appearance' | 'discord';
+type Panel = 'root' | 'bookmarks' | 'video' | 'audio' | 'boost' | 'timer' | 'zoom' | 'appearance' | 'discord';
 
 /**
  * The settings popover.
@@ -56,13 +58,25 @@ export interface SettingsMenuProps {
    * menu rather than one row in a list of picture controls.
    */
   music: boolean;
+  /** A lecture has its bookmarks beside it, as notes. */
+  lecture?: boolean;
+  className?: string;
 }
 
-export function SettingsMenu({ features, ambient, musicMode, fit, music }: SettingsMenuProps) {
+export function SettingsMenu({
+  features,
+  ambient,
+  musicMode,
+  fit,
+  music,
+  lecture = false,
+  className,
+}: SettingsMenuProps) {
   const { open, onOpenChange } = useExclusiveMenu('settings');
   const [panel, setPanel] = React.useState<Panel>('root');
   const discord = useDiscordStore();
-  const { canProcessAudio } = useAudioProcessing();
+  const { canProcessAudio, boost } = useAudioProcessing();
+  const { setBoost } = usePlayerActions();
 
   // Always reopen at the top level; resuming in a nested panel is disorienting.
   React.useEffect(() => {
@@ -85,7 +99,7 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
     <Popover open={open} onOpenChange={onOpenChange}>
       <Tooltip label="Settings">
         <PopoverTrigger asChild>
-          <Button variant="chrome" size="icon" aria-label="Settings">
+          <Button variant="chrome" size="icon" aria-label="Settings" className={className}>
             <Icon name="settings" />
           </Button>
         </PopoverTrigger>
@@ -94,6 +108,14 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
       <PopoverContent className="w-72">
         {panel === 'root' && (
           <>
+            {!lecture && (
+              <MenuItem
+                onSelect={() => setPanel('bookmarks')}
+                trailing={<span>{features.bookmarks.bookmarks.length || ''}</span>}
+              >
+                Bookmarks
+              </MenuItem>
+            )}
             {!music && (
               <MenuItem
                 onSelect={() => setPanel('video')}
@@ -118,6 +140,14 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
             >
               Equalizer
             </MenuItem>
+            {canProcessAudio && (
+              <MenuItem
+                onSelect={() => setPanel('boost')}
+                trailing={<span>{boost > 1 ? `${Math.round(boost * 100)}%` : 'Off'}</span>}
+              >
+                Volume boost
+              </MenuItem>
+            )}
             {!music && (
               <MenuItem
                 onSelect={() => setPanel('zoom')}
@@ -202,6 +232,30 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
             </MenuItem>
 
           </>
+        )}
+
+        {panel === 'bookmarks' && (
+          <PanelFrame title="Bookmarks" onBack={() => setPanel('root')}>
+            <BookmarkList features={features} />
+          </PanelFrame>
+        )}
+
+        {panel === 'boost' && (
+          <PanelFrame title="Volume boost" onBack={() => setPanel('root')}>
+            <div className="px-2.5 pb-1 text-[12px] leading-relaxed text-fg-subtle">
+              Raises the top of the volume, without distorting. Quiet recordings
+              gain the most.
+            </div>
+            <MenuSlider
+              label="Maximum"
+              value={Math.round(boost * 100)}
+              min={100}
+              max={MAX_BOOST * 100}
+              step={10}
+              format={(v) => (v === 100 ? 'Off' : `${v}%`)}
+              onChange={(v) => setBoost(v / 100)}
+            />
+          </PanelFrame>
         )}
 
         {panel === 'video' && (

@@ -7,6 +7,7 @@ import { Strip } from '@/components/frame/Strip';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
+import { dropped } from '@/features/dropped';
 import { useSavedLevels } from '@/features/playback/usePlaybackMemory';
 import { useLiveColour } from '@/features/useLiveColour';
 import { useRoomForQueue } from '@/features/useMedia';
@@ -55,7 +56,7 @@ export default function App() {
     const stopDropping = onFileDrop({
       over: () => setDragging(true),
       leave: () => setDragging(false),
-      drop: ([path]) => path && openPath(path),
+      drop: ([path]) => path && dropped(path),
     });
     return () => {
       stopOpening();
@@ -71,8 +72,9 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div className="fixed inset-0 flex flex-col bg-base text-fg">
-        <div className="relative flex min-h-0 flex-1">
+      <div className="app fixed inset-0 flex flex-col bg-base text-fg">
+        {/* Not drawn behind a film, and nothing in it can be reached with Tab. */}
+        <div className={cn('relative flex min-h-0 flex-1', source && !playingMusic && !settings && 'invisible')}>
           <Sidebar />
           <div
             className={cn(

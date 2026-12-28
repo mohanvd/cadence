@@ -7,7 +7,14 @@ const BARS = [5, 8, 11, 14, 17, 20, 23];
 const STEP = 0.05;
 
 /** Seven bars. Click, drag, the wheel and the arrow keys all set them. */
-export function VolumeBars({ className }: { className?: string }) {
+export function VolumeBars({
+  className,
+  overPicture = false,
+}: {
+  className?: string;
+  /** On a film, where the theme's own greys could be lost. */
+  overPicture?: boolean;
+}) {
   const { volume, muted, setVolume } = usePlayerStore();
   const shown = muted ? 0 : volume;
   const percent = Math.round(shown * 100);
@@ -18,6 +25,8 @@ export function VolumeBars({ className }: { className?: string }) {
   return (
     <Tooltip label={muted ? 'Muted' : `Volume ${percent}%`}>
       <span
+        // The player also turns the wheel into volume, and leaves this one alone.
+        data-scrollable
         className={cn('relative flex h-9 shrink-0 items-center gap-[3px]', className)}
         onWheel={(event) => nudge(event.deltaY < 0 ? STEP : -STEP)}
       >
@@ -27,7 +36,9 @@ export function VolumeBars({ className }: { className?: string }) {
             aria-hidden
             className={cn(
               'w-[3px] rounded-[2px] transition-colors duration-[120ms]',
-              at < lit ? 'bg-fg' : 'bg-[var(--cd-text-disabled)]',
+              at < lit
+                ? overPicture ? 'bg-white' : 'bg-fg'
+                : overPicture ? 'bg-white/35' : 'bg-[var(--cd-text-disabled)]',
             )}
             style={{ height }}
           />

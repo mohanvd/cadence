@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { createEngine, describeBackend } from '@/engine/createEngine';
+import { createEngine } from '@/engine/createEngine';
 import { decodes, markUndecodable } from '@/engine/decoding';
 import { MAX_BOOST } from '@/engine/audioChain';
 import { fileIsThere } from '@/desktop';
@@ -133,6 +133,9 @@ function gainOf(volume: number, boost: number, canProcess: boolean): number {
 
 /** Token guarding against a slow probe resolving after a newer one started. */
 let loadToken = 0;
+
+/** Where the engine draws, for opening the same file again. */
+let mount: HTMLElement | null = null;
 
 /**
  * How many times a failed open is allowed to change its mind.
@@ -490,6 +493,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   openSource: async (source, container) => {
     const token = ++loadToken;
+    mount = container;
     await attempt(source, container, token, {
       options: {},
       recoveries: 0,
@@ -500,6 +504,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
 
   closeSource: () => {
     loadToken += 1;
+    mount = null;
     get().engine?.destroy();
     set({
       // The viewer's volume, amplifier and speed outlive the file.
@@ -577,6 +582,25 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   },
 
   selectAudioTrack: (id) => {
+    const { source, backend, selectedAudioId, currentTime, paused } = get();
+    if (id === selectedAudioId) return;
+    /* A file the browser opened by itself plays its first sound and has no way
+       to be given another. Going through FFmpeg it does, so it is opened again
+       that way, where it was. */
+    if (backend === 'native' && source?.kind === 'path' && mount) {
+      const token = ++loadToken;
+      const options = { forceStream: true };
+      void attempt(source, mount, token, {
+        options,
+        recoveries: 0,
+        retries: 0,
+        resumeAt: currentTime,
+        autoplay: !paused,
+      }).then(() => {
+        if (token === loadToken) get().selectAudioTrack(id);
+      });
+      return;
+    }
     get().engine?.selectTrack('audio', id);
     set({ selectedAudioId: id });
   },
@@ -603,15 +627,6 @@ export const useIsLoading = () => usePlayerStore((s) => s.loading);
 export const usePlayerError = () => usePlayerStore((s) => s.error);
 export const useBackendKind = () => usePlayerStore((s) => s.backend);
 
-/**
- * How playback is happening, in words rather than in the backend's own name.
- *
- * Null for the ordinary case, where the browser opened the file itself: a badge
- * reading "Direct" on almost every file is furniture, and the point of showing
- * this at all is that the other cases are worth noticing.
- */
-export const usePlaybackLabel = () =>
-  usePlayerStore((s) => (s.probe && s.probe.backend !== 'native' ? describeBackend(s.probe) : null));
 export const useVideoEl = () => usePlayerStore((s) => s.videoEl);
 export const usePlaybackRate = () => usePlayerStore((s) => s.rate);
 

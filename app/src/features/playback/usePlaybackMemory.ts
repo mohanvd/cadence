@@ -3,6 +3,7 @@ import { endMargin } from '@/lib/history';
 import { entryOf, useHistoryStore } from '@/store/historyStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { settings } from '@/store/settingsStore';
+import { followSpeed } from '@/store/speedStore';
 import { readSaved, save } from '@/store/storage';
 
 const SAVE_INTERVAL_MS = 4000;
@@ -18,7 +19,6 @@ const NOTICE_MS = 8000;
 
 const VOLUME = 'cadence-volume';
 const BOOST = 'cadence-boost';
-const SPEED = 'cadence-speed';
 
 const savedNumber = (key: string, fallback: number): number => {
   const saved = readSaved(key);
@@ -39,15 +39,18 @@ export interface ResumeInfo {
 /** Keep the volume, the boost and the speed from one file, and one launch, to the next. */
 export function useSavedLevels(): void {
   React.useEffect(() => {
-    const { setVolume, setBoost, setRate } = usePlayerStore.getState();
+    const { setVolume, setBoost } = usePlayerStore.getState();
     setVolume(savedNumber(VOLUME, 1));
     setBoost(savedNumber(BOOST, 1));
-    setRate(savedNumber(SPEED, 1));
-    return usePlayerStore.subscribe((now, before) => {
+    const stopSpeed = followSpeed();
+    const stop = usePlayerStore.subscribe((now, before) => {
       if (now.volume !== before.volume) save(VOLUME, now.volume);
       if (now.boost !== before.boost) save(BOOST, now.boost);
-      if (now.rate !== before.rate) save(SPEED, now.rate);
     });
+    return () => {
+      stop();
+      stopSpeed();
+    };
   }, []);
 }
 

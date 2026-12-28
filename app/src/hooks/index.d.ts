@@ -33,7 +33,7 @@ export interface BookmarksApi {
 }
 
 export interface SubtitleStyle {
-  /** Key into the overlay's font stacks: `sans`, `serif`, `mono`, `rounded`. */
+  /** Key into the overlay's font stacks: `brand`, `sans`, `serif`, `mono`, `rounded`. */
   family: string;
   /** Percent of the player's own base size. */
   size: number;
