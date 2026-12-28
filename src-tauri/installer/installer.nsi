@@ -35,12 +35,12 @@ ${StrLoc}
 !include "{{installer_hooks}}"
 {{/if}}
 
-; ---- Cadence: file associations ----
+; ---- Terso: file associations ----
 ;
 ; Replaces Tauri's APP_ASSOCIATE, which the Install section below used to call
 ; once per extension. That macro does three things that broke "Open with":
 ;
-; - It names the class after `fileAssociations[].name`, which Cadence set to
+; - It names the class after `fileAssociations[].name`, which this player set to
 ;   the bare words "Video" and "Audio". Any other program that uses the same
 ;   word overwrites the class, and every extension pointing at it then opens
 ;   in that program instead.
@@ -88,7 +88,7 @@ ${StrLoc}
 !macroend
 
 !macro CADENCE_UNASSOCIATE EXT FILECLASS
-  ; The default is cleared when it is Cadence's, and when it names a class that
+  ; The default is cleared when it is this player's, and when it names a class that
   ; is not there any more, which after an upgrade from 0.8.3 is the old
   ; "Video" or "Audio" that CADENCE_REMOVE_OLD_CLASS has just taken away. A
   ; default naming nothing opens nothing; an empty one lets Windows ask.
@@ -106,13 +106,30 @@ ${StrLoc}
   DeleteRegKey SHCTX "Software\Classes\${FILECLASS}"
 !macroend
 
+; A shortcut from when the player was Cadence, given the new name.
+;
+; Only one that opens this copy, so a shortcut somebody made to something else
+; is left alone, and nothing is made where there was none. Renamed and not made
+; again: it keeps its place on the desktop and any key assigned to it.
+!macro RENAME_SHORTCUT FOLDER
+  !insertmacro IsShortcutTarget "${FOLDER}\${KEPTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+  Pop $0
+  ${If} $0 = 1
+    ${If} ${FileExists} "${FOLDER}\${PRODUCTNAME}.lnk"
+      Delete "${FOLDER}\${KEPTNAME}.lnk"
+    ${Else}
+      Rename "${FOLDER}\${KEPTNAME}.lnk" "${FOLDER}\${PRODUCTNAME}.lnk"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 ; The class names 0.8.3 and earlier registered under, "Video" and "Audio".
 ;
-; Kept rather than deleted when they are still Cadence's. Somebody who ticked
+; Kept rather than deleted when they are still this player's. Somebody who ticked
 ; "Always use this app" chose a class name, and Windows remembers the name: a
 ; class deleted from under that choice makes Windows forget it and ask again,
 ; which is the opposite of what this installer is for. So a class whose
-; command is still Cadence's is repaired, with the path quoted, and one that
+; command is still this player's is repaired, with the path quoted, and one that
 ; another program has taken is left to that program, which is why the new
 ; classes have names of their own. The uninstaller removes them.
 !macro CADENCE_REPAIR_OLD_CLASS FILECLASS
@@ -160,9 +177,19 @@ ${StrLoc}
 !define WEBVIEW2BOOTSTRAPPERPATH "{{webview2_bootstrapper_path}}"
 !define WEBVIEW2INSTALLERPATH "{{webview2_installer_path}}"
 !define MINIMUMWEBVIEW2VERSION "{{minimum_webview2_version}}"
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}"
-!define MANUKEY "Software\${MANUFACTURER}"
-!define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"
+
+; ---- Terso: the name it is installed under ----
+;
+; The player was Cadence, by Auva, until 0.10.2, and is installed under those
+; names on every machine that has it. The stock template builds the folder and
+; the registry keys from the product's name and publisher, so a new name alone
+; would put a second copy beside the first. These two never change. PRODUCTNAME
+; and MANUFACTURER are what a person reads, and may.
+!define KEPTNAME "Cadence"
+!define KEPTPUBLISHER "Auva"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${KEPTNAME}"
+!define MANUKEY "Software\${KEPTPUBLISHER}"
+!define MANUPRODUCTKEY "${MANUKEY}\${KEPTNAME}"
 !define UNINSTALLERSIGNCOMMAND "{{uninstaller_sign_cmd}}"
 !define ESTIMATEDSIZE "{{estimated_size}}"
 !define STARTMENUFOLDER "{{start_menu_folder}}"
@@ -172,6 +199,7 @@ Var UpdateMode
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
+Var Upgrading
 
 Name "${PRODUCTNAME}"
 BrandingText "${COPYRIGHT}"
@@ -180,7 +208,7 @@ OutFile "${OUTFILE}"
 ; We don't actually use this value as default install path,
 ; it's just for nsis to append the product name folder in the directory selector
 ; https://nsis.sourceforge.io/Reference/InstallDir
-!define PLACEHOLDER_INSTALL_DIR "placeholder\${PRODUCTNAME}"
+!define PLACEHOLDER_INSTALL_DIR "placeholder\${KEPTNAME}"
 InstallDir "${PLACEHOLDER_INSTALL_DIR}"
 
 VIProductVersion "${VERSIONWITHBUILD}"
@@ -209,7 +237,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 
 !if "${INSTALLMODE}" == "both"
   !define MULTIUSER_MUI
-  !define MULTIUSER_INSTALLMODE_INSTDIR "${PRODUCTNAME}"
+  !define MULTIUSER_INSTALLMODE_INSTDIR "${KEPTNAME}"
   !define MULTIUSER_INSTALLMODE_COMMANDLINE
   !if "${ARCH}" == "x64"
     !define MULTIUSER_USE_PROGRAMFILES64
@@ -572,10 +600,10 @@ FunctionEnd
 {{/each}}
 
 Function .onInit
-  ; ---- Cadence: no wizard ----
+  ; ---- Terso: no wizard ----
   ;
   ; The stock template runs passive only when launched with /P, which is what
-  ; the updater passes. Cadence turns it on for every launch, so a double-click
+  ; the updater passes. Terso turns it on for every launch, so a double-click
   ; behaves the same way the update does: a progress window, and then the
   ; application. Nobody has ever made a better decision on the "choose install
   ; directory" page than the default it was offered.
@@ -611,17 +639,17 @@ Function .onInit
     !if "${INSTALLMODE}" == "perMachine"
       ${If} ${RunningX64}
         !if "${ARCH}" == "x64"
-          StrCpy $INSTDIR "$PROGRAMFILES64\${PRODUCTNAME}"
+          StrCpy $INSTDIR "$PROGRAMFILES64\${KEPTNAME}"
         !else if "${ARCH}" == "arm64"
-          StrCpy $INSTDIR "$PROGRAMFILES64\${PRODUCTNAME}"
+          StrCpy $INSTDIR "$PROGRAMFILES64\${KEPTNAME}"
         !else
-          StrCpy $INSTDIR "$PROGRAMFILES\${PRODUCTNAME}"
+          StrCpy $INSTDIR "$PROGRAMFILES\${KEPTNAME}"
         !endif
       ${Else}
-        StrCpy $INSTDIR "$PROGRAMFILES\${PRODUCTNAME}"
+        StrCpy $INSTDIR "$PROGRAMFILES\${KEPTNAME}"
       ${EndIf}
     !else if "${INSTALLMODE}" == "currentUser"
-      StrCpy $INSTDIR "$LOCALAPPDATA\${PRODUCTNAME}"
+      StrCpy $INSTDIR "$LOCALAPPDATA\${KEPTNAME}"
     !endif
 
     Call RestorePreviousInstallLocation
@@ -772,7 +800,7 @@ Section Install
 
   ; Create file associations
   ;
-  ; ---- Cadence ----
+  ; ---- Terso ----
   ; CADENCE_ASSOCIATE rather than APP_ASSOCIATE: see the macro for why. Runs on
   ; every update too, which is how a copy installed by 0.8.3 or earlier gains
   ; the new class names without being reinstalled.
@@ -789,7 +817,10 @@ Section Install
   WriteRegStr SHCTX "${MANUPRODUCTKEY}\Capabilities" "ApplicationName" "${PRODUCTNAME}"
   WriteRegStr SHCTX "${MANUPRODUCTKEY}\Capabilities" "ApplicationDescription" "A keyboard-first media player for Windows."
   WriteRegStr SHCTX "${MANUPRODUCTKEY}\Capabilities" "ApplicationIcon" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
-  WriteRegStr SHCTX "Software\RegisteredApplications" "${PRODUCTNAME}" "${MANUPRODUCTKEY}\Capabilities"
+  WriteRegStr SHCTX "Software\RegisteredApplications" "${KEPTNAME}" "${MANUPRODUCTKEY}\Capabilities"
+  ; Explorer keeps the name it last read from the executable, and would go on
+  ; offering "Open with" Cadence.
+  DeleteRegValue HKCU "Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache" "$INSTDIR\${MAINBINARYNAME}.exe.FriendlyAppName"
   ; SHCNE_ASSOCCHANGED, so Explorer reads the above now rather than at the next
   ; sign-in.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -813,6 +844,13 @@ Section Install
     ; or when uninstalling
     WriteRegStr SHCTX "${UNINSTKEY}" $MultiUser.InstallMode 1
   !endif
+
+  ; Asked before the entry below is written, which would make it true of all.
+  StrCpy $Upgrading 0
+  ReadRegStr $0 SHCTX "${UNINSTKEY}" "DisplayName"
+  ${If} $0 != ""
+    StrCpy $Upgrading 1
+  ${EndIf}
 
   ; Remove old main binary if it doesn't match new main binary name
   ReadRegStr $OldMainBinaryName SHCTX "${UNINSTKEY}" "MainBinaryName"
@@ -844,6 +882,9 @@ Section Install
     WriteRegStr SHCTX "${UNINSTKEY}" "URLUpdateInfo" "${HOMEPAGE}"
     WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "${HOMEPAGE}"
   !endif
+
+  !insertmacro RENAME_SHORTCUT "$SMPROGRAMS"
+  !insertmacro RENAME_SHORTCUT "$DESKTOP"
 
   ; Create start menu shortcut
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
@@ -879,7 +920,7 @@ Function .onInstSuccess
       Return
     ${EndIf}
 
-    ; ---- Cadence ----
+    ; ---- Terso ----
     ;
     ; With the wizard gone there is no finish page left to offer a "run now"
     ; tick, so an install that ends in silence leaves the user looking at a
@@ -939,7 +980,7 @@ Section Uninstall
 
   ; Delete app associations
   ;
-  ; ---- Cadence ----
+  ; ---- Terso ----
   ; The old classes first, so that CADENCE_UNASSOCIATE finds the extensions
   ; that pointed at them pointing at nothing, and clears them.
   !insertmacro CADENCE_REMOVE_OLD_CLASS "Video"
@@ -951,7 +992,7 @@ Section Uninstall
   {{/each}}
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
   DeleteRegKey SHCTX "${MANUPRODUCTKEY}\Capabilities"
-  DeleteRegValue SHCTX "Software\RegisteredApplications" "${PRODUCTNAME}"
+  DeleteRegValue SHCTX "Software\RegisteredApplications" "${KEPTNAME}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 
   ; Delete deep links
@@ -1014,7 +1055,15 @@ Section Uninstall
   ; If it doesn't exist, it does nothing.
   ; We do this when not updating (to preserve the registry value on updates)
   ${If} $UpdateMode <> 1
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${KEPTNAME}"
+  ${EndIf}
+
+  ; ---- Terso ----
+  ; Where it was installed. There is one folder it is ever installed in, so
+  ; there is nothing here worth keeping for the next time.
+  ${If} $UpdateMode <> 1
+    DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
+    DeleteRegKey /ifempty SHCTX "${MANUKEY}"
   ${EndIf}
 
   ; Delete app data if the checkbox is selected
@@ -1086,10 +1135,12 @@ Function CreateOrUpdateStartMenuShortcut
     Return
   ${EndIf}
 
-  ; Skip creating shortcut if in update mode or no shortcut mode
+  ; Skip creating shortcut if in update mode or no shortcut mode, or if this
+  ; replaces a copy already here: whoever deleted a shortcut does not want it back
   ; but always create if migrating from wix
   ${If} $WixMode = 0
     ${If} $UpdateMode = 1
+    ${OrIf} $Upgrading = 1
     ${OrIf} $NoShortcutMode = 1
       Return
     ${EndIf}
@@ -1115,10 +1166,12 @@ Function CreateOrUpdateDesktopShortcut
     Return
   ${EndIf}
 
-  ; Skip creating shortcut if in update mode or no shortcut mode
+  ; Skip creating shortcut if in update mode or no shortcut mode, or if this
+  ; replaces a copy already here: whoever deleted a shortcut does not want it back
   ; but always create if migrating from wix
   ${If} $WixMode = 0
     ${If} $UpdateMode = 1
+    ${OrIf} $Upgrading = 1
     ${OrIf} $NoShortcutMode = 1
       Return
     ${EndIf}

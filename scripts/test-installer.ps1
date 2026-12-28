@@ -1,5 +1,5 @@
 <#
-  Install, upgrade and uninstall Cadence, and check what each step leaves in
+  Install, upgrade and uninstall Terso, and check what each step leaves in
   the registry.
 
       ./scripts/test-installer.ps1 -New <installer.exe> [-Old <installer.exe>]
@@ -9,10 +9,14 @@
   for the current user and writes under HKCU\Software\Classes.
 
   What it proves is the part of the installer nothing else exercises: that
-  Cadence registers its own classes and an "Open with" entry, that it repairs
+  Terso registers its own classes and an "Open with" entry, that it repairs
   the classes 0.8.3 left behind instead of deleting them, that it never takes
   a file type another program owns, and that uninstalling leaves nothing that
   points at a program which is no longer there.
+
+  The player was called Cadence up to 0.10.2. The folder, the registry keys and
+  the class names still are, and upgrading has to leave one program that calls
+  itself Terso, not two.
 #>
 param(
   [Parameter(Mandatory)] [string] $New,
@@ -24,13 +28,47 @@ $dir = Join-Path $env:LOCALAPPDATA 'Cadence'
 $exe = Join-Path $dir 'cadence.exe'
 $classes = 'HKCU:\Software\Classes'
 $quoted = "`"$exe`" `"%1`""
+$uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+$desktop = [Environment]::GetFolderPath('Desktop')
+$startMenu = [Environment]::GetFolderPath('Programs')
 $failures = 0
+
+# This removes whatever copy is installed for this account.
+if ((Test-Path $dir) -and -not $env:CI) {
+  throw "Cadence or Terso is installed in $dir, and this test would remove it. Run it on a machine without one."
+}
 
 function Value($path, $name = '(default)') {
   $item = Get-ItemProperty -LiteralPath $path -ErrorAction SilentlyContinue
   if ($null -eq $item) { return $null }
   return $item.$name
 }
+
+# Everything in Installed apps that belongs to the player, under any key.
+function Entries {
+  @(Get-ChildItem $uninstall -ErrorAction SilentlyContinue | Get-ItemProperty |
+    Where-Object { $_.DisplayName -match '^(Terso|Cadence)' -or $_.InstallLocation -like "*$dir*" })
+}
+
+function Target($shortcut) {
+  if (-not (Test-Path $shortcut)) { return $null }
+  return (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+}
+
+<# What a double-click would run, asked of Windows rather than read from the
+   registry: it is Windows that has to agree. #>
+Add-Type -Namespace Win32 -Name Assoc -MemberDefinition @'
+[DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+public static extern int AssocQueryString(int flags, int what, string assoc, string extra, System.Text.StringBuilder text, ref int length);
+'@
+function Asks($what, $assoc) {
+  $length = 1024
+  $text = New-Object System.Text.StringBuilder $length
+  if ([Win32.Assoc]::AssocQueryString(0, $what, $assoc, $null, $text, [ref] $length) -ne 0) { return $null }
+  return $text.ToString()
+}
+$EXECUTABLE = 2
+$FRIENDLYAPPNAME = 4
 
 function Check($what, $ok) {
   if ($ok) { Write-Host "  ok    $what" }
@@ -45,6 +83,20 @@ function Run($file, [string[]] $arguments) {
 if ($Old) {
   Write-Host "`nInstalling the old release"
   Run $Old @('/S')
+  $before = (Value "$uninstall\Cadence" 'InstallLocation')
+  Check 'the old release is installed' (Test-Path $exe)
+
+  # Saved work, in the folder the identifier names. Nothing may touch it.
+  $data = Join-Path $env:APPDATA 'dev.auva.cadence'
+  New-Item $data -ItemType Directory -Force | Out-Null
+  Set-Content (Join-Path $data 'kept.txt') 'kept'
+
+  # One shortcut to rename, one that is not ours, and none on the Start menu.
+  $shell = New-Object -ComObject WScript.Shell
+  if (-not (Test-Path "$desktop\Cadence.lnk")) {
+    $made = $shell.CreateShortcut("$desktop\Cadence.lnk"); $made.TargetPath = $exe; $made.Save()
+  }
+  Check 'the old release left a Start menu shortcut' (Test-Path "$startMenu\Cadence.lnk")
 
   <# The bare classes are what 0.8.3 and earlier left behind, and the latest
      release no longer registers them, so upgrading from it alone would skip
@@ -66,7 +118,7 @@ if ($Old) {
   Check 'the bare Video class is there to be upgraded' ((Value "$classes\Video\shell\open\command") -like "*cadence.exe*")
 }
 
-# Two file types that belong to somebody else, claimed after Cadence was
+# Two file types that belong to somebody else, claimed after the player was
 # installed, the way Canva claimed .mp4 and .mkv on the machine that found
 # this. Planted after the old release because that release took every type it
 # registered, whoever had it. One class has a command under
@@ -85,14 +137,21 @@ Write-Host "`nInstalling this build$(if ($Old) { ' over it, as the updater does'
 # test has no use for.
 Run $New @('/P', '/UPDATE')
 
-Check 'Cadence.Video opens Cadence, with its path quoted' ((Value "$classes\Cadence.Video\shell\open\command") -eq $quoted)
-Check 'Cadence.Audio opens Cadence, with its path quoted' ((Value "$classes\Cadence.Audio\shell\open\command") -eq $quoted)
+Check 'there is one entry in Installed apps' ((Entries).Count -eq 1)
+Check 'and it says Terso' ((Entries)[0].DisplayName -eq 'Terso')
+Check 'by Mohanad Tarek' ((Entries)[0].Publisher -eq 'Mohanad Tarek')
+Check 'nothing is installed in a folder called Terso' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Terso')))
+Check 'the program says it is Terso' ((Get-Item $exe).VersionInfo.FileDescription -eq 'Terso')
+Check '"Open with" says Terso' ((Asks $FRIENDLYAPPNAME 'Cadence.Video') -eq 'Terso')
+Check 'Default apps says Terso' ((Value 'HKCU:\Software\Auva\Cadence\Capabilities' 'ApplicationName') -eq 'Terso')
+Check 'Cadence.Video opens Terso, with its path quoted' ((Value "$classes\Cadence.Video\shell\open\command") -eq $quoted)
+Check 'Cadence.Audio opens Terso, with its path quoted' ((Value "$classes\Cadence.Audio\shell\open\command") -eq $quoted)
 Check '.mkv lists Cadence.Video under Open with' ($null -ne (Value "$classes\.mkv\OpenWithProgids" 'Cadence.Video'))
 Check '.mp3 lists Cadence.Audio under Open with' ($null -ne (Value "$classes\.mp3\OpenWithProgids" 'Cadence.Audio'))
 Check '.webm lists Cadence.Video under Open with' ($null -ne (Value "$classes\.webm\OpenWithProgids" 'Cadence.Video'))
-Check 'Applications\cadence.exe opens Cadence' ((Value "$classes\Applications\cadence.exe\shell\open\command") -eq $quoted)
+Check 'Applications\cadence.exe opens Terso' ((Value "$classes\Applications\cadence.exe\shell\open\command") -eq $quoted)
 Check 'Applications\cadence.exe lists .mkv' ($null -ne (Value "$classes\Applications\cadence.exe\SupportedTypes" '.mkv'))
-Check 'Cadence is in RegisteredApplications' ((Value 'HKCU:\Software\RegisteredApplications' 'Cadence') -eq 'Software\Auva\Cadence\Capabilities')
+Check 'Terso is in RegisteredApplications' ((Value 'HKCU:\Software\RegisteredApplications' 'Cadence') -eq 'Software\Auva\Cadence\Capabilities')
 Check 'Capabilities maps .mkv to Cadence.Video' ((Value 'HKCU:\Software\Auva\Cadence\Capabilities\FileAssociations' '.mkv') -eq 'Cadence.Video')
 Check '.webm still belongs to the program that had it' ((Value "$classes\.webm") -eq 'Other.Webm')
 Check '.ogv still belongs to the program that had it' ((Value "$classes\.ogv") -eq 'Bare.Ogv')
@@ -102,21 +161,50 @@ if ($Old) {
   Check 'the old Video class is kept, so a default chosen against it survives' (Test-Path "$classes\Video")
   Check 'the old Video class now has its path quoted' ((Value "$classes\Video\shell\open\command") -eq $quoted)
   Check '.mkv still opens through a class that exists' (Test-Path ("$classes\" + (Value "$classes\.mkv")))
+  Check 'it is in the folder it was in' ((Value "$uninstall\Cadence" 'InstallLocation') -eq $before)
+  Check 'the desktop shortcut is called Terso, and opens it' ((Target "$desktop\Terso.lnk") -eq $exe)
+  Check 'the Start menu shortcut is called Terso, and opens it' ((Target "$startMenu\Terso.lnk") -eq $exe)
+  Check 'no Cadence shortcut is left' (-not (Test-Path "$desktop\Cadence.lnk") -and -not (Test-Path "$startMenu\Cadence.lnk"))
+  Check '.mkv still opens' ((Asks $EXECUTABLE '.mkv') -eq $exe)
+  Check '.mp3 still opens' ((Asks $EXECUTABLE '.mp3') -eq $exe)
+  Check 'saved work is untouched' ((Get-Content (Join-Path $data 'kept.txt')) -eq 'kept')
+
+  Write-Host "`nInstalling again where the shortcuts were deleted, and one is not ours"
+  Remove-Item "$desktop\Terso.lnk", "$startMenu\Terso.lnk"
+  $other = $shell.CreateShortcut("$desktop\Cadence.lnk"); $other.TargetPath = "$env:WINDIR\notepad.exe"; $other.Save()
+  Run $New @('/P', '/UPDATE')
+  Check 'an update makes no shortcut' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))
+  Run $New @('/S')
+  Check 'nor does running the installer by hand' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))
+  Check "somebody else's Cadence shortcut is left alone" ((Target "$desktop\Cadence.lnk") -like '*notepad.exe')
+  Remove-Item "$desktop\Cadence.lnk"
+
+  # Back, so that the uninstaller has some to remove.
+  foreach ($folder in $desktop, $startMenu) {
+    $made = $shell.CreateShortcut("$folder\Terso.lnk"); $made.TargetPath = $exe; $made.Save()
+  }
 } else {
   Check '.mkv defaults to Cadence.Video on a clean machine' ((Value "$classes\.mkv") -eq 'Cadence.Video')
 }
 
 Write-Host "`nUninstalling"
-# `_?=` keeps the uninstaller in place rather than copying itself to a
-# temporary directory and returning before it has finished.
-Run (Join-Path $dir 'uninstall.exe') @('/S', "_?=$dir")
+# It copies itself somewhere temporary, so that it can delete its own file, and
+# returns before that copy has finished. The folder is the last thing to go.
+Run (Join-Path $dir 'uninstall.exe') @('/S')
+for ($waited = 0; $waited -lt 60 -and ((Test-Path $dir) -or (Entries).Count -gt 0); $waited++) { Start-Sleep 1 }
+Start-Sleep 2
 
+Check 'its folder is gone' (-not (Test-Path $dir))
+Check 'it is out of Installed apps' ((Entries).Count -eq 0)
+Check 'its registry key is gone' (-not (Test-Path 'HKCU:\Software\Auva\Cadence'))
+Check 'its shortcuts are gone' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))
+if ($Old) { Check 'saved work is kept, as the uninstaller says' (Test-Path (Join-Path $data 'kept.txt')) }
 Check 'Cadence.Video is gone' (-not (Test-Path "$classes\Cadence.Video"))
 Check 'Cadence.Audio is gone' (-not (Test-Path "$classes\Cadence.Audio"))
 Check 'the old Video class is gone' (-not (Test-Path "$classes\Video"))
 Check 'the old Audio class is gone' (-not (Test-Path "$classes\Audio"))
 Check 'Applications\cadence.exe is gone' (-not (Test-Path "$classes\Applications\cadence.exe"))
-Check 'Cadence is out of RegisteredApplications' ($null -eq (Value 'HKCU:\Software\RegisteredApplications' 'Cadence'))
+Check 'Terso is out of RegisteredApplications' ($null -eq (Value 'HKCU:\Software\RegisteredApplications' 'Cadence'))
 Check '.mkv no longer lists Cadence.Video' ($null -eq (Value "$classes\.mkv\OpenWithProgids" 'Cadence.Video'))
 $mkv = Value "$classes\.mkv"
 Check ".mkv does not point at a class that is gone (it is '$mkv')" ([string]::IsNullOrEmpty($mkv) -or (Test-Path "$classes\$mkv"))

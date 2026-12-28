@@ -85,9 +85,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
-          releaseName: 'Cadence ${{ inputs.tag || github.ref_name }}'
+          releaseName: 'Terso ${{ inputs.tag || github.ref_name }}'
           releaseBody: |
-            Download `Cadence-Setup.exe` below and run it.
+            Download `Terso-Setup.exe` below and run it.
 
             Existing installations update themselves; there is nothing to do.
           # Drafted rather than published: the updater endpoint resolves to the
@@ -97,7 +97,7 @@ jobs:
           releaseDraft: true
           prerelease: false
           # Generates and uploads `latest.json`, which is the file every
-          # installed copy of Cadence polls to discover this release.
+          # installed copy polls to discover this release.
           #
           # `includeUpdaterJson`, not `uploadUpdaterJson`: the input was renamed
           # upstream after the `v0` tag this workflow pins. An input this action
@@ -112,6 +112,9 @@ jobs:
       # without being rewritten every release. The site links to a fixed name
       # instead, and this is what puts that name on the release.
       #
+      # Twice, because the player was Cadence until 0.10.2: the site's /download
+      # and the installer test still fetch the old name.
+      #
       # A copy, not a rename: `latest.json` refers to the versioned file by
       # name, and the updater will not find an asset that has been renamed out
       # from under it.
@@ -121,8 +124,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          original=$(ls src-tauri/target/release/bundle/nsis/Cadence_*_x64-setup.exe)
+          original=$(ls src-tauri/target/release/bundle/nsis/Terso_*_x64-setup.exe)
+          cp "$original" "Terso-Setup.exe"
           cp "$original" "Cadence-Setup.exe"
-          gh release upload "${{ inputs.tag || github.ref_name }}" "Cadence-Setup.exe" \
+          gh release upload "${{ inputs.tag || github.ref_name }}" "Terso-Setup.exe" "Cadence-Setup.exe" \
             --repo "$GITHUB_REPOSITORY" --clobber
-          echo "uploaded Cadence-Setup.exe (copy of $(basename "$original"))"
+          echo "uploaded both names (copies of $(basename "$original"))"
