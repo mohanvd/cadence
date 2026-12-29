@@ -1,6 +1,7 @@
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { ask, isDesktop, on, until } from './core';
+import { ask, isDesktop, until } from './core';
 
 export const minimise = (): void => void (isDesktop() && getCurrentWindow().minimize());
 export const toggleMaximise = (): void => void (isDesktop() && getCurrentWindow().toggleMaximize());
@@ -47,16 +48,22 @@ export async function setWindowFullscreen(full: boolean): Promise<void> {
 }
 
 /**
- * The file Terso was started with, once.
+ * Files opened from Explorer: the one Terso was started with, and any since.
  *
- * Null on every later call, so reloading the page does not reopen a file that
- * has since been closed.
+ * The shell keeps the path and the event only says that one is waiting, because
+ * an event sent while the page is loading is lost. So the shell is asked again
+ * once the listener is in place. It hands each file over once, so reloading the
+ * page does not reopen a film that has since been closed.
  */
-export const takeLaunchFile = (): Promise<string | null> => ask('take_launch_file', null);
-
-/** A file opened from Explorer while Terso was already running. */
 export const onOpenFile = (handler: (path: string) => void): (() => void) =>
-  on<string>('cadence://open-file', handler);
+  until(() => {
+    const collect = async () => {
+      const path = await ask<string | null>('take_launch_file', null);
+      if (path) handler(path);
+    };
+    // Whether or not it could listen: the launch file is waiting either way.
+    return listen('cadence://open-file', () => void collect()).finally(() => void collect());
+  });
 
 /**
  * Files dragged onto the window, as paths.

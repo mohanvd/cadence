@@ -82,6 +82,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   way. It was meant to, but the usual wizard still appeared.
 - A file opened from a command line by a relative path is found, whether or not
   Terso is already running.
+- **A file opened while Terso is still starting is no longer lost.** Terso came up
+  on Home and the film had to be opened again. Of several opened at once, the
+  last one plays.
 - Space presses the button that was reached with Tab, where it used to play or
   pause whatever had the focus.
 - **Two files with the same name no longer share a position or bookmarks.** Both

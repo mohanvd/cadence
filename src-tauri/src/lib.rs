@@ -32,20 +32,33 @@ mod tags;
 
 use commands::media::{MediaState, Pipeline};
 
-/// The file Terso was asked to open at launch, if any.
+/// The file Terso was last asked to open and has not opened yet, if any.
 ///
-/// Double-clicking a video, or "Open with → Terso", starts the process with
-/// the path as a plain argv entry. That happens long before the webview exists,
-/// so the path is parked here and the frontend collects it once it is ready.
+/// Double-clicking a video, or "Open with → Terso", starts a process with the
+/// path as a plain argv entry. That can happen before the page exists, or while
+/// it is loading, and Tauri drops an event nobody is listening for. So the path
+/// waits here and the page collects it. Only the last one is kept: of several
+/// files opened before the page is ready, that is the one wanted.
 struct PendingOpen(Mutex<Option<String>>);
 
-/// Hand the launch file to the frontend, exactly once.
-///
-/// Taking rather than cloning matters: a reload of the webview must not
-/// re-open the file the user has since navigated away from.
+impl PendingOpen {
+    fn leave(&self, path: String) {
+        if let Ok(mut waiting) = self.0.lock() {
+            *waiting = Some(path);
+        }
+    }
+
+    /// Taking rather than cloning matters: a reload of the webview must not
+    /// re-open the file the user has since navigated away from.
+    fn take(&self) -> Option<String> {
+        self.0.lock().ok()?.take()
+    }
+}
+
+/// Hand the waiting file to the page, exactly once.
 #[tauri::command]
 fn take_launch_file(state: tauri::State<'_, PendingOpen>) -> Option<String> {
-    state.0.lock().ok()?.take()
+    state.take()
 }
 
 /// Pick the file path out of a process argv.
@@ -165,7 +178,10 @@ pub fn run() {
         // Terso is already open. Opening a second window there would be
         // wrong. Hand the path to the running window and raise it instead.
         if let Some(path) = file_from_args(&argv, Path::new(&cwd)) {
-            let _ = app.emit("cadence://open-file", path);
+            // The event only says that a file is waiting. A page that is still
+            // loading misses it, and finds the file when it is ready.
+            app.state::<PendingOpen>().leave(path);
+            let _ = app.emit("cadence://open-file", ());
         }
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.unminimize();
@@ -325,6 +341,15 @@ mod tests {
         assert_eq!(film(r".\a\Film.mkv").unwrap(), r"D:\Films\Old\a\Film.mkv");
         assert_eq!(film("../آخر قطار.mp4").unwrap(), r"D:\Films\آخر قطار.mp4");
         assert_eq!(film(r"\Film.mkv").unwrap(), r"D:\Film.mkv");
+    }
+
+    #[test]
+    fn the_last_file_waits_for_the_page_and_is_handed_over_once() {
+        let pending = PendingOpen(Mutex::new(Some("launch.mkv".into())));
+        pending.leave("second.mkv".into());
+        pending.leave("third.mkv".into());
+        assert_eq!(pending.take().as_deref(), Some("third.mkv"));
+        assert_eq!(pending.take(), None);
     }
 
     #[test]

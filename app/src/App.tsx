@@ -7,7 +7,7 @@ import { Strip } from '@/components/frame/Strip';
 import { Search } from '@/components/search/Search';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { onFileDrop, onOpenFile, takeLaunchFile } from '@/desktop';
+import { onFileDrop, onOpenFile } from '@/desktop';
 import { useMiniWindow } from '@/features/mini';
 import { dropped } from '@/features/dropped';
 import { useSavedLevels } from '@/features/playback/usePlaybackMemory';
@@ -55,9 +55,7 @@ export default function App() {
   }, []);
 
   React.useEffect(() => {
-    const { openPath } = useSession.getState();
-    void takeLaunchFile().then((path) => path && openPath(path));
-    const stopOpening = onOpenFile(openPath);
+    const stopOpening = onOpenFile(useSession.getState().openPath);
     const stopDropping = onFileDrop({
       over: () => setDragging(true),
       leave: () => setDragging(false),

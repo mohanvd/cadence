@@ -19,7 +19,6 @@ const ANSWERS: Record<string, unknown> = {
   music_colour: null,
   media_levels: [],
   plays_all: {},
-  take_launch_file: null,
   file_is_there: true,
   file_fingerprint: null,
   file_is_gone: false,
