@@ -1,13 +1,14 @@
 ---
 import { Image } from 'astro:assets';
 import search from '../screens/search.png';
-import mini from '../screens/mini-player.png';
+import video from '../screens/mini-video.png';
+import song from '../screens/mini-song.png';
 ---
 
 <section class="tools" aria-label="Search and mini player">
   <article>
     <div class="sample">
-      <div class="crop results">
+      <div class="results">
         <Image src={search} quality={96} alt="The same Arabic search finds a film, a song and a lesson." />
       </div>
     </div>
@@ -17,12 +18,9 @@ import mini from '../screens/mini-player.png';
 
   <article>
     <div class="sample">
-      <div class="mini" role="img" aria-label="The mini player showing a film, a song and album artwork.">
-        {['video', 'track', 'cover'].map((part) => (
-          <div class:list={['crop', part]}>
-            <Image src={mini} quality={96} alt="" />
-          </div>
-        ))}
+      <div class="mini">
+        <Image src={video} quality={96} alt="The Long Colonnade in the mini player with a seek bar and pause button." />
+        <Image src={song} quality={96} alt="Slack Water in the mini player with album art, track controls and a waveform." />
       </div>
     </div>
     <h2>Mini player <span><kbd>Ctrl</kbd> <kbd>M</kbd></span></h2>
@@ -64,23 +62,16 @@ import mini from '../screens/mini-player.png';
     align-items: center;
   }
 
-  /* Isolate the search panel and the three windows on the temporary contact sheet. */
-  .crop {
+  .results {
+    aspect-ratio: 680 / 333;
     position: relative;
     overflow: hidden;
     border-radius: var(--cd-radius-md);
   }
 
-  .crop img {
+  .results img {
     position: absolute;
     height: auto;
-  }
-
-  .results {
-    aspect-ratio: 680 / 333;
-  }
-
-  .results img {
     width: calc(1440 / 680 * 100%);
     left: calc(-380 / 680 * 100%);
     top: calc(-72 / 333 * 100%);
@@ -88,33 +79,15 @@ import mini from '../screens/mini-player.png';
 
   .mini {
     display: grid;
+    width: 62%;
+    gap: 12px;
+    justify-self: center;
+  }
+
+  .mini img {
     width: 100%;
-    height: 100%;
-    grid-template-columns: 480fr 280fr;
-    grid-template-rows: 270fr 112fr;
-    gap: calc(40 / 422 * 100%) calc(60 / 820 * 100%);
-  }
-
-  .video img, .track img {
-    width: calc(900 / 480 * 100%);
-    left: calc(-40 / 480 * 100%);
-  }
-
-  .video img { top: calc(-84 / 270 * 100%); }
-  .track img { top: calc(-394 / 112 * 100%); }
-
-  .cover {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: center;
-    aspect-ratio: 280 / 390;
-    width: 100%;
-  }
-
-  .cover img {
-    width: calc(900 / 280 * 100%);
-    left: calc(-580 / 280 * 100%);
-    top: calc(-84 / 390 * 100%);
+    height: auto;
+    border-radius: var(--cd-radius-md);
   }
 
   @media (max-width: 760px) {

@@ -25,7 +25,8 @@ const questions = [
   },
   {
     question: 'How do I install and update Terso?',
-    answer: 'Run the Windows installer. You don’t need administrator rights. Terso downloads updates in the background and applies them the next time you open it.',
+    id: 'install',
+    answer: 'Windows will warn you because the installer is unsigned. If you downloaded it from this site, choose “More info”, then “Run anyway”. If Smart App Control is on, it blocks the installer. You don’t need administrator rights. Terso downloads updates in the background and applies them when you reopen it.',
   },
   {
     question: 'How do I make Terso my default player?',
@@ -52,10 +53,10 @@ const questions = [
 <section id="faq">
   <h2>Questions</h2>
   <div>
-    {questions.map(({ question, answer }) => (
+    {questions.map(({ question, answer, id }) => (
       <details>
         <summary>{question}</summary>
-        <p>{answer}</p>
+        <p id={id}>{answer}</p>
       </details>
     ))}
   </div>
@@ -118,6 +119,7 @@ const questions = [
   summary:hover, summary:hover::after { color: var(--cd-accent-hover); }
 
   details p {
+    scroll-margin-top: 96px;
     padding: 0 24px 20px 0;
     color: var(--cd-text-muted);
     max-width: 65ch;

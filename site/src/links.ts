@@ -1,4 +1,4 @@
-const REPO_PATH = 'mohanvd/cadence';
+const REPO_PATH = 'mohanvd/terso';
 const REPO = `https://github.com/${REPO_PATH}`;
 
 export const REPO_URL = REPO;
