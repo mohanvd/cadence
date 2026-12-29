@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mohanvd/cadence/releases/latest"><img src="https://img.shields.io/github/v/release/mohanvd/cadence?style=flat-square&label=release&labelColor=12110F&color=F97C3D" alt="Latest release"></a>
+  <a href="https://github.com/mohanvd/terso/releases/latest"><img src="https://img.shields.io/github/v/release/mohanvd/terso?style=flat-square&label=release&labelColor=12110F&color=F97C3D" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-F3F1F0?style=flat-square&labelColor=12110F" alt="Windows 10 and 11">
-  <a href="https://github.com/mohanvd/cadence/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mohanvd/cadence/ci.yml?branch=main&style=flat-square&label=ci&labelColor=12110F" alt="CI"></a>
+  <a href="https://github.com/mohanvd/terso/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mohanvd/terso/ci.yml?branch=main&style=flat-square&label=ci&labelColor=12110F" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-free%20to%20use-A6A4A3?style=flat-square&labelColor=12110F" alt="Licence: free to use, proprietary"></a>
 </p>
 
@@ -18,7 +18,7 @@
   &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/mohanvd/cadence/issues/new/choose">Report a problem</a>
+  <a href="https://github.com/mohanvd/terso/issues/new/choose">Report a problem</a>
 </p>
 
 <br>
@@ -48,7 +48,7 @@ made it. It says the same about any new program without one. To go on:
 2. At "Windows protected your PC", choose **More info**, then **Run anyway**.
 
 Only do this for a copy from the address above or from this repository's
-[releases](https://github.com/mohanvd/cadence/releases). If Smart App Control is
+[releases](https://github.com/mohanvd/terso/releases). If Smart App Control is
 on in Windows Security, it blocks the installer and offers no way past.
 
 Terso updates itself: new releases are downloaded in the background and
