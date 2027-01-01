@@ -1,0 +1,88 @@
+import { listen } from '@tauri-apps/api/event';
+import { ask, call } from './core';
+
+/**
+ * Films played by the shell, underneath the page.
+ *
+ * These are the only words there are for it. The shell turns each into what its
+ * player understands, and nothing of that player's own can be said from here.
+ */
+
+export interface FilmOpening {
+  path: string;
+  /** Seconds. */
+  start: number;
+  /** Up to 1 is an ordinary volume, and past it is amplification. */
+  gain: number;
+  muted: boolean;
+  rate: number;
+}
+
+export type FilmOrder =
+  | { do: 'play' }
+  | { do: 'pause' }
+  | { do: 'seek'; to: number }
+  | { do: 'volume'; gain: number }
+  | { do: 'mute'; muted: boolean }
+  | { do: 'rate'; rate: number }
+  /** By its number in the file, as ffprobe counts. Null switches the kind off. */
+  | { do: 'track'; kind: 'audio' | 'subtitle'; stream: number | null }
+  /** One gain for each band, in decibels. */
+  | { do: 'equalizer'; bands: number[] };
+
+export interface FilmPlaying {
+  paused: boolean;
+  time: number;
+  duration: number;
+  buffered: number;
+  /** Waiting for the disk. */
+  waiting: boolean;
+  ended: boolean;
+  /** How many times a picture has come up after opening or seeking. */
+  arrivals: number;
+}
+
+export interface FilmTrack {
+  stream: number;
+  kind: 'video' | 'audio' | 'subtitle';
+  codec: string;
+  language: string | null;
+  title: string | null;
+  default: boolean;
+  forced: boolean;
+  channels: number | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface FilmSaid {
+  session: number;
+  playing: FilmPlaying | null;
+  /** It was playing, and then could not go on. */
+  failed: string | null;
+}
+
+/** How far the picture is from each edge of the window, in real pixels. */
+export interface FilmInsets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Open a film, paused. Resolves once its first picture is up, and rejects when there is none. */
+export const openFilm = (
+  session: number,
+  film: FilmOpening,
+): Promise<{ playing: FilmPlaying; tracks: FilmTrack[] }> => call('film_open', { session, film });
+
+export const orderFilm = (session: number, order: FilmOrder): void =>
+  void ask('film_order', null, { session, order });
+
+export const placeFilm = (insets: FilmInsets): void => void ask('film_place', null, { insets });
+
+export const closeFilm = (session: number): void => void ask('film_close', null, { session });
+
+/** Resolves once it is listening, so a film opened after that is heard from its start. */
+export const hearFilm = (handler: (said: FilmSaid) => void): Promise<() => void> =>
+  listen<FilmSaid>('cadence://film', ({ payload }) => handler(payload));

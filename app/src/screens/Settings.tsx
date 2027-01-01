@@ -427,6 +427,21 @@ function VideoSection() {
         </Row>
       </SettingsGroup>
 
+      <SettingsGroup title="The engine">
+        <Row
+          label="New video engine"
+          description="Turn it off if a film does not play as it should. Applies to the next film you open."
+          keywords="engine mpv libmpv old fallback decoder player problem"
+          onReset={useResetter('newEngine')}
+        >
+          <Switch
+            label="New video engine"
+            checked={s.newEngine}
+            onChange={(value) => s.set({ newEngine: value })}
+          />
+        </Row>
+      </SettingsGroup>
+
       <SettingsGroup title="Adjustments" footnote="Applied to every film until changed. The file itself is never touched.">
         <Row
           label="Preset"

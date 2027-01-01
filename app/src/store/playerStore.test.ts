@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import { container, page, until } from '../test/page.ts';
 
-const { shell } = await import('../test/desktop.ts');
+const { say, shell } = await import('../test/desktop.ts');
 const { forget } = await import('../engine/decoding.ts');
 const { usePlayerStore } = await import('./playerStore.ts');
+const { useSettings } = await import('./settingsStore.ts');
 
 const now = usePlayerStore.getState;
 const open = (name: string) =>
@@ -12,6 +13,8 @@ const open = (name: string) =>
 
 const NOT_SUPPORTED = 4;
 
+// What follows is about the other engines, until it says otherwise.
+beforeEach(() => useSettings.getState().set({ newEngine: false }));
 // A stream left open waits for a playhead that is never going to move.
 afterEach(() => now().closeSource());
 
@@ -95,4 +98,63 @@ test('a film refused before it has played plays, even from a saved position', as
   await until('the stream', () => now().backend === 'stream' && page.videos.at(-1)!.ranges.length > 0);
   assert.equal(page.asked.at(-1), 600);
   assert.equal(now().paused, false);
+});
+
+/* ── Films, which libmpv has first ── */
+
+test('a film is given to libmpv, and music and links are not', async () => {
+  useSettings.getState().set({ newEngine: true });
+  shell.refuses = null;
+  shell.probe = FILM;
+  page.onFile = () => {};
+  await open('Film.mkv');
+  assert.equal(now().backend, 'mpv');
+  assert.equal(now().paused, false);
+
+  shell.probe = { ...FILM, streams: FILM.streams.slice(1) };
+  await open('Song.m4a');
+  assert.equal(now().backend, 'native');
+  await now().openSource({ kind: 'url', url: 'https://example.com/a.mp4', name: 'a.mp4' }, container);
+  assert.equal(now().backend, 'native');
+});
+
+test('a film libmpv cannot show is opened by the other engine, where it was', async () => {
+  forget();
+  useSettings.getState().set({ newEngine: true });
+  shell.refuses = 'no picture came up in time';
+  shell.probe = FILM;
+  page.onFile = () => {};
+  const before = shell.opened.length;
+  await open('Refused.mp4');
+  await until('the other engine', () => now().backend === 'native' && !now().paused);
+  // Asked once, and not again when the other engine changes its own mind.
+  await refused();
+  assert.equal(now().backend, 'stream');
+  assert.equal(shell.opened.length, before + 1);
+  assert.equal(now().error, null);
+});
+
+test('a film that stops halfway is opened again by libmpv, from there', async () => {
+  useSettings.getState().set({ newEngine: true });
+  shell.refuses = null;
+  shell.probe = FILM;
+  await open('Halfway.mkv');
+  say({ paused: false, time: 900 });
+  await until('the position', () => now().currentTime === 900);
+  const before = shell.opened.length;
+  say(null, 'the disk went away');
+  await until('the second try', () => shell.opened.length === before + 1 && !now().loading);
+  assert.equal(now().backend, 'mpv');
+  assert.equal(shell.opening?.start, 900);
+});
+
+test('the switch in Settings keeps libmpv out of it', async () => {
+  forget();
+  shell.refuses = null;
+  shell.probe = FILM;
+  page.onFile = () => {};
+  const before = shell.opened.length;
+  await open('Film.mp4');
+  assert.equal(now().backend, 'native');
+  assert.equal(shell.opened.length, before);
 });

@@ -15,8 +15,11 @@
  * there is nothing left to refuse: a codec the browser cannot take is converted
  * to one it can, which is a slower way to play a file rather than a reason not
  * to.
+ *
+ * `mpv` is the one that films on disk are given to first. The other two play
+ * music and links, and any film it cannot.
  */
-export type BackendKind = 'native' | 'stream';
+export type BackendKind = 'native' | 'stream' | 'mpv';
 
 export type MediaSourceInput =
   /** A file the shell named, which is every file opened on the desktop. */

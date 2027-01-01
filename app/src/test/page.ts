@@ -158,16 +158,26 @@ Object.assign(globalThis, {
   window: globalThis,
   document: {
     hidden: false,
+    documentElement: { dataset: {} },
     createElement: () => {
       const video = new Video();
       page.videos.push(video);
       return video;
     },
   },
+  ResizeObserver: class {
+    observe(): void {}
+    disconnect(): void {}
+  },
   MediaSource: Source,
   MediaError: { MEDIA_ERR_DECODE: 3, MEDIA_ERR_SRC_NOT_SUPPORTED: 4 },
   requestAnimationFrame: (run: () => void) => setTimeout(run),
   cancelAnimationFrame: clearTimeout,
+  devicePixelRatio: 1,
+  innerWidth: 1280,
+  innerHeight: 760,
+  addEventListener() {},
+  removeEventListener() {},
   fetch: (address: string) => {
     const start = Number(address);
     page.asked.push(start);
@@ -183,7 +193,10 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 /** Where the picture goes. */
-export const container = { appendChild() {} } as unknown as HTMLElement;
+export const container = {
+  appendChild() {},
+  getBoundingClientRect: () => ({ left: 0, top: 0, right: 1280, bottom: 760, width: 1280, height: 760 }),
+} as unknown as HTMLElement;
 
 /** Wait until something is so, or say what was being waited for. */
 export async function until(what: string, so: () => boolean): Promise<void> {

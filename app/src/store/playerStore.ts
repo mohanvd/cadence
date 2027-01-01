@@ -1,10 +1,9 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { createEngine } from '@/engine/createEngine';
+import { createEngine, type EngineOptions } from '@/engine/createEngine';
 import { decodes, markUndecodable } from '@/engine/decoding';
 import { MAX_BOOST } from '@/engine/audioChain';
 import { fileIsThere } from '@/desktop';
-import type { ProbeOptions } from '@/engine/probe';
 import type {
   BackendKind,
   MediaSourceInput,
@@ -12,6 +11,7 @@ import type {
   PlaybackEngine,
   ProbeResult,
 } from '@/engine/types';
+import { settings } from '@/store/settingsStore';
 
 /**
  * Single source of truth for playback.
@@ -156,7 +156,7 @@ const MAX_RECOVERIES = 2;
 const MAX_RETRIES = 2;
 
 interface Attempt {
-  options: ProbeOptions;
+  options: EngineOptions;
   recoveries: number;
   retries: number;
   /** Where to pick the file up, for an attempt replacing one that failed. */
@@ -334,6 +334,28 @@ async function attempt(
     const at = get().currentTime;
     const playing = !get().paused || at === 0;
 
+    /* Libmpv never got as far as a picture: it is not there, would not start, or
+       cannot read this one. The other engine has the film, from the same place.
+       The shell has written down why. */
+    if (fatal && decode && probe.backend === 'mpv') {
+      void stillOnDisk(source).then(async (there) => {
+        if (token !== loadToken) return;
+        if (there) {
+          void attempt(source, container, token, {
+            options: { ...options, classic: true },
+            recoveries,
+            retries,
+            resumeAt: at,
+            autoplay,
+          });
+          return;
+        }
+        const reason = await whyItFailed(source, message);
+        if (token === loadToken) set({ error: reason, loading: false });
+      });
+      return;
+    }
+
     /* Something that had been playing went wrong: a dropped stream, a disk
        that slept, a bad patch of file. Nothing about the codec was learned, so
        nothing is: the same file is opened the same way, where it stopped. */
@@ -374,7 +396,7 @@ async function attempt(
         const next = there ? learn(source, probe, options.forceStream ?? false) : null;
         if (next) {
           void attempt(source, container, token, {
-            options: next,
+            options: { ...options, ...next },
             recoveries: recoveries + 1,
             retries,
             resumeAt: at,
@@ -497,7 +519,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     const token = ++loadToken;
     mount = container;
     await attempt(source, container, token, {
-      options: {},
+      options: { classic: !settings().newEngine },
       recoveries: 0,
       retries: 0,
       resumeAt: 0,

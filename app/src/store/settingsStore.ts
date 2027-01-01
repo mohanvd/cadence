@@ -50,6 +50,8 @@ export interface Settings {
   autoAdvance: boolean;
   /** Whether the interface animates. `system` follows Windows. */
   motion: Motion;
+  /** Play films with libmpv. Off, everything plays as it did before 0.12. */
+  newEngine: boolean;
   fit: FitMode;
   ambient: boolean;
   musicMode: boolean;
@@ -74,6 +76,7 @@ export const DEFAULTS: Settings = {
   resumeAfter: 15,
   autoAdvance: true,
   motion: 'system',
+  newEngine: true,
   fit: 'contain',
   ambient: false,
   musicMode: false,
@@ -163,6 +166,7 @@ function validate(saved: Record<string, unknown>): Settings {
     resumeAfter: oneOf(saved.resumeAfter, CHOICES.resumeAfter, DEFAULTS.resumeAfter as 15),
     autoAdvance: typeof saved.autoAdvance === 'boolean' ? saved.autoAdvance : DEFAULTS.autoAdvance,
     motion: oneOf(saved.motion, ['system', 'reduce', 'full'] as const, DEFAULTS.motion),
+    newEngine: typeof saved.newEngine === 'boolean' ? saved.newEngine : DEFAULTS.newEngine,
     fit: oneOf(saved.fit, ['contain', 'cover'] as const, DEFAULTS.fit),
     ambient: typeof saved.ambient === 'boolean' ? saved.ambient : DEFAULTS.ambient,
     musicMode: typeof saved.musicMode === 'boolean' ? saved.musicMode : DEFAULTS.musicMode,

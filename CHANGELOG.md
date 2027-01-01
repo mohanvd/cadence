@@ -8,6 +8,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **A new video engine.** Films on the computer are played by libmpv, so a 4K, HDR
+  or AV1 film is read as it is and never converted on the way. It draws with the
+  high-performance graphics chip when there is one, and draws 4K and HDR more
+  simply when there is not. Music and links play as they did.
+- If the new engine cannot play a film, the one before it does, from the same
+  place, and `films.log` says why. Settings, under Video, can turn the new engine
+  off.
+
 ### Changed
 
 - **The installer has a window of its own**, in Terso's black, with the name, a
