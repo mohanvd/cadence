@@ -16,6 +16,10 @@ foreach ($v in $args) {
   $p = Start-Process "$PWD\$v.exe" -PassThru
   for ($n = 0; $n -lt 16; $n++) { Shot ("$v-{0:00}" -f $n); Start-Sleep -Milliseconds 90 }
   Start-Sleep 3; Shot "$v-run"; Start-Sleep 5; Shot "$v-end"
+  if ($v -eq 'fail') {
+    (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null; Start-Sleep 1
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 2
+  }
   Write-Host $v exited $p.HasExited $p.ExitCode
   if (-not $p.HasExited) { $p.Kill() }
   Get-Process | Where-Object { $_.Path -like "*$v*" } | Stop-Process -Force -ErrorAction SilentlyContinue

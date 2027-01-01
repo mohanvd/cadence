@@ -195,16 +195,14 @@ Function WindowLeave
   !insertmacro WINDOW_PX $3 360
   !insertmacro WINDOW_PX $4 36
   System::Call 'user32::SetWindowPos(p $WindowWords, p 0, i r1, i r2, i r3, i r4, i 0x14)'
-  GetDlgItem $0 $HWNDPARENT 2
-  SendMessage $0 ${WM_SETTEXT} 0 "STR:Close"
+  ; A button of ours, because NSIS writes "Cancel" on its own again as soon as
+  ; this returns. It carries the same number, which is what closes the window.
+  ; WS_TABSTOP | BS_DEFPUSHBUTTON
+  !insertmacro WINDOW_ADD $0 "BUTTON" "Close" 0x10001 156 162 88 28
+  System::Call 'user32::SetWindowLongPtr(p r0, i -12, p 2)' ; GWLP_ID
+  SendMessage $0 ${WM_SETFONT} $WindowFont 1
   System::Call 'uxtheme::SetWindowTheme(p r0, w "DarkMode_Explorer", p 0)'
-  !insertmacro WINDOW_PX $1 156
-  !insertmacro WINDOW_PX $2 162
-  !insertmacro WINDOW_PX $3 88
-  !insertmacro WINDOW_PX $4 28
-  System::Call 'user32::SetWindowPos(p r0, p 0, i r1, i r2, i r3, i r4, i 0x14)'
-  ShowWindow $0 ${SW_SHOW}
-  EnableWindow $0 1
+  System::Call 'user32::SetFocus(p r0)'
   Pop $4
   Pop $3
   Pop $2
