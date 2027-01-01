@@ -13,7 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Cadence is now Terso**, ترسو in Arabic. It updates in place: the library,
   playlists, positions, bookmarks, settings and file types are all where they
   were, and a Cadence shortcut on the desktop or in the Start menu becomes a
-  Terso one. The mark and the icon are the same.
+  Terso one.
 - **A new look.** Black, grey and bone, with the interface in Windows' own
   typeface and titles in Alexandria, which also draws Arabic. The mark, the
   icon and the icons in the window are redrawn to match.
@@ -85,6 +85,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A file opened while Terso is still starting is no longer lost.** Terso came up
   on Home and the film had to be opened again. Of several opened at once, the
   last one plays.
+- **A damaged file says so.** One that is damaged or was never finished used to be
+  described as a format that cannot be played.
+- Opening a panel in the player closes the one already open. Speed used to open
+  over Subtitles and audio.
+- A paused film stays paused when it has to be opened again another way.
+- **Going back in a damaged film no longer ends it.** If it had already stopped
+  early once, stopping early again further back was taken for the end.
+- A sound track that is not in the file is never asked for. The first one plays.
 - Space presses the button that was reached with Tab, where it used to play or
   pause whatever had the focus.
 - **Two files with the same name no longer share a position or bookmarks.** Both
