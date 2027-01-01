@@ -68,7 +68,7 @@ windows-sys = { version = "0.101", features = [
 
 # The "Now Playing" panel. It is a WinRT interface, so it wants the other
 # binding, the one with the projections rather than the raw functions.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Foundation",
     "Media",
     "Win32_Foundation",
