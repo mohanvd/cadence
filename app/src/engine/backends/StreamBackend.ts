@@ -767,6 +767,11 @@ export class StreamBackend extends BaseBackend {
       }
     }
 
+    /* Somewhere else in the film, where how far the last stream got says
+       nothing. Kept, a stream stopping early further back looked like one
+       that had brought nothing new, and the film was ended there. */
+    this.lastStopEnd = -1;
+
     this.setState({ seeking: true, currentTime: target, ended: false }, true);
     this.beginRebuild();
     this.clearSeekTimer();
