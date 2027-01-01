@@ -41,7 +41,7 @@ uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["io-util", "net", "process", "rt", "sync", "time"] }
 
 # Knowing a file again after it has moved. Already in Tauri's tree.
-sha2 = "0.10"
+sha2 = "0.11"
 
 # Tags and sleeves, read in this process. Asking ffprobe costs a process per
 # file, nearly all of it Windows starting one, which is minutes for a library
@@ -50,17 +50,17 @@ lofty = "0.26"
 
 # Blu-ray subtitles are pictures, and the page wants them as images it can put
 # on the screen. Already in Tauri's tree, so this costs no extra build either.
-png = "0.17"
+png = "0.18"
 
 # The fonts a subtitle script asks for live where Windows records them, and the
 # webview is not allowed to look. Already in Tauri's tree.
 [target.'cfg(windows)'.dependencies]
-winreg = "0.55"
+winreg = "0.56"
 
 # Things Windows will only hear from a program, not from a web page: which
 # fonts are installed, which application this is, and Win+Z for Snap Layouts.
 # Already in Tauri's tree.
-windows-sys = { version = "0.59", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
@@ -68,7 +68,7 @@ windows-sys = { version = "0.59", features = [
 
 # The "Now Playing" panel. It is a WinRT interface, so it wants the other
 # binding, the one with the projections rather than the raw functions.
-windows = { version = "0.61", features = [
+windows = { version = "0.62", features = [
     "Foundation",
     "Media",
     "Win32_Foundation",
