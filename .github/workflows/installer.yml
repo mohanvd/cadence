@@ -71,13 +71,13 @@ jobs:
       - name: Install, upgrade and uninstall
         shell: pwsh
         run: |
-          $new = Get-ChildItem src-tauri/target/release/bundle/nsis/Cadence_*_x64-setup.exe | Select-Object -First 1
+          $new = Get-ChildItem src-tauri/target/release/bundle/nsis/Terso_*_x64-setup.exe | Select-Object -First 1
           ./scripts/test-installer.ps1 -New $new.FullName -Old (Resolve-Path previous/Cadence-Setup.exe)
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cadence-installer-unsigned
+          name: terso-installer-unsigned
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: ignore
           retention-days: 14

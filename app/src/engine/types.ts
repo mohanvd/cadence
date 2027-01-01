@@ -97,6 +97,18 @@ export interface ProbeResult {
    * same film do not convert to the same thing.
    */
   audioFallbacks: Record<string, string>;
+  /**
+   * Whether each audio track can be copied, by stream index. `copyAudio` above
+   * is the answer for the first track; another track in the same film can hold
+   * a codec with a different answer.
+   */
+  audioCopies: Record<string, boolean>;
+  /**
+   * FFmpeg looked and could make nothing of the file. Said only of a file on
+   * disk, and only when FFmpeg was there to look: a link that leads nowhere and
+   * a broken install fail the same way, and neither is a damaged file.
+   */
+  unreadable?: boolean;
 }
 
 export interface EngineState {

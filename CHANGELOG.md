@@ -1,11 +1,115 @@
 # Changelog
 
-All notable changes to Cadence are recorded here.
+All notable changes to Terso are recorded here. It was called Cadence up to
+0.10.2, and the entries for those versions keep the name.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.11.0] - 2027-01-01
+
+### Changed
+
+- **Cadence is now Terso**, ترسو in Arabic. It updates in place: the library,
+  playlists, positions, bookmarks, settings and file types are all where they
+  were, and a Cadence shortcut on the desktop or in the Start menu becomes a
+  Terso one.
+- **A new look.** Black, grey and bone, with the interface in Windows' own
+  typeface and titles in Alexandria, which also draws Arabic. The mark, the
+  icon and the icons in the window are redrawn to match.
+- Bone is the new default accent. The other accents, Ember included, and the
+  three backgrounds are still in Settings, and a saved choice is kept.
+- **A new frame.** Everything in the library is down the left, and what is
+  playing is along the bottom, whichever page is open. A narrow window keeps the
+  icons and loses the words. Music no longer takes over the window to play.
+- **Home shows what to go on with.** The most recent unfinished thing is large,
+  with three beside it: a film, the next episode, the next lesson. Under them are
+  what was added this week and the albums played lately. Time left is counted at
+  the speed you play at.
+- **Films, Series and Courses have pages of their own.** Episodes are told from
+  films by their names, in Arabic too. What a folder holds is worked out from its
+  contents, and its menu in the sidebar changes it.
+- **Music has a page for albums, artists, songs and playlists**, and an album says
+  how it is stored: "FLAC 24-bit 96 kHz". Lists show how often each song has been
+  played, counted once half of it has been heard.
+- **What plays next is beside the page**, with what you added yourself kept apart
+  from the rest of the album. Drag it, or move it with Alt and the arrow keys.
+- **A song's position is drawn as its own waveform**, measured in the background
+  the first time it plays.
+- **Colour from what is playing.** The bars, the album and the queue take a colour
+  from the sleeve. A switch in Settings, beside the accents, turns it off.
+- Only a track of 15 minutes or more offers to go back to where it was left.
+- **The window buttons are Windows' own** in size, icon and colour, and resting
+  on maximise offers Snap Layouts.
+- Opening Settings over a film pauses it, and closing Settings carries on.
+- **Ctrl+K searches everything**, over whatever is open: films, episodes, songs,
+  albums, lessons, playlists and commands, best first. Spelling does not have to
+  match, so اخر finds آخر. Paste a link into it to play the link.
+- **A mini player, on Ctrl+M.** The window shrinks to the picture, or to the song
+  and its sleeve, and stays above the others until you bring it back. It is the
+  same player, so nothing stops on the way.
+- **Settings are drawn like the rest of the app**, with the sections along the
+  top in a narrow window. The arrow keys move between choices, and the keys that
+  never change are listed with the others.
+- **The film player is laid out afresh.** The title says what the picture is and
+  how it is really being played, "1920 × 1080, H.264, played as is". The line is
+  split at the film's chapters. Subtitles and audio share one panel, and the
+  subtitle moves clear of it. Subtitles are drawn in Alexandria with no box
+  behind them, unless you had chosen a look of your own.
+- **Lessons have a player of their own.** The picture sits beside your notes and
+  the rest of the course. Type to add a note at that moment, and playback does not
+  stop. Speed is one click, and each course keeps its own.
+- A part of a lesson can be looped.
+- Subtitles dropped on the window go to the film that is open.
+- **Subtitle files beside a film are found.** Those that start with the film's
+  name, like `Film.ar.srt`, are listed by language under Subtitles and audio.
+  None is switched on until you choose it.
+- **One queue.** A folder and a list chosen in the library now play through the
+  same queue, so next, previous, shuffle and repeat always mean the same thing.
+- Bookmarks are copied to the clipboard as text. The Markdown export has gone.
+
+### Fixed
+
+- **Films with 5.1 sound in AC-3 or DTS play.** The sound was converted to an
+  arrangement of speakers the player refuses, so the film did not start.
+- **One faulty film no longer has every later one converted.** H.264 is never
+  again remembered as something this computer cannot play.
+- A second sound track can be chosen in a file that plays without FFmpeg.
+- **A file that is renamed or moved keeps its place and its bookmarks.** Terso
+  knows it again by its contents. A copy starts fresh, and a file on a drive that
+  is unplugged keeps what it had.
+- **Opening the installer goes straight to the player**, with no questions on the
+  way. It was meant to, but the usual wizard still appeared.
+- A file opened from a command line by a relative path is found, whether or not
+  Terso is already running.
+- **A file opened while Terso is still starting is no longer lost.** Terso came up
+  on Home and the film had to be opened again. Of several opened at once, the
+  last one plays.
+- **A damaged file says so.** One that is damaged or was never finished used to be
+  described as a format that cannot be played.
+- Opening a panel in the player closes the one already open. Speed used to open
+  over Subtitles and audio.
+- A paused film stays paused when it has to be opened again another way.
+- **Going back in a damaged film, or playing it again, no longer ends it.** If it
+  had already stopped early once, stopping early again further back was taken for
+  the end.
+- A sound track that is not in the file is never asked for. The first one plays.
+- Space presses the button that was reached with Tab, where it used to play or
+  pause whatever had the focus.
+- **Two files with the same name no longer share a position or bookmarks.** Both
+  are kept by the whole path. What older versions saved is taken over the first
+  time a file of that name is opened, and the old copy is left where it was.
+
+### Security
+
+- **The window runs only what Terso shipped with it.** It can load pictures and
+  sound from this computer, play a link you paste, and look up album covers when
+  you have turned that on. Any other script, or a connection to anywhere else, is
+  refused.
+- Tauri and the libraries under it are up to date, which closes 18 known
+  vulnerabilities, some of them in what the updater uses to download and unpack.
 
 ## [0.10.2] - 2026-11-24
 
@@ -927,7 +1031,8 @@ Choices made before this version are carried over the first time it runs.
   installed program, which is no longer a problem worth solving.
 - A router, for an application with one screen.
 
-[Unreleased]: https://github.com/mohanvd/cadence/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/mohanvd/terso/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mohanvd/terso/releases/tag/v0.11.0
 [0.10.2]: https://github.com/mohanvd/cadence/releases/tag/v0.10.2
 [0.10.1]: https://github.com/mohanvd/cadence/releases/tag/v0.10.1
 [0.10.0]: https://github.com/mohanvd/cadence/releases/tag/v0.10.0

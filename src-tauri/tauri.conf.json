@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Cadence",
+  "productName": "Terso",
+  "mainBinaryName": "cadence",
   "version": "../package.json",
   "identifier": "dev.auva.cadence",
   "build": {
@@ -13,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Cadence",
+        "title": "Terso",
         "width": 1280,
         "height": 760,
         "minWidth": 640,
@@ -22,13 +23,25 @@
         "center": true,
         "decorations": false,
         "theme": "Dark",
-        "backgroundColor": "#0B0A09",
+        "backgroundColor": "#0E0F11",
         "dragDropEnabled": true,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,MediaSessionService"
       }
     ],
     "security": {
-      "csp": null,
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
+        "worker-src": "'self'",
+        "style-src": "'self'",
+        "font-src": "'self'",
+        "img-src": "'self' data: http://127.0.0.1:* http://asset.localhost",
+        "media-src": "blob: http: https:",
+        "connect-src": "http://ipc.localhost http://asset.localhost http://127.0.0.1:* https://musicbrainz.org https://coverartarchive.org https://archive.org https://*.archive.org https://itunes.apple.com",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'"
+      },
       "assetProtocol": {
         "enable": true,
         "scope": ["**"]
@@ -40,11 +53,11 @@
     "targets": ["nsis"],
     "resources": ["ffmpeg/*"],
     "createUpdaterArtifacts": true,
-    "publisher": "Auva",
+    "publisher": "Mohanad Tarek",
     "copyright": "Copyright © 2026 Mohanad Tarek",
     "category": "Video",
     "shortDescription": "Everything plays. A keyboard-first media player.",
-    "longDescription": "Cadence is a keyboard-first media player for Windows. It carries its own decoder, so the files other players hand back play here, and it keeps your music library in the same quiet window.",
+    "longDescription": "Terso is a keyboard-first media player for Windows. It carries its own decoder, so the files other players hand back play here, and it keeps your music library in the same quiet window.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -112,7 +125,8 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://cadence.auva.dev/latest.json"
+        "https://terso.mohanadtarek.com/latest.json",
+        "https://github.com/mohanvd/terso/releases/latest/download/latest.json"
       ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhFNjEwNTU5NjVEM0U2NkYKUldSdjV0TmxXUVZoamh2QjhKOGRKYVUyMHBaTFFaSCtaeThmVkp3Tm44QWJTUHNBTXQzZ0grMTMK"
     }

@@ -18,7 +18,7 @@ import type { PictureCue, PictureTrack, SubtitleScript, SubtitleStyle } from '@/
  * The browser will do this itself, and this exists because of what it will not
  * do while doing it. Native cues are painted inside the video element by the
  * engine, reachable only through `::cue`, which accepts a short list of text
- * properties and no position at all. Three things Cadence wants are on the
+ * properties and no position at all. Three things Terso wants are on the
  * other side of that line: text that steps up out of the way when the control
  * bar appears rather than sitting behind it, one backdrop behind a whole line
  * instead of a separate box behind every fragment the cue happens to be split
@@ -40,6 +40,7 @@ export function SubtitleOverlay({
   style,
   visible,
   lifted,
+  aside,
   video,
   offset,
 }: {
@@ -53,6 +54,8 @@ export function SubtitleOverlay({
   visible: boolean;
   /** True while the control bar is on screen, which the text steps above. */
   lifted: boolean;
+  /** True while the subtitle panel is open at the right, which the text moves clear of. */
+  aside: boolean;
   /** The element being played, for a clock the pictures can be timed against. */
   video: HTMLVideoElement | null;
   /** Seconds the viewer has nudged the cues by. */
@@ -98,9 +101,10 @@ export function SubtitleOverlay({
            control bar would be worse than one the bar covered: the bar is
            there because the viewer just asked for it. */
         'pointer-events-none absolute inset-x-0 z-[15] flex flex-col items-center gap-1 px-[8%]',
-        'transition-[bottom] duration-200 ease-[var(--ease-out-quint)]',
+        'transition-[bottom,right] duration-200 ease-[var(--ease-out-quint)]',
         // Clear of the control bar when it is up, low in frame when it is not.
-        lifted ? 'bottom-[calc(var(--control-height,104px)+2vh)]' : 'bottom-[6%]',
+        lifted ? 'bottom-[calc(var(--control-height,86px)+36px)]' : 'bottom-[6%]',
+        aside && 'right-[392px] left-6 px-0',
       )}
     >
       {cues.map((cue, index) => (
@@ -120,7 +124,7 @@ export function SubtitleOverlay({
  * what a karaoke line is written in.
  *
  * None of that survives a conversion to WebVTT, which has no position and no
- * colours, so Cadence used to keep the sentences and quietly lose the rest,
+ * colours, so Terso used to keep the sentences and quietly lose the rest,
  * a sign painted on a wall arrived as a caption underneath the picture with no
  * indication of what it was labelling.
  *
@@ -383,7 +387,9 @@ function Line({ cue, style }: { cue: VTTCue; style: SubtitleStyle }) {
     <span
       ref={ref}
       dir="auto"
-      className="max-w-full rounded-[4px] px-2 py-0.5 text-center leading-snug font-medium whitespace-pre-wrap"
+      // Each line of a cue finds its own direction, or an Arabic line under an
+      // English one would have its full stop at the wrong end.
+      className="max-w-full rounded-[4px] px-2 py-0.5 text-center leading-normal font-medium whitespace-pre-wrap [unicode-bidi:plaintext]"
       style={{
         fontFamily: FAMILIES[style.family],
         // Against the player's own base rather than a raw pixel count, so the
@@ -398,6 +404,7 @@ function Line({ cue, style }: { cue: VTTCue; style: SubtitleStyle }) {
 }
 
 const FAMILIES: Record<string, string> = {
+  brand: 'var(--cd-font-display)',
   sans: 'Inter, system-ui, sans-serif',
   serif: 'Georgia, "Times New Roman", serif',
   mono: '"JetBrains Mono", Consolas, monospace',
@@ -415,7 +422,7 @@ const FAMILIES: Record<string, string> = {
  */
 const EDGES: Record<string, string | undefined> = {
   none: undefined,
-  shadow: '0 2px 4px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.7)',
+  shadow: '0 0 6px rgba(0,0,0,0.95), 0 2px 3px rgba(0,0,0,0.9)',
   outline:
     '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px rgba(0,0,0,0.8)',
   raised: '1px 1px 0 rgba(255,255,255,0.35), 2px 2px 3px rgba(0,0,0,0.95)',

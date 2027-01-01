@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { MAX_BOOST } from '@/engine/audioChain';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
 import { Mark } from '@/components/ui/mark';
@@ -14,13 +15,14 @@ import {
 } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useDiscordStore } from '@/store/discordStore';
-import { discordStatus } from '@/lib/desktop';
+import { discordStatus, openSite } from '@/desktop';
 import { cn } from '@/lib/utils';
 import { useViewStore } from '@/store/viewStore';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
 import type { MusicModeApi } from '@/features/playback/useMusicMode';
 import type { VideoFitApi } from '@/features/playback/useVideoFit';
-import { useAudioProcessing } from '@/store/playerStore';
+import { useAudioProcessing, usePlayerActions } from '@/store/playerStore';
+import { BookmarkList } from './BookmarkList';
 import {
   ACCENTS,
   DENSITIES,
@@ -29,7 +31,7 @@ import {
   useAppearanceStore,
 } from '@/store/appearanceStore';
 
-type Panel = 'root' | 'video' | 'audio' | 'timer' | 'zoom' | 'appearance' | 'discord';
+type Panel = 'root' | 'bookmarks' | 'video' | 'audio' | 'boost' | 'timer' | 'zoom' | 'appearance' | 'discord';
 
 /**
  * The settings popover.
@@ -56,13 +58,25 @@ export interface SettingsMenuProps {
    * menu rather than one row in a list of picture controls.
    */
   music: boolean;
+  /** A lecture has its bookmarks beside it, as notes. */
+  lecture?: boolean;
+  className?: string;
 }
 
-export function SettingsMenu({ features, ambient, musicMode, fit, music }: SettingsMenuProps) {
+export function SettingsMenu({
+  features,
+  ambient,
+  musicMode,
+  fit,
+  music,
+  lecture = false,
+  className,
+}: SettingsMenuProps) {
   const { open, onOpenChange } = useExclusiveMenu('settings');
   const [panel, setPanel] = React.useState<Panel>('root');
   const discord = useDiscordStore();
-  const { canProcessAudio } = useAudioProcessing();
+  const { canProcessAudio, boost } = useAudioProcessing();
+  const { setBoost } = usePlayerActions();
 
   // Always reopen at the top level; resuming in a nested panel is disorienting.
   React.useEffect(() => {
@@ -85,7 +99,7 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
     <Popover open={open} onOpenChange={onOpenChange}>
       <Tooltip label="Settings">
         <PopoverTrigger asChild>
-          <Button variant="chrome" size="icon" aria-label="Settings">
+          <Button variant="chrome" size="icon" aria-label="Settings" className={className}>
             <Icon name="settings" />
           </Button>
         </PopoverTrigger>
@@ -94,6 +108,14 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
       <PopoverContent className="w-72">
         {panel === 'root' && (
           <>
+            {!lecture && (
+              <MenuItem
+                onSelect={() => setPanel('bookmarks')}
+                trailing={<span>{features.bookmarks.bookmarks.length || ''}</span>}
+              >
+                Bookmarks
+              </MenuItem>
+            )}
             {!music && (
               <MenuItem
                 onSelect={() => setPanel('video')}
@@ -118,6 +140,14 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
             >
               Equalizer
             </MenuItem>
+            {canProcessAudio && (
+              <MenuItem
+                onSelect={() => setPanel('boost')}
+                trailing={<span>{boost > 1 ? `${Math.round(boost * 100)}%` : 'Off'}</span>}
+              >
+                Volume boost
+              </MenuItem>
+            )}
             {!music && (
               <MenuItem
                 onSelect={() => setPanel('zoom')}
@@ -194,7 +224,7 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
             <MenuItem
               onSelect={() => {
                 onOpenChange(false);
-                useViewStore.getState().go({ settings: true });
+                useViewStore.getState().setSettings(true);
               }}
               trailing={<span>Ctrl+,</span>}
             >
@@ -202,6 +232,30 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
             </MenuItem>
 
           </>
+        )}
+
+        {panel === 'bookmarks' && (
+          <PanelFrame title="Bookmarks" onBack={() => setPanel('root')}>
+            <BookmarkList features={features} />
+          </PanelFrame>
+        )}
+
+        {panel === 'boost' && (
+          <PanelFrame title="Volume boost" onBack={() => setPanel('root')}>
+            <div className="px-2.5 pb-1 text-[12px] leading-relaxed text-fg-subtle">
+              Raises the top of the volume, without distorting. Quiet recordings
+              gain the most.
+            </div>
+            <MenuSlider
+              label="Maximum"
+              value={Math.round(boost * 100)}
+              min={100}
+              max={MAX_BOOST * 100}
+              step={10}
+              format={(v) => (v === 100 ? 'Off' : `${v}%`)}
+              onChange={(v) => setBoost(v / 100)}
+            />
+          </PanelFrame>
         )}
 
         {panel === 'video' && (
@@ -267,9 +321,8 @@ export function SettingsMenu({ features, ambient, musicMode, fit, music }: Setti
           <PanelFrame title="Equalizer" onBack={() => setPanel('root')}>
             {!canProcessAudio && (
               <div className="px-2.5 py-2 text-[12px] leading-relaxed text-fg-subtle">
-                A video played straight from a link cannot be equalised. Reading
-                its audio back out is what its origin forbids, and the browser
-                answers by going silent rather than by refusing.
+                A video played straight from a link cannot be equalised. The
+                site it comes from does not let its sound be changed.
               </div>
             )}
             {canProcessAudio && !equalizer.isEnabled && (
@@ -477,30 +530,28 @@ function PanelFrame({
   );
 }
 
-/** What Cadence is built on, and the terms each part comes under. */
+/** What Terso is built on, and the terms each part comes under. */
 const COMPONENTS = [
   { name: 'FFmpeg', licence: 'LGPL-3.0' },
   { name: 'libass (JASSUB)', licence: 'LGPL-2.1' },
   { name: 'Tauri', licence: 'MIT, Apache-2.0' },
-  { name: 'Inter, Schibsted Grotesk', licence: 'OFL-1.1' },
+  { name: 'Inter, Alexandria', licence: 'OFL-1.1' },
 ];
 
 /**
- * Which Cadence this is, who made it, and what it is made of.
+ * Which Terso this is, who made it, and what it is made of.
  *
  * The version is the first thing a bug report asks for, so it can be copied
  * rather than retyped. The components are listed because two of them are
  * LGPL, and somebody using a program built on them is owed being told so where
- * they can see it, not only in a text file beside the DLLs. The addresses are
- * text rather than links: this window cannot open a browser, and a link that
- * does nothing when pressed is worse than an address that can be read.
+ * they can see it, not only in a text file beside the DLLs.
  */
 export function AboutPanel() {
   const [copied, setCopied] = React.useState(false);
 
   const copyVersion = React.useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(`Cadence ${__APP_VERSION__}`);
+      await navigator.clipboard.writeText(`Terso ${__APP_VERSION__}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -511,11 +562,11 @@ export function AboutPanel() {
   return (
     <div className="px-2.5 pb-2">
       <div className="flex items-center gap-3 py-2">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] border border-line bg-surface-2 shadow-[var(--cd-sheen-strong)]">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] border border-line bg-surface-2">
           <Mark size={30} cut="full" />
         </span>
         <div className="min-w-0">
-          <p className="font-display text-[15px] font-bold tracking-[-0.02em] text-fg">Cadence</p>
+          <p className="text-[15px] font-semibold text-fg">Terso</p>
           <p className="text-[12px] text-fg-muted">Everything plays.</p>
         </div>
       </div>
@@ -528,15 +579,20 @@ export function AboutPanel() {
       </MenuItem>
 
       <p className="mt-2 text-[12px] leading-relaxed text-fg-subtle">
-        Made by Mohanad Tarek, part of Auva. Free to use on every machine you
-        own. Updates arrive on their own and apply the next time you restart.
+        Made by Mohanad Tarek. Free to use on every machine you own. Updates
+        arrive on their own and apply the next time you restart.
       </p>
-      <p className="mt-2 text-[12px] text-fg-muted">cadence.auva.dev</p>
-      <p className="text-[12px] text-fg-muted">github.com/mohanvd/cadence</p>
+      <button
+        type="button"
+        onClick={() => void openSite()}
+        className="mt-2 rounded-[4px] text-[12px] text-fg underline decoration-line-strong underline-offset-4 hover:decoration-current"
+      >
+        terso.mohanadtarek.com
+      </button>
 
       <MenuSeparator />
 
-      <p className="pt-1 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">
+      <p className="pt-1 pb-1.5 font-semibold text-fg">
         Built on
       </p>
       <ul className="space-y-1">
@@ -551,7 +607,7 @@ export function AboutPanel() {
         ))}
       </ul>
       <p className="mt-2 text-[11.5px] leading-relaxed text-fg-subtle">
-        FFmpeg is installed as separate libraries beside Cadence, with its
+        FFmpeg is installed as separate libraries beside Terso, with its
         licence, and can be replaced with a build of your own. Its source is
         at ffmpeg.org.
       </p>

@@ -10,6 +10,7 @@
 //! both things that can block, and the caller is the code that reports playback
 //! position. It must never wait on any of this.
 
+use crate::files::SITE;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -29,8 +30,6 @@ const APPLICATION: &str = "1542103686669672548";
 /// serves the picture, and a key it does not recognise draws nothing and
 /// reports no error.
 const ARTWORK: &str = "cadence";
-
-const SITE: &str = "https://cadence.auva.dev";
 
 /// Discord discards activity updates sent faster than roughly one every four
 /// seconds. Sending more often does not update sooner, it updates less.
@@ -251,7 +250,7 @@ fn card(playing: &Snapshot, settings: &Settings) -> Card {
     let (start, end) = (Some(start), end);
 
     if hover.is_empty() {
-        hover = "Cadence".to_owned();
+        hover = "Terso".to_owned();
     }
 
     Card {
@@ -277,14 +276,14 @@ fn build(card: &Card) -> Activity<'_> {
     if cover {
         // The logo steps aside for the record and comes back as the badge,
         // which is the only work it still has: saying which player this is.
-        assets = assets.small_image(ARTWORK).small_text("Cadence");
+        assets = assets.small_image(ARTWORK).small_text("Terso");
     }
 
     let mut activity = Activity::new()
         .activity_type(activity_type(card.kind))
         .details(&card.details)
         .assets(assets)
-        .buttons(vec![Button::new("Get Cadence", SITE)]);
+        .buttons(vec![Button::new("Get Terso", SITE)]);
 
     if !card.state.is_empty() {
         activity = activity.state(&card.state);
@@ -467,7 +466,7 @@ mod tests {
         anonymous.subtitle = String::new();
         let card = card(&anonymous, &Settings::default());
         assert_eq!(card.state, "Ascent");
-        assert_eq!(card.hover, "Cadence");
+        assert_eq!(card.hover, "Terso");
     }
 
     /// The bar is drawn from the timestamps, so they have to describe a track

@@ -31,6 +31,7 @@ export interface DialogProps {
   onCancel: () => void;
   /** A field, when the question needs an answer rather than a yes. */
   children?: React.ReactNode;
+  className?: string;
 }
 
 export function Dialog({
@@ -42,6 +43,7 @@ export function Dialog({
   onConfirm,
   onCancel,
   children,
+  className,
 }: DialogProps) {
   const container = usePortalContainer() ?? document.body;
 
@@ -75,6 +77,7 @@ export function Dialog({
         className={cn(
           'w-[26rem] max-w-full rounded-[var(--radius-panel)] border border-line bg-surface-1 p-6',
           'shadow-[var(--shadow-panel)] animate-in fade-in-0 zoom-in-95 duration-150',
+          className,
         )}
       >
         <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-fg">{title}</h2>

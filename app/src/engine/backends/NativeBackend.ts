@@ -1,5 +1,5 @@
-import { toPlayableUrl } from '@/lib/desktop';
-import { BaseBackend } from '../BaseBackend';
+import { toPlayableUrl } from '@/desktop';
+import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
 import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../types';
@@ -28,6 +28,8 @@ export class NativeBackend extends BaseBackend {
    * track in a codec called "native".
    */
   private readonly probed: readonly MediaTrack[];
+  /** FFmpeg could not read the file either, so it is not about the format. */
+  private readonly unreadable: boolean;
 
   /** The speed asked for, re-applied whenever the element could have lost it. */
   private rate = 1;
@@ -50,6 +52,7 @@ export class NativeBackend extends BaseBackend {
   constructor(probe?: ProbeResult) {
     super();
     this.probed = probe?.tracks ?? [];
+    this.unreadable = probe?.unreadable ?? false;
   }
 
   protected onAttach(container: HTMLElement): void {
@@ -129,7 +132,9 @@ export class NativeBackend extends BaseBackend {
         code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || code === MediaError.MEDIA_ERR_DECODE;
       this.fail(
         code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-          ? 'This file uses a format the browser cannot play.'
+          ? this.unreadable
+            ? 'This file is damaged or incomplete.'
+            : CANNOT_PLAY
           : (video.error?.message ?? 'Playback failed.'),
         true,
         video.error,

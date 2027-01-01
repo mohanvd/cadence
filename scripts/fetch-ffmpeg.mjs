@@ -1,5 +1,5 @@
 /**
- * Download the FFmpeg build Cadence ships and place it in `src-tauri/ffmpeg/`.
+ * Download the FFmpeg build Terso ships and place it in `src-tauri/ffmpeg/`.
  *
  * The binaries are deliberately not committed. They are ~75MB, they are not
  * ours, and a repository that carries its own copy of somebody else's compiler
@@ -7,9 +7,9 @@
  * release instead, and the bundler picks the result up as a resource.
  *
  * The LGPL build, not the GPL one, and now the whole licensing position rests
- * on that choice: Cadence itself is proprietary, and a GPL FFmpeg beside a
+ * on that choice: Terso itself is proprietary, and a GPL FFmpeg beside a
  * proprietary program is a licence problem where an LGPL one is not. What the
- * LGPL build gives up is the GPL-only encoders, chiefly x264: nothing Cadence
+ * LGPL build gives up is the GPL-only encoders, chiefly x264: nothing Terso
  * needs, since the encoders it does reach for are the ones on the graphics
  * card. Do not switch this to a GPL build to gain one.
  *
@@ -116,7 +116,7 @@ async function main() {
      accident, and not at all for somebody who only has the installer, so the
      text has to travel with the install itself. `resources` already globs this
      directory, so a file dropped here is a file that lands beside the
-     libraries on every machine Cadence is installed on.
+     libraries on every machine Terso is installed on.
 
      Absence is fatal rather than skippable: an FFmpeg shipped with no licence
      beside it is the exact thing this step exists to prevent, and a warning
@@ -129,7 +129,7 @@ async function main() {
   }
   for (const name of notices) {
     // Prefixed, because on an installed machine this file sits in a directory
-    // next to Cadence's own and needs to say whose terms it states.
+    // next to Terso's own and needs to say whose terms it states.
     await rename(join(extracted, name), join(target, `FFmpeg-${name}`));
     kept += 1;
   }

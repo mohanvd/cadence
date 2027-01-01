@@ -18,7 +18,6 @@ import { usePortalContainer } from './portal-container';
 
 export const ContextMenu = ContextMenuPrimitive.Root;
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
-export const ContextMenuGroup = ContextMenuPrimitive.Group;
 export const ContextMenuSub = ContextMenuPrimitive.Sub;
 export const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup;
 
@@ -129,7 +128,7 @@ export const ContextMenuRadioItem = React.forwardRef<
   <ContextMenuPrimitive.RadioItem ref={ref} className={cn(row, className)} {...props}>
     <span className="absolute left-2 flex size-4 items-center justify-center">
       <ContextMenuPrimitive.ItemIndicator>
-        <span className="size-1.5 rounded-full bg-accent" />
+        <span className="block size-1.5 rounded-full bg-accent" />
       </ContextMenuPrimitive.ItemIndicator>
     </span>
     <span className="flex-1 truncate">{children}</span>
@@ -139,13 +138,18 @@ ContextMenuRadioItem.displayName = ContextMenuPrimitive.RadioItem.displayName;
 
 export const ContextMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & { icon?: IconName }
+>(({ className, children, icon, ...props }, ref) => (
   <ContextMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(row, 'data-[state=open]:bg-surface-3 data-[state=open]:text-fg', className)}
     {...props}
   >
+    {icon && (
+      <span className="absolute left-2 flex size-4 items-center justify-center text-fg-subtle">
+        <Icon name={icon} size={14} />
+      </span>
+    )}
     <span className="flex-1 truncate">{children}</span>
     <Icon name="submenu" size={14} className="ml-auto text-fg-subtle" />
   </ContextMenuPrimitive.SubTrigger>

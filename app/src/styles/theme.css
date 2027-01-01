@@ -1,32 +1,14 @@
 /**
- * Design tokens for the rebuilt UI.
- *
- * Colours are authored in OKLCH so that lightness steps are perceptually even:
- * the surface ramp below actually *looks* evenly spaced, which sRGB hex values
- * do not manage. A player is viewed in the dark against bright video, so the
- * chrome is intentionally low-chroma and dim; the only saturated colour in the
- * system is the accent, reserved for the playhead and active states.
+ * The one stylesheet: the brand's tokens, the names Tailwind knows them by, and
+ * the few rules that are not about one component.
  */
-
-/* Cascade order, lowest priority first.
- *
- * The legacy stylesheet is otherwise unlayered, and unlayered CSS outranks
- * every layered rule regardless of source order, and its `* { padding: 0 }` reset
- * was silently cancelling the spacing utilities in the new components.
- *
- * `legacy` sits *above* `base` so it still overrides Tailwind's preflight the
- * way the old screens were written to expect, but *below* `utilities` so the
- * new components win. Both systems coexist until the old screens migrate. */
-@layer theme, base, legacy, components, utilities;
 
 @import 'tailwindcss';
 @import 'tw-animate-css';
-/* The brand's tokens, copied in from brand/tokens/tokens.css by `npm run brand`.
-   Everything below names them rather than repeating their values. */
+@import './fonts.css' layer(base);
+/* Copied in from brand/tokens/tokens.css by `npm run brand`. Everything below
+   names these and repeats none of their values. */
 @import './brand-tokens.css' layer(base);
-/* The faces, the tokens and the older screens' styling, kept separable from
-   the Tailwind above rather than folded into it. See tokens.css. */
-@import './tokens.css' layer(legacy);
 
 @theme {
   --font-sans: var(--cd-font-text);
@@ -34,32 +16,41 @@
   --font-mono: var(--cd-font-mono);
 
   /* Surface ramp: the ground through to the raised menu surface. These are the
-     defaults; the appearance store rewrites them at runtime for the other two
-     themes, at the same warm hue. */
+     defaults; the appearance store rewrites the roles behind them for the
+     other two backgrounds. */
   --color-base: var(--cd-bg);
   --color-surface-1: var(--cd-surface-1);
   --color-surface-2: var(--cd-surface-2);
   --color-surface-3: var(--cd-surface-3);
 
+  --color-transport: var(--cd-transport);
+  --color-hover: var(--cd-hover);
+  --color-selected: var(--cd-selected);
+
   --color-line: var(--cd-line);
   --color-line-strong: var(--cd-line-strong);
 
   --color-fg: var(--cd-text);
+  --color-fg-soft: var(--cd-ink-300);
   --color-fg-muted: var(--cd-text-muted);
   --color-fg-subtle: var(--cd-text-subtle);
 
-  /* The single saturated hue: playhead, active toggles, focus rings, and the
-     one primary action on a screen. Ember unless the viewer picks another. */
+  /* Playhead, active toggles, focus rings, and the one primary action on a
+     screen. Bone unless the viewer picks another. */
   --color-accent: var(--cd-accent);
   --color-accent-hover: var(--cd-accent-hover);
   --color-accent-fg: var(--cd-accent-ink);
+
+  --color-live: var(--cd-live);
+  --color-live-ground: var(--cd-live-ground);
+  --color-live-panel: var(--cd-live-panel);
 
   --color-danger: var(--cd-danger);
   --color-warning: var(--cd-warning);
   --color-success: var(--cd-success);
 
   --radius-control: var(--cd-radius-md);
-  --radius-panel: 0.875rem;
+  --radius-panel: var(--cd-radius-lg);
 
   /* Player chrome sits over video, so its shadows must read on any content. */
   --shadow-panel: 0 16px 48px -12px oklch(0 0 0 / 0.75);
@@ -70,15 +61,24 @@
 
 @layer base {
   :root {
+    /* Windows draws its own parts, scrollbars and pickers, to match. */
+    color-scheme: dark;
+
     /* Overwritten by the appearance store. Declared here so the control bar
        has a sane value on the very first paint, before any script runs. */
     --control-scale: 1;
+
+    /* Everything that lies between the window and the player's controls is this
+       colour, and nothing else. An engine that draws underneath the page needs
+       only this to be `transparent`. Black, because a film letterboxed on grey
+       has a grey frame around it. */
+    --picture-ground: #000;
 
     /* Subtitle text at 100%, which the viewer's size setting is a multiple of.
        Tied to the height of the window rather than fixed, because the same
        line is read from a desk and from a sofa: a size that is comfortable in
        a small window is a caption card full-screen. */
-    --subtitle-base: clamp(15px, 2.6vh, 42px);
+    --subtitle-base: clamp(17px, 3.7vh, 60px);
   }
 
   * {
@@ -89,21 +89,24 @@
   body,
   #root {
     height: 100%;
+    /* A window, not a page: it is what is in it that scrolls. */
+    overflow: hidden;
     background-color: var(--color-base);
     color: var(--color-fg);
   }
 
   body {
     font-family: var(--font-sans);
+    font-size: var(--cd-text-sm);
+    line-height: var(--cd-leading-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* Tabular figures keep timecodes from shifting width as they count up. */
     font-variant-numeric: tabular-nums;
   }
 
-  /* But not in display type. Schibsted Grotesk's tabular set widens the
-     comma, the colon and the full stop to the width of a figure, which in a
-     heading reads as a space typed before each of them. */
+  /* But not in headings, which do not count: a tabular 1 in a title reads as
+     a gap on either side of it. */
   h1,
   h2,
   h3 {
@@ -115,6 +118,13 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+
+  /* Subtitles the browser draws itself, for the few files that have them. */
+  video::cue {
+    background: rgb(0 0 0 / 0.75);
+    color: #fff;
+    font-family: var(--font-sans);
   }
 
   ::selection {
@@ -137,7 +147,37 @@
   }
 }
 
+@keyframes playing-bar {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.4);
+  }
+}
+
 @layer utilities {
+  .playing-bars > * {
+    transform-origin: bottom;
+    animation: playing-bar 900ms ease-in-out infinite;
+  }
+  .playing-bars > :nth-child(2) {
+    animation-duration: 700ms;
+  }
+  .playing-bars > :nth-child(3) {
+    animation-duration: 1100ms;
+  }
+  .playing-bars[data-still] > *,
+  :root[data-motion='reduce'] .playing-bars > * {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='full']) .playing-bars > * {
+      animation: none;
+    }
+  }
+
   /* Scrollbars styled to disappear into the surface they sit on. */
   .scroll-slim {
     scrollbar-width: thin;
@@ -158,20 +198,10 @@
   /* Gradient scrim behind the control bar so white text stays legible over a
      bright frame without dimming the whole video. */
   .scrim-bottom {
-    background: linear-gradient(
-      to top,
-      oklch(0 0 0 / 0.85) 0%,
-      oklch(0 0 0 / 0.55) 40%,
-      oklch(0 0 0 / 0) 100%
-    );
+    background: linear-gradient(to top, rgb(0 0 0 / 0.8), transparent);
   }
   .scrim-top {
-    background: linear-gradient(
-      to bottom,
-      oklch(0 0 0 / 0.75) 0%,
-      oklch(0 0 0 / 0.35) 55%,
-      oklch(0 0 0 / 0) 100%
-    );
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.66), transparent);
   }
 
   /* Motion follows Windows unless Settings says otherwise: `data-motion` on the
@@ -193,4 +223,12 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* The four layers behind a film: see `--picture-ground`. */
+html:has(.player-overlay:not([hidden])),
+html:has(.player-overlay:not([hidden])) :is(body, #root),
+.app:has(.player-overlay:not([hidden])),
+.player-overlay {
+  background: var(--picture-ground);
 }

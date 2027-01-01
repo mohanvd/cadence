@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Cadence does not work the way it should.
+description: Something in Terso does not work the way it should.
 labels: ['bug']
 body:
   - type: textarea
@@ -13,7 +13,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Cadence version
+      label: Terso version
       description: Printed at the bottom of the home screen.
       placeholder: '0.8.3'
     validations:

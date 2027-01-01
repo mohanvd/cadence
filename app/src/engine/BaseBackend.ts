@@ -23,6 +23,13 @@ const INITIAL_STATE: EngineState = {
 };
 
 /**
+ * What the viewer is told when nothing here will decode a file. What the webview
+ * said about it goes with the error as its cause: the viewer opened a file in a
+ * player, and has no browser to think about.
+ */
+export const CANNOT_PLAY = 'This file is in a format Terso cannot play.';
+
+/**
  * Shared event emitter and state bookkeeping for every backend.
  *
  * State updates are coalesced: `statechange` fires at most once per animation

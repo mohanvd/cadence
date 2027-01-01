@@ -2,64 +2,45 @@
    not this one: this one is overwritten. */
 
 /**
- * Cadence design tokens.
+ * Terso design tokens.
  *
  * The one place a colour, a size, a duration or a typeface is written down.
- * `npm run brand` copies this file, unchanged, into the player and the site,
- * which each carry their own copy because neither is allowed to read a file
- * out of the other's directory (see the README). The copies are generated, so
- * they cannot drift: edit this file, run the script, commit both.
+ * `npm run brand` copies this file into the player, never the other way round.
+ * The website keeps its older copy until it is redone.
  *
- * Two tiers. Primitives say what a value is (`--cd-ink-800`, `--cd-ember-500`)
- * and are never used by a component directly. Roles say what a value is for
- * (`--cd-surface-2`, `--cd-text-muted`) and are the only thing components
- * read. A redesign changes which primitive a role points at; nothing that
- * draws needs to know.
+ * Two tiers. Primitives say what a value is (`--cd-ink-800`, `--cd-bone`) and
+ * are never used by a component directly. Roles say what a value is for
+ * (`--cd-surface-2`, `--cd-text-muted`) and are the only thing components read.
  *
- * Colour is authored in OKLCH, where equal steps in lightness look like equal
- * steps, so the ramp below reads as even rather than bunching up in the dark
- * end the way an sRGB ramp does. Every value is inside sRGB, so nothing is
- * clipped on an ordinary display. The hex beside each is what the icons, the
- * installer and anything that cannot read OKLCH are given.
- *
- * There is one theme, and it is dark. Cadence is used in a dark room in front
- * of a bright picture, and chrome that is lighter than the film is chrome you
- * are looking at instead of it.
+ * These are the values Terso ships with: the Midnight background and the
+ * Bone accent. The other backgrounds and accents a viewer can choose in
+ * Settings rewrite the roles, in `app/src/store/appearanceStore.ts`.
  */
 
 :root {
   /* ── Ink: the neutral ramp ──
-     Achromatic with a trace of warmth (hue 60, chroma 0.004), so the grey
-     beside the ember accent reads as its shadow rather than as steel. */
-  --cd-ink-950: oklch(0.145 0.003 60); /* #0B0A09  the ground */
-  --cd-ink-900: oklch(0.178 0.004 60); /* #12110F  raised once */
-  --cd-ink-850: oklch(0.216 0.004 60); /* #1B1918  raised twice */
-  --cd-ink-800: oklch(0.262 0.004 60); /* #262423  menus, the top of the stack */
-  --cd-ink-750: oklch(0.300 0.004 60); /* #2F2D2C  hairlines */
-  --cd-ink-700: oklch(0.370 0.004 60); /* #413F3E  hairlines that must be seen */
-  --cd-ink-600: oklch(0.470 0.004 60); /* #5D5A59  disabled */
-  --cd-ink-500: oklch(0.640 0.004 60); /* #8E8C8A  the faintest text allowed: 4.6:1 even on ink-800 */
-  --cd-ink-400: oklch(0.720 0.003 60); /* #A6A4A3  8.0:1 */
-  --cd-ink-300: oklch(0.820 0.003 60); /* #C5C4C2 */
-  --cd-ink-200: oklch(0.900 0.003 60); /* #DFDDDC */
-  --cd-ink-100: oklch(0.960 0.003 60); /* #F3F1F0  19:1, text */
-  --cd-ink-50: oklch(0.985 0 0); /* #FAFAFA */
+     Near-black with a trace of blue, so a picture beside it looks warm and
+     alive. Hex, because these exact values were approved on screen. */
+  --cd-ink-950: #0E0F11; /* the ground */
+  --cd-ink-900: #131417; /* the sidebar and side panels */
+  --cd-ink-875: #17181C; /* the transport */
+  --cd-ink-850: #1A1B1F; /* fields */
+  --cd-ink-825: #1C1D21; /* hover */
+  --cd-ink-800: #232529; /* selected */
+  --cd-ink-750: #26282D; /* lines, raised */
+  --cd-ink-700: #34363C; /* lines that must be seen */
+  --cd-ink-600: #4A4D54; /* disabled, bars not played yet */
+  --cd-ink-500: #8B8F97; /* the faintest text allowed */
+  --cd-ink-400: #A0A3AA; /* muted text */
+  --cd-ink-300: #B4B7BE;
+  --cd-ink-200: #D3D4D7;
+  --cd-ink-100: #ECEDEF; /* text */
+  --cd-ink-50: #FFFFFF;
 
-  /* ── Ember: the one hue ──
-     Warm on purpose. A player is used with the lights off, and warm light is
-     the light the eye forgives at night; the blue every other player wears is
-     the colour a screen is told to stop emitting after dark. */
-  --cd-ember-200: oklch(0.900 0.060 55); /* #FED4B9 */
-  --cd-ember-300: oklch(0.840 0.100 55); /* #FEB98B */
-  --cd-ember-400: oklch(0.780 0.140 50); /* #FE9B61  accent text on the ground */
-  --cd-ember-500: oklch(0.720 0.170 45); /* #F97C3D  the accent, 7.5:1 */
-  --cd-ember-600: oklch(0.640 0.180 40); /* #E25C26  pressed */
-  --cd-ember-700: oklch(0.550 0.160 37); /* #BC4621 */
-  --cd-ember-800: oklch(0.420 0.120 35); /* #812E19 */
-
-  /* The two ends of the signal gradient, which is worn only by the mark. */
-  --cd-amber: oklch(0.830 0.145 75); /* #FEB84D */
-  --cd-flame: oklch(0.630 0.205 32); /* #EB472C */
+  /* ── Bone: the brand's one light ── */
+  --cd-bone: #F0EFEA;
+  --cd-bone-hover: #FFFFFF;
+  --cd-bone-pressed: #D9D8D2;
 
   /* ── State ──
      Each at the accent's lightness, so none of them shouts over another. */
@@ -72,13 +53,16 @@
   --cd-bg: var(--cd-ink-950);
   --cd-surface-1: var(--cd-ink-900);
   --cd-surface-2: var(--cd-ink-850);
-  --cd-surface-3: var(--cd-ink-800);
+  --cd-surface-3: var(--cd-ink-750);
+  --cd-transport: var(--cd-ink-875);
+  --cd-hover: var(--cd-ink-825);
+  --cd-selected: var(--cd-ink-800);
   --cd-line: var(--cd-ink-750);
   --cd-line-strong: var(--cd-ink-700);
   /* Over a film the chrome cannot assume what is behind it, so it is drawn
      on black at an opacity rather than on a surface. */
-  --cd-scrim: oklch(0 0 0 / 0.72);
-  --cd-veil: oklch(0.145 0.003 60 / 0.86);
+  --cd-scrim: rgb(0 0 0 / 0.80);
+  --cd-veil: rgb(17 18 21 / 0.90);
 
   /* ── Roles: text ── */
   --cd-text: var(--cd-ink-100);
@@ -86,15 +70,24 @@
   --cd-text-subtle: var(--cd-ink-500);
   --cd-text-disabled: var(--cd-ink-600);
 
-  /* ── Roles: accent ── */
-  --cd-accent: var(--cd-ember-500);
-  --cd-accent-hover: var(--cd-ember-400);
-  --cd-accent-pressed: var(--cd-ember-600);
-  --cd-accent-text: var(--cd-ember-400); /* accent as ink, on the ground */
-  --cd-accent-ink: var(--cd-ink-950); /* ink on the accent, 7.4:1 */
-  --cd-accent-soft: oklch(0.720 0.170 45 / 0.14); /* a tint behind a selection */
-  --cd-accent-ring: oklch(0.720 0.170 45 / 0.45);
-  --cd-signal: linear-gradient(135deg, var(--cd-amber) 0%, var(--cd-ember-500) 55%, var(--cd-flame) 100%);
+  /* ── Roles: accent ──
+     For the primary action, the playhead and the focus ring. Bone, unless
+     the viewer picks another in Settings. */
+  --cd-accent: var(--cd-bone);
+  --cd-accent-hover: var(--cd-bone-hover);
+  --cd-accent-pressed: var(--cd-bone-pressed);
+  --cd-accent-text: var(--cd-bone);
+  --cd-accent-ink: var(--cd-ink-950);
+  --cd-accent-soft: rgb(240 239 234 / 0.10);
+  --cd-accent-ring: var(--cd-bone);
+
+  /* ── Roles: live ──
+     Set on the window from the sleeve of whatever is playing. These are the
+     values when nothing is, or when the sleeve has no clear colour: the
+     accent and background the viewer chose. */
+  --cd-live: var(--cd-accent);
+  --cd-live-ground: var(--cd-bg);
+  --cd-live-panel: var(--cd-surface-1);
 
   --cd-success: var(--cd-green-500);
   --cd-warning: var(--cd-yellow-500);
@@ -102,34 +95,26 @@
   --cd-info: var(--cd-blue-500);
 
   /* ── Type ──
-     Two families with two jobs. Schibsted Grotesk sets the name and the
-     headings, and nothing smaller than 18px. Inter sets everything a person
-     reads or operates. A third, monospace, is for keys and timecodes. */
-  --cd-font-display: 'Schibsted Grotesk', 'Inter', system-ui, sans-serif;
-  --cd-font-text: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+     The interface is set in the system's own face, which carries Arabic. The
+     brand face, Alexandria, sets the name and titles of 28px and up. */
+  --cd-font-display: 'Alexandria', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  --cd-font-text: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', system-ui, sans-serif;
   --cd-font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
 
-  /* A 1.2 scale from 14px, rounded to whole pixels. */
-  --cd-text-2xs: 11px;
-  --cd-text-xs: 12px;
-  --cd-text-sm: 13px;
-  --cd-text-md: 14px; /* the body size */
-  --cd-text-lg: 16px;
-  --cd-text-xl: 18px;
-  --cd-text-2xl: 21px;
-  --cd-text-3xl: 26px;
-  --cd-text-4xl: 33px;
-  --cd-text-5xl: 42px;
-  --cd-text-6xl: 56px;
-  --cd-text-display: clamp(44px, 7.2vw, 88px);
+  --cd-text-xs: 12px; /* labels, counts */
+  --cd-text-sm: 13px; /* the body size */
+  --cd-text-md: 14px; /* rows, small titles */
+  --cd-text-lg: 15px; /* section headings */
+  --cd-text-xl: 18px; /* the search field */
+  --cd-text-2xl: 28px;
+  --cd-text-3xl: 48px;
 
   /* Display type is tightened as it grows; text type is left as drawn. */
-  --cd-tracking-display: -0.035em;
-  --cd-tracking-heading: -0.02em;
-  --cd-tracking-caps: 0.08em;
+  --cd-tracking-display: -0.01em;
+  --cd-tracking-heading: 0;
   --cd-leading-tight: 1.05;
   --cd-leading-heading: 1.15;
-  --cd-leading-text: 1.55;
+  --cd-leading-text: 1.4;
 
   /* ── Space ──
      A 4px grid. Nothing is spaced by a number that is not on it. */
@@ -144,30 +129,18 @@
   --cd-space-9: 96px;
   --cd-space-10: 128px;
 
-  /* ── Shape ──
-     Corners grow with the thing they belong to: a key is barely rounded, a
-     window is rounded like a window. The pill is for things that toggle. */
-  --cd-radius-xs: 4px;
-  --cd-radius-sm: 6px;
-  --cd-radius-md: 8px; /* controls */
-  --cd-radius-lg: 12px;
-  --cd-radius-xl: 16px; /* panels */
-  --cd-radius-2xl: 22px; /* cards on the site, the window */
+  /* ── Shape ── */
+  --cd-radius-xs: 4px; /* sleeves */
+  --cd-radius-sm: 6px; /* rows, controls, small stills */
+  --cd-radius-md: 8px; /* large stills, notes */
+  --cd-radius-lg: 10px; /* floating panels, the mini player */
+  --cd-radius-xl: 12px; /* search */
   --cd-radius-pill: 999px;
 
   /* ── Light ──
-     Everything raised is lit from above: a hairline of light on its top
-     edge, and a long soft shadow under it. On a near-black ground a tight
-     shadow is invisible; what lifts a card is the absence of light beneath it. */
-  --cd-sheen: inset 0 1px 0 oklch(1 0 0 / 0.045);
-  --cd-sheen-strong: inset 0 1px 0 oklch(1 0 0 / 0.08);
-  --cd-lift-1: 0 1px 2px oklch(0 0 0 / 0.4);
-  --cd-lift-2: 0 4px 16px -4px oklch(0 0 0 / 0.5);
-  --cd-lift-3: 0 18px 50px -12px oklch(0 0 0 / 0.7);
-  --cd-lift-4: 0 40px 120px -24px oklch(0 0 0 / 0.85);
-  /* The only glow in the system, and only behind the mark or the one primary
-     action on a screen. Two glows on a screen is none. */
-  --cd-glow: 0 0 0 1px oklch(0.720 0.170 45 / 0.35), 0 8px 32px -6px oklch(0.720 0.170 45 / 0.45);
+     Only under things that float over something else. No glow, no sheen. */
+  --cd-lift-3: 0 18px 48px rgb(0 0 0 / 0.45);
+  --cd-lift-4: 0 28px 80px rgb(0 0 0 / 0.60);
 
   /* ── Motion ──
      One curve: spends its travel early and settles. Durations are short,
@@ -180,7 +153,9 @@
   --cd-duration-4: 620ms; /* reveals on the site, never in the player */
 
   /* ── Layout ── */
-  --cd-measure: 1120px;
-  --cd-prose: 64ch;
-  --cd-titlebar: 46px;
+  --cd-sidebar: 228px;
+  --cd-sidebar-narrow: 56px;
+  --cd-queue: 288px;
+  --cd-titlebar: 48px;
+  --cd-transport-height: 76px;
 }

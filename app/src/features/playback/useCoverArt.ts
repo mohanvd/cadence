@@ -4,7 +4,7 @@ import { useDiscordStore } from '@/store/discordStore';
 /**
  * A picture of the record, on a server somebody else can reach.
  *
- * Cadence already has the sleeve: it is inside the file, or sitting in the
+ * Terso already has the sleeve: it is inside the file, or sitting in the
  * folder beside it. None of that helps here. Discord draws activity artwork by
  * fetching it from its own servers, and nothing on this disk is reachable from
  * there, so a local sleeve can only ever be a picture nobody else can load.
@@ -12,7 +12,7 @@ import { useDiscordStore } from '@/store/discordStore';
  * The record is therefore looked up by name. What leaves this machine is the
  * artist and the album, and only while the presence is switched on, which is to
  * say only while those two strings are already being published to everyone who
- * can see the profile. The file itself never moves. That is the line: Cadence
+ * can see the profile. The file itself never moves. That is the line: Terso
  * sends what you chose to broadcast, never what is on your disk.
  *
  * Off unless asked for, like everything else here.

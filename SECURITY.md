@@ -10,7 +10,7 @@ Expect an acknowledgement within a few days.
 
 ## What is worth reporting
 
-Cadence opens files that arrive from anywhere and parses them: containers,
+Terso opens files that arrive from anywhere and parses them: containers,
 codecs, subtitle tracks. A malformed file that causes anything beyond a clean
 error message is a security issue, not a bug report.
 

@@ -6,7 +6,7 @@ version = "0.1.0"
 description = "Everything plays. A keyboard-first media player for Windows."
 authors = ["Mohanad Tarek"]
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.97"
 
 [lib]
 # `cadence_lib` rather than `cadence`: the binary target already owns that name,
@@ -38,7 +38,15 @@ bytes = "1"
 futures-util = "0.3"
 percent-encoding = "2"
 uuid = { version = "1", features = ["v4"] }
-tokio = { version = "1", features = ["io-util", "net", "process", "rt", "time"] }
+tokio = { version = "1", features = ["io-util", "net", "process", "rt", "sync", "time"] }
+
+# Knowing a file again after it has moved. Already in Tauri's tree.
+sha2 = "0.10"
+
+# Tags and sleeves, read in this process. Asking ffprobe costs a process per
+# file, nearly all of it Windows starting one, which is minutes for a library
+# this reads in seconds. FFmpeg still answers for the formats this cannot.
+lofty = "0.26"
 
 # Blu-ray subtitles are pictures, and the page wants them as images it can put
 # on the screen. Already in Tauri's tree, so this costs no extra build either.
@@ -49,9 +57,14 @@ png = "0.17"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 
-# Two things Windows will only hear from a program, not from a web page: which
-# fonts are installed, and which application this is. Already in Tauri's tree.
-windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation"] }
+# Things Windows will only hear from a program, not from a web page: which
+# fonts are installed, which application this is, and Win+Z for Snap Layouts.
+# Already in Tauri's tree.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+] }
 
 # The "Now Playing" panel. It is a WinRT interface, so it wants the other
 # binding, the one with the projections rather than the raw functions.
@@ -78,5 +91,7 @@ tauri-plugin-single-instance = "2"
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+# Unwinding, not aborting: one malformed file must cost its own row in the
+# library and not the program.
+panic = "unwind"
 strip = true

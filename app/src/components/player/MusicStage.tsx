@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { Icon } from '@/components/ui/icons';
-import { Artwork } from '@/components/music/Artwork';
+import { Artwork } from '@/components/library/Artwork';
 import { cn } from '@/lib/utils';
-import type { Song } from '@/store/libraryStore';
+import type { Song } from '@/lib/library';
 import { useIsPaused, usePlayerStore } from '@/store/playerStore';
 
 /**
@@ -80,7 +80,7 @@ export function MusicStage({ title, song, forced, path }: MusicStageProps) {
   }, [audio, song]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[var(--bg)]">
+    <div className="absolute inset-0 overflow-hidden bg-base">
       {/* The wallpaper: the same picture, blurred past recognition. No
           information, one paint, and the screen takes the colour of whatever
           is on. */}
@@ -89,7 +89,6 @@ export function MusicStage({ title, song, forced, path }: MusicStageProps) {
           <Artwork
             path={path}
             width={320}
-            rounded={false}
             className="size-full scale-125 opacity-30 blur-[80px] saturate-150"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/50 to-black/80" />

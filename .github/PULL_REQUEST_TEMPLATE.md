@@ -9,6 +9,6 @@
 
 ## Checklist
 
-- [ ] `npm run typecheck` passes
-- [ ] `cargo fmt --all --check` and `cargo clippy --all-targets -- -D warnings` pass
+- [ ] `npm run typecheck` and `npm test` pass
+- [ ] `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass
 - [ ] CHANGELOG.md updated under `[Unreleased]`

@@ -1,36 +1,12 @@
 import * as React from 'react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import * as SliderPrimitive from '@radix-ui/react-slider';
+import { activeMenu, closeMenu, dismissMenu, openMenu, subscribeMenu } from '@/lib/menus';
 import { cn } from '@/lib/utils';
 import { usePortalContainer } from './portal-container';
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
-export const PopoverAnchor = PopoverPrimitive.Anchor;
-
-/**
- * Coordinates the control-bar menus so only one is ever open.
- *
- * Each popover is an independent non-modal dismissable layer, so clicking a
- * second trigger leaves the first menu open, with two panels stacked over the
- * video at once. Making them modal would fix that but would also trap focus
- * and block the picture, so instead a single id is tracked centrally.
- *
- * The id lives in a module-level store rather than React context: the menus sit
- * in a control bar that re-renders on every frame of playback, and a
- * subscription that does not depend on provider position or render timing is
- * one less thing to reason about.
- */
-const menuListeners = new Set<() => void>();
-let activeMenuId: string | null = null;
-
-function setActiveMenu(id: string | null): void {
-  if (activeMenuId === id) return;
-  activeMenuId = id;
-  if (id) watchForOutsidePointer();
-  else stopWatchingForOutsidePointer();
-  for (const listener of menuListeners) listener();
-}
 
 /*
  * Close the open menu when the pointer goes down anywhere else.
@@ -53,57 +29,41 @@ function onOutsidePointerDown(event: PointerEvent): void {
   // own behaviour, and a second opinion here would fight the toggle.
   if (target.closest('[data-menu-panel]')) return;
   if (target.closest('[aria-haspopup="dialog"]')) return;
-  setActiveMenu(null);
+  dismissMenu();
 }
 
-function watchForOutsidePointer(): void {
-  window.addEventListener('pointerdown', onOutsidePointerDown, true);
-}
-
-function stopWatchingForOutsidePointer(): void {
-  window.removeEventListener('pointerdown', onOutsidePointerDown, true);
-}
-
-function subscribeMenu(listener: () => void): () => void {
-  menuListeners.add(listener);
-  return () => menuListeners.delete(listener);
-}
+subscribeMenu(() => {
+  if (activeMenu()) window.addEventListener('pointerdown', onOutsidePointerDown, true);
+  else window.removeEventListener('pointerdown', onOutsidePointerDown, true);
+});
 
 /**
  * Scopes a set of menus. Closes whatever was open when the group unmounts, so a
- * menu never survives the player closing underneath it.
+ * menu never survives the buttons it hangs from.
  */
 export function MenuGroup({ children }: { children: React.ReactNode }) {
-  React.useEffect(() => () => setActiveMenu(null), []);
+  React.useEffect(() => dismissMenu, []);
   return <>{children}</>;
 }
 
 /**
- * Close whatever menu is open, from outside the group.
+ * Controlled-open props for a panel that is only open while no other is.
  *
- * Unmounting is not the only way a menu stops being reachable. The music
- * player is *hidden* rather than closed when you go back to the library, which
- * takes its buttons off the screen while leaving them mounted, and a menu
- * left open behind that reappears, still open, when the player comes back.
+ * `stays` is for one that is worked with rather than chosen from, and that a
+ * press elsewhere must not close.
  */
-export function closeMenus(): void {
-  setActiveMenu(null);
-}
-
-/** Controlled-open props for a `Popover` that participates in the group. */
-export function useExclusiveMenu(id: string): {
+export function useExclusiveMenu(
+  id: string,
+  { stays = false } = {},
+): {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 } {
-  const activeId = React.useSyncExternalStore(
-    subscribeMenu,
-    () => activeMenuId,
-    () => null,
-  );
+  const activeId = React.useSyncExternalStore(subscribeMenu, activeMenu, () => null);
 
   return {
     open: activeId === id,
-    onOpenChange: (next: boolean) => setActiveMenu(next ? id : null),
+    onOpenChange: (next: boolean) => (next ? openMenu(id, stays) : closeMenu(id)),
   };
 }
 

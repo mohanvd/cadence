@@ -1,84 +1,52 @@
 import * as React from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
-import { formatTime } from '@/lib/format';
+import { formatSpeed, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import {
-  useCurrentTime,
-  useDuration,
-  usePlaybackRate,
-} from '@/store/playerStore';
-import { loadTimeDisplayMode, saveTimeDisplayMode } from '@/utils/storage';
+import { useCurrentTime, useDuration, usePlaybackRate } from '@/store/playerStore';
 
-type Mode = 'elapsed' | 'remaining';
+/* Written as a bare word by every version so far, and not as JSON. */
+const MODE = 'cadence-time-display';
+
+function savedMode(): boolean {
+  try {
+    return localStorage.getItem(MODE) === 'remaining';
+  } catch {
+    return false;
+  }
+}
 
 /**
- * The timecode, split out so the 60fps `currentTime` updates re-render two text
- * nodes rather than the whole control bar.
- *
- * Clicking swaps elapsed for remaining. The remaining figure is divided by the
- * playback rate, so at 1.5× it answers the question actually being asked,
- * "how much longer do I have to sit here", rather than how much media is left.
- * That distinction is the whole point of the readout for anyone studying.
- *
- * Set in the UI sans face; `tabular-nums` already fixes the digit widths, so a
- * mono font would only make this look borrowed from another interface.
+ * How far in, and out of how much. Press it for how long is left instead, which
+ * is counted at the speed it is playing.
  */
-export function TimeReadout() {
-  const currentTime = useCurrentTime();
+export function TimeReadout({ className, faint }: { className?: string; faint: string }) {
+  const now = useCurrentTime();
   const duration = useDuration();
   const rate = usePlaybackRate();
-  const [mode, setMode] = React.useState<Mode>(() => loadTimeDisplayMode());
+  const [remaining, setRemaining] = React.useState(savedMode);
 
-  const toggle = React.useCallback(() => {
-    setMode((prev) => {
-      const next: Mode = prev === 'elapsed' ? 'remaining' : 'elapsed';
-      saveTimeDisplayMode(next);
-      return next;
-    });
-  }, []);
+  const toggle = () => {
+    setRemaining(!remaining);
+    try {
+      localStorage.setItem(MODE, remaining ? 'elapsed' : 'remaining');
+    } catch {
+      // Kept for this window only.
+    }
+  };
 
-  const remaining = Math.max(0, duration - currentTime);
-  const adjusted = rate > 0 ? remaining / rate : remaining;
-  const rateAdjusted = Math.abs(rate - 1) > 0.01;
-
-  const label =
-    mode === 'elapsed'
-      ? 'Show time remaining'
-      : rateAdjusted
-        ? `Time left at ${rate}×, click for elapsed`
-        : 'Show elapsed time';
-
+  const label = remaining ? 'Show how far in' : 'Show how long is left';
   return (
     <Tooltip label={label}>
       <button
         type="button"
         onClick={toggle}
-        aria-label={label}
-        className={cn(
-          'flex items-baseline gap-1.5 rounded-md px-1.5 py-1 tabular-nums select-none',
-          'transition-colors hover:bg-white/10 focus-visible:bg-white/10',
-          'focus-visible:outline-none',
-        )}
+        className={cn('shrink-0 rounded-[4px] whitespace-nowrap tabular-nums select-none', className)}
       >
-        {mode === 'elapsed' ? (
-          <>
-            <span className="text-[15px] font-medium text-white">
-              {formatTime(currentTime, duration)}
-            </span>
-            <span className="text-[13px] text-white/45">
-              / {formatTime(duration, duration)}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="text-[15px] font-medium text-white">
-              −{formatTime(adjusted, duration)}
-            </span>
-            {rateAdjusted && (
-              <span className="text-[13px] text-white/45">at {rate}×</span>
-            )}
-          </>
-        )}
+        {remaining ? `−${formatTime((duration - now) / rate, duration)}` : formatTime(now, duration)}{' '}
+        <span className={faint}>
+          {!remaining && `/ ${formatTime(duration, duration)}`}
+          {remaining && rate !== 1 && `at ${formatSpeed(rate)}`}
+        </span>
       </button>
     </Tooltip>
   );
