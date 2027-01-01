@@ -199,7 +199,7 @@ Function WindowLeave
   ; this returns. It carries the same number, which is what closes the window.
   ; WS_TABSTOP | BS_DEFPUSHBUTTON
   !insertmacro WINDOW_ADD $0 "BUTTON" "Close" 0x10001 156 162 88 28
-  System::Call 'user32::SetWindowLongPtr(p r0, i -12, p 2)' ; GWLP_ID
+  System::Call 'user32::SetWindowLong(p r0, i -12, i 2)' ; GWL_ID
   SendMessage $0 ${WM_SETFONT} $WindowFont 1
   System::Call 'uxtheme::SetWindowTheme(p r0, w "DarkMode_Explorer", p 0)'
   System::Call 'user32::SetFocus(p r0)'
