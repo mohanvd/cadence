@@ -41,6 +41,10 @@ updates:
       # Upgraded by hand, together with the packages above.
       - dependency-name: "tauri*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The version Tauri itself uses. Any other is a second copy of the whole
+      # crate, in the program and in every build.
+      - dependency-name: windows
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
