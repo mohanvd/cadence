@@ -134,7 +134,7 @@ Function WindowShow
     File "/oname=$PLUGINSDIR\lockup.bmp" "${WINDOW_ART}\lockup-100.bmp"
   ${EndIf}
   ; SS_BITMAP | SS_CENTERIMAGE. Its words are for a screen reader.
-  !insertmacro WINDOW_ADD $WindowName "STATIC" "${PRODUCTNAME}" 0x20E 0 44 400 50
+  !insertmacro WINDOW_ADD $WindowName "STATIC" "${PRODUCTNAME}" 0x20E 0 48 400 50
   SetCtlColors $WindowName "" ${WINDOW_GROUND}
   ; IMAGE_BITMAP, LR_LOADFROMFILE, then STM_SETIMAGE
   System::Call 'user32::LoadImage(p 0, t "$PLUGINSDIR\lockup.bmp", i 0, i 0, i 0, i 0x10) p .r0'
@@ -143,7 +143,7 @@ Function WindowShow
   ; A bar that moves without saying how far along it is. NSIS counts lines of
   ; the script, not bytes, so its own stood at 15% for nearly the whole install
   ; and then jumped to the end.
-  !insertmacro WINDOW_ADD $WindowBar "msctls_progress32" "" 0x9 80 124 240 4
+  !insertmacro WINDOW_ADD $WindowBar "msctls_progress32" "" 0x9 80 128 240 4
   System::Call 'uxtheme::SetWindowTheme(p $WindowBar, w "", w "")'
   ; Without its theme it has a sunken edge, which at this height is all of it.
   System::Call 'user32::SetWindowLong(p $WindowBar, i -20, i 0)'
@@ -151,10 +151,13 @@ Function WindowShow
   System::Call 'user32::SetWindowPos(p $WindowBar, p 0, i 0, i 0, i 0, i 0, i 0x37)'
   SendMessage $WindowBar 0x2001 0 ${WINDOW_TRACK_BGR} ; PBM_SETBKCOLOR
   SendMessage $WindowBar 0x409 0 ${WINDOW_BONE_BGR}   ; PBM_SETBARCOLOR
-  SendMessage $WindowBar 0x40A 1 20                   ; PBM_SETMARQUEE
+  ; PBM_SETMARQUEE. It steps the same few pixels whatever the scale is, so a
+  ; longer bar is stepped more often.
+  IntOp $0 2000 / $WindowScale
+  SendMessage $WindowBar 0x40A 1 $0
 
   ; SS_CENTER | SS_NOPREFIX
-  !insertmacro WINDOW_ADD $WindowWords "STATIC" "" 0x81 20 144 360 40
+  !insertmacro WINDOW_ADD $WindowWords "STATIC" "" 0x81 20 148 360 40
   CreateFont $WindowFont "Segoe UI" 9 400
   SendMessage $WindowWords ${WM_SETFONT} $WindowFont 1
   SetCtlColors $WindowWords ${WINDOW_MUTED} ${WINDOW_GROUND}
@@ -185,16 +188,18 @@ Function WindowLeave
   Push $3
   Push $4
   ShowWindow $WindowBar ${SW_HIDE}
-  SendMessage $WindowWords ${WM_SETTEXT} 0 "STR:${PRODUCTNAME} was not installed. Nothing of yours was changed."
+  ; Most often a file that was in use, which NSIS has already named in a box.
+  SendMessage $WindowWords ${WM_SETTEXT} 0 "STR:${PRODUCTNAME} was not installed.$\r$\nClose it if it is open, then try again."
   !insertmacro WINDOW_PX $1 20
-  !insertmacro WINDOW_PX $2 116
+  !insertmacro WINDOW_PX $2 112
   !insertmacro WINDOW_PX $3 360
-  !insertmacro WINDOW_PX $4 24
+  !insertmacro WINDOW_PX $4 36
   System::Call 'user32::SetWindowPos(p $WindowWords, p 0, i r1, i r2, i r3, i r4, i 0x14)'
   GetDlgItem $0 $HWNDPARENT 2
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:Close"
   System::Call 'uxtheme::SetWindowTheme(p r0, w "DarkMode_Explorer", p 0)'
   !insertmacro WINDOW_PX $1 156
-  !insertmacro WINDOW_PX $2 156
+  !insertmacro WINDOW_PX $2 162
   !insertmacro WINDOW_PX $3 88
   !insertmacro WINDOW_PX $4 28
   System::Call 'user32::SetWindowPos(p r0, p 0, i r1, i r2, i r3, i r4, i 0x14)'
