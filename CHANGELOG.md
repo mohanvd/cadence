@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-01
+
 ### Changed
 
 - **Cadence is now Terso**, ترسو in Arabic. It updates in place: the library,
@@ -1028,7 +1030,8 @@ Choices made before this version are carried over the first time it runs.
   installed program, which is no longer a problem worth solving.
 - A router, for an application with one screen.
 
-[Unreleased]: https://github.com/mohanvd/cadence/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/mohanvd/terso/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mohanvd/terso/releases/tag/v0.11.0
 [0.10.2]: https://github.com/mohanvd/cadence/releases/tag/v0.10.2
 [0.10.1]: https://github.com/mohanvd/cadence/releases/tag/v0.10.1
 [0.10.0]: https://github.com/mohanvd/cadence/releases/tag/v0.10.0
