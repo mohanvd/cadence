@@ -12,6 +12,8 @@ mod commands;
 mod discord;
 mod facts;
 mod files;
+#[cfg(windows)]
+mod film;
 mod fingerprint;
 mod fonts;
 mod library;
@@ -252,6 +254,14 @@ pub fn run() {
             now_playing,
             #[cfg(windows)]
             snap::snap_layouts,
+            #[cfg(windows)]
+            film::film_open,
+            #[cfg(windows)]
+            film::film_order,
+            #[cfg(windows)]
+            film::film_place,
+            #[cfg(windows)]
+            film::film_close,
             #[cfg(desktop)]
             mini::mini_player,
             #[cfg(desktop)]
@@ -279,6 +289,11 @@ pub fn run() {
             #[cfg(windows)]
             if let Err(err) = app.state::<nowplaying::NowPlaying>().attach(app.handle()) {
                 eprintln!("no Now Playing panel: {err}");
+            }
+
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                app.manage(film::attach(&window));
             }
 
             /* Started in the background rather than awaited here. Preparing it

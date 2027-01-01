@@ -44,6 +44,9 @@ keystore.properties
 src-tauri/ffmpeg/
 src-tauri/.ffmpeg-download/
 
+# libmpv, which is fetched for the same reasons.
+src-tauri/libmpv/
+
 # Updater signing keys. The private key is the one secret that cannot be
 # rotated quietly: every installed copy of Terso has the matching public key
 # compiled into it, so losing control of this file means losing the update

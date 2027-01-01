@@ -57,21 +57,34 @@ png = "0.18"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
 
+# libmpv is opened at run time rather than linked, so the DLL beside the program
+# can be replaced by whoever has it, which its licence asks for. Already in
+# Tauri's tree.
+libloading = "0.9"
+
 # Things Windows will only hear from a program, not from a web page: which
-# fonts are installed, which application this is, and Win+Z for Snap Layouts.
-# Already in Tauri's tree.
+# fonts are installed, which application this is, Win+Z for Snap Layouts, and
+# the window a film is drawn in. Already in Tauri's tree.
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
-# The "Now Playing" panel. It is a WinRT interface, so it wants the other
-# binding, the one with the projections rather than the raw functions.
+# The "Now Playing" panel, and which graphics chips there are. Both are
+# interfaces, so they want the other binding, the one with the projections rather
+# than the raw functions.
 windows = { version = "0.62", features = [
     "Foundation",
     "Media",
     "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_System_WinRT",
 ] }
 
