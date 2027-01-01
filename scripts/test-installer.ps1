@@ -102,10 +102,12 @@ if ($Old) {
 
   # One shortcut to rename, one that is not ours, and none on the Start menu.
   $shell = New-Object -ComObject WScript.Shell
-  if (-not (Test-Path "$desktop\Cadence.lnk")) {
-    $made = $shell.CreateShortcut("$desktop\Cadence.lnk"); $made.TargetPath = $exe; $made.Save()
+  # Called what the old release is called, which is Terso from 0.11.0 on.
+  $called = if (Test-Path "$startMenu\Cadence.lnk") { 'Cadence' } else { 'Terso' }
+  if (-not (Test-Path "$desktop\$called.lnk")) {
+    $made = $shell.CreateShortcut("$desktop\$called.lnk"); $made.TargetPath = $exe; $made.Save()
   }
-  Check 'the old release left a Start menu shortcut' (Test-Path "$startMenu\Cadence.lnk")
+  Check "the old release, $called, left a Start menu shortcut" (Test-Path "$startMenu\$called.lnk")
 
   <# The bare classes are what 0.8.3 and earlier left behind, and the latest
      release no longer registers them, so upgrading from it alone would skip
