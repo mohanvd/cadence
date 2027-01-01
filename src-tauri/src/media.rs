@@ -1302,6 +1302,10 @@ impl Media {
         {
             return Err(format!("nothing readable in {path}"));
         }
+        /* The index comes from the page and ends up in `-map`, where one that is
+        not there stops FFmpeg, and one that is a picture or a subtitle is sent
+        as the sound. Without one, the first audio track is taken. */
+        let audio = audio.filter(|_| Self::audio_stream(&probe, audio).is_some());
         let (copy_video, copy_audio) = Self::decisions(&probe, audio);
         let track = Self::audio_stream(&probe, audio);
         let lossless = track
@@ -1758,6 +1762,42 @@ mod tests {
         let copies = Media::audio_copies(&film);
         assert_eq!(copies.get("1"), Some(&serde_json::Value::from(true)));
         assert_eq!(copies.get("2"), Some(&serde_json::Value::from(false)));
+    }
+
+    /// The page names the track by index, and nothing checked that the index
+    /// was there, or was sound, before FFmpeg was told to map it.
+    #[test]
+    fn only_a_real_audio_track_is_mapped() {
+        let film = serde_json::json!({
+            "streams": [
+                { "index": 0, "codec_type": "video", "codec_name": "h264" },
+                { "index": 1, "codec_type": "audio", "codec_name": "ac3", "channels": 6 },
+                { "index": 2, "codec_type": "audio", "codec_name": "aac", "channels": 2 },
+                { "index": 3, "codec_type": "subtitle", "codec_name": "subrip" },
+            ]
+        });
+        let media = Media::for_tests();
+        // No such file, so the answer kept for it is the one that is used.
+        let path = "no such film.mkv".to_owned();
+        media
+            .probed
+            .lock()
+            .unwrap()
+            .insert(path.clone(), (Stamp::default(), film));
+
+        let mapped = |audio| {
+            let plan =
+                tauri::async_runtime::block_on(media.plan(path.clone(), 0.0, audio, true, true))
+                    .unwrap();
+            let args = media.stream_args(&plan);
+            let last = args.iter().rposition(|arg| arg == "-map").unwrap();
+            (args[last + 1].clone(), plan.copy_audio, plan.channels)
+        };
+        assert_eq!(mapped(Some(2)), ("0:2".to_owned(), true, 2));
+        let first = ("0:a:0?".to_owned(), false, 6);
+        for wrong in [None, Some(0), Some(3), Some(9)] {
+            assert_eq!(mapped(wrong), first, "{wrong:?}");
+        }
     }
 
     /// The bug: fragments rebased to zero, so a stream that began at the
