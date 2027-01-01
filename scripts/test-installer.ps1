@@ -205,6 +205,13 @@ if ($Old) {
 
   # No flags at all, which is a double-click. A wizard would wait for an answer.
   $process = Start-Process -FilePath $New -PassThru
+  # A picture of the window, kept with the installer for somebody to look at.
+  Start-Sleep 2
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+  [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+  $picture.Save((Join-Path $PWD 'installer-window.png'))
   $finished = $process.WaitForExit(180000)
   Check 'a double-click installs without asking anything' $finished
   if (-not $finished) { $process.Kill() }

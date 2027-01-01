@@ -12,7 +12,7 @@
  *                                          brand/tokens/tokens.json
  *   icons    brand/logo/terso-icon*  ->  src-tauri/icons/*, icon.ico
  *                                          src-tauri/gen/android/.../mipmap-*
- *                                          src-tauri/installer/{header,sidebar}.bmp
+ *                                          src-tauri/installer/*.bmp
  *                                          app/public/favicon.svg
  *   social   brand/social/*.svg        ->  brand/social/*.png
  *
@@ -203,8 +203,8 @@ const iconSmall = read(brand('logo', 'terso-icon-small.svg'));
   write(at('src-tauri', 'icons', '32x32.png'), png(iconSmall, 32));
 }
 
-/* The installer's two bitmaps. The wizard is skipped (see installer.nsi), but
-   the uninstaller still shows them, and a stock Tauri image there is the one
+/* The installer's bitmaps. The wizard is skipped (see installer.nsi), but the
+   uninstaller still shows its two, and a stock Tauri image there is the one
    place left where Terso would look like somebody else's program. NSIS
    wants 24-bit BMP and nothing else. */
 function bmp({ width, height, data }) {
@@ -247,6 +247,15 @@ function bmp({ width, height, data }) {
 
   write(at('src-tauri', 'installer', 'header.bmp'), bmp(pixels(svg(150, 57, markAt(93, 0, 57)), 150)));
   write(at('src-tauri', 'installer', 'sidebar.bmp'), bmp(pixels(svg(164, 314, markAt(22, 70, 120)), 164)));
+
+  /* The name, for the window an install is watched in (window.nsh): one for
+     each scale Windows offers, since a bitmap it has to stretch is a blur. */
+  const lockup = read(brand('logo', 'terso-lockup-dark.svg'));
+  const [width, height] = lockup.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).map(Number);
+  const ground = svg(width, height, lockup.replace(/^[^]*?<\/title>|<\/svg>\s*$/g, ''));
+  for (const scale of [100, 125, 150, 175, 200, 250, 300]) {
+    write(at('src-tauri', 'installer', `lockup-${scale}.bmp`), bmp(pixels(ground, Math.round(1.68 * scale))));
+  }
 }
 
 /* The favicon. SVG, so one file is sharp at every size and every density; the

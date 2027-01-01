@@ -88,6 +88,8 @@ jobs:
         if: always()
         with:
           name: terso-installer-unsigned
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            installer-window.png
           if-no-files-found: ignore
           retention-days: 14
