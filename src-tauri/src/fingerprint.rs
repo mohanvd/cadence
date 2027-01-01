@@ -36,7 +36,12 @@ pub fn fingerprint(path: &Path) -> io::Result<String> {
     file.seek(SeekFrom::Start(size - end))?;
     file.read_exact(&mut part)?;
     digest.update(&part);
-    Ok(format!("{size}:{:x}", digest.finalize()))
+    let hex: String = digest
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    Ok(format!("{size}:{hex}"))
 }
 
 /// Whether a file has been deleted, renamed or moved away.

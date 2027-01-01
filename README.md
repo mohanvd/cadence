@@ -268,12 +268,10 @@ for as long as Terso exists. The files have moved twice already, out of this
 repository and back into it, and the second move was one line of `vercel.json`
 because of this; it must never again be a new build.
 
-The workflow uploads the installer three times: under the bundler's own name,
-`Terso_<version>_x64-setup.exe`, which is what the update manifest points at, as
-`Terso-Setup.exe`, which is what the redirect above resolves to, and as
-`Cadence-Setup.exe`, which is what the installer test upgrades from.
-The fixed names exist because a link cannot name a filename that changes every
-release.
+The workflow uploads the installer twice: under the bundler's own name,
+`Terso_<version>_x64-setup.exe`, which is what the update manifest points at, and
+as `Terso-Setup.exe`, which is what the redirect above resolves to. The fixed
+name exists because a link cannot name a filename that changes every release.
 
 ### Secrets
 

@@ -30,9 +30,9 @@ jobs:
     name: Install, upgrade, uninstall
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -49,7 +49,7 @@ jobs:
       # shared between all three.
       - name: Cache FFmpeg
         id: ffmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: src-tauri/ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
@@ -62,19 +62,29 @@ jobs:
         shell: bash
         run: npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
-      - name: Fetch the last release, to upgrade from
+      # 0.10.2 is the last one called Cadence, and copies of it will turn up for
+      # years. The latest is what most people are on.
+      - name: Fetch the releases to upgrade from
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Cadence-Setup.exe' --dir previous
+        run: |
+          gh release download v0.10.2 --repo "$GITHUB_REPOSITORY" --pattern 'Cadence-Setup.exe' --dir cadence
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Terso-Setup.exe' --dir latest
 
-      - name: Install, upgrade and uninstall
+      - name: Upgrade from Cadence 0.10.2, and uninstall
         shell: pwsh
         run: |
           $new = Get-ChildItem src-tauri/target/release/bundle/nsis/Terso_*_x64-setup.exe | Select-Object -First 1
-          ./scripts/test-installer.ps1 -New $new.FullName -Old (Resolve-Path previous/Cadence-Setup.exe)
+          ./scripts/test-installer.ps1 -New $new.FullName -Old (Resolve-Path cadence/Cadence-Setup.exe)
 
-      - uses: actions/upload-artifact@v4
+      - name: Upgrade from the latest release, and uninstall
+        shell: pwsh
+        run: |
+          $new = Get-ChildItem src-tauri/target/release/bundle/nsis/Terso_*_x64-setup.exe | Select-Object -First 1
+          ./scripts/test-installer.ps1 -New $new.FullName -Old (Resolve-Path latest/Terso-Setup.exe)
+
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: terso-installer-unsigned
