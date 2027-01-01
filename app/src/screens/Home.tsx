@@ -58,6 +58,7 @@ export function Home() {
       <CardRow title="Recently played" items={lately} shape="square" keyOf={(album) => album.id}>
         {(album) => <AlbumCard album={album} />}
       </CardRow>
+      {folders.length === 0 && <NoFolders />}
     </div>
   );
 }
@@ -76,6 +77,25 @@ const FirstRun = () => (
       <Button variant="secondary" onClick={() => void openFile()}>Open a file</Button>
     </div>
   </Middle>
+);
+
+/**
+ * For somebody who plays files and has added no folder.
+ *
+ * The first film played takes the place of `FirstRun`, and with it went the
+ * only words that said what a folder is for. Everything else on this page comes
+ * from one, so without this the page stayed a single card for good.
+ */
+const NoFolders = () => (
+  <section className="flex flex-col items-start gap-3">
+    <div>
+      <h2 className="text-[15px] font-semibold text-fg">Your library</h2>
+      <p className="mt-1 max-w-[56ch] text-fg-muted">
+        Add the folders your films, lessons and music are in. They are sorted here, and the files stay where they are.
+      </p>
+    </div>
+    <Button variant="accent" onClick={() => void addFolder()}>Add a folder</Button>
+  </section>
 );
 
 /** What a thing is called, where it belongs, and how much of it is left. */

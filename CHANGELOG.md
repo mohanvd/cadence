@@ -8,6 +8,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Home still offers to add a folder after the first film is played. The offer
+  used to go with that first film, which left a single card on an empty page and
+  nothing to say what a folder is for.
+
 ## [0.11.0] - 2027-01-01
 
 ### Changed
