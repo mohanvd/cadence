@@ -274,6 +274,15 @@ export const BINDINGS: Binding[] = [
   },
 ];
 
+/** Keys that are the same for everybody, because Windows or the digits decide them. */
+export const FIXED_KEYS: { label: string; hint: string; group: Binding['group'] }[] = [
+  { label: 'Jump to 0–90% of the file', hint: '0 – 9', group: 'navigation' },
+  { label: 'Search and commands', hint: 'Ctrl + K', group: 'view' },
+  { label: 'Mini player', hint: 'Ctrl + M', group: 'view' },
+  { label: 'Open a file', hint: 'Ctrl + O', group: 'view' },
+  { label: 'Settings', hint: 'Ctrl + ,', group: 'view' },
+];
+
 /* ── Chords ──
  *
  * A chord is what a binding is matched against: a key, and `shift+` in front
@@ -352,9 +361,16 @@ export function isReservedChord(chord: string): boolean {
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
+  // A slider or a switch takes a few keys and types nothing.
+  if (target instanceof HTMLInputElement && ['range', 'checkbox', 'radio'].includes(target.type)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
+
+const isButtonByKeyboard = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  target.matches(':focus-visible') &&
+  target.closest('button, a, [role="option"], [role="tab"], [role="switch"], input') === target;
 
 export function useKeyboardShortcuts(context: BindingContext, enabled = true): void {
   // Kept in a ref so the listener is bound once and still sees fresh callbacks.
@@ -370,6 +386,9 @@ export function useKeyboardShortcuts(context: BindingContext, enabled = true): v
          slider in a menu, a menu's own navigation. Acting on it again here
          was every arrow on a focused timeline seeking twice. */
       if (event.defaultPrevented) return;
+      /* Somebody who tabbed to a button and presses Space means the button.
+         Somebody who clicked one a while ago and presses Space means the film. */
+      if (event.key === ' ' && isButtonByKeyboard(event.target)) return;
       // Leave browser and OS chords alone.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 

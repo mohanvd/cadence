@@ -34,6 +34,7 @@ export async function createEngine(
       copyVideo: true,
       copyAudio: true,
       audioFallbacks: {},
+      audioCopies: {},
     };
   }
 
@@ -41,10 +42,4 @@ export async function createEngine(
     engine: probe.backend === 'stream' ? new StreamBackend(probe) : new NativeBackend(probe),
     probe,
   };
-}
-
-/** How a file is being played, in the fewest words that stay true. */
-export function describeBackend(probe: ProbeResult): string {
-  if (probe.backend === 'native') return 'Direct playback';
-  return probe.copyVideo && probe.copyAudio ? 'Repackaged' : 'Converted';
 }

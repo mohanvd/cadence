@@ -1,6 +1,6 @@
-# Building Cadence
+# Building Terso
 
-Notes for working on Cadence itself, here so that a machine set up from
+Notes for working on Terso itself, here so that a machine set up from
 scratch, or a decision made a year ago, does not have to be reconstructed from
 memory.
 
@@ -11,6 +11,7 @@ You will need [Node.js](https://nodejs.org) 22 or newer, the
 
 ```bash
 npm install
+npm run fetch:ffmpeg  # once, or nothing that needs FFmpeg will play
 npm run app:dev
 ```
 
@@ -36,12 +37,22 @@ to change the mark; see [brand/README.md](brand/README.md).
 
 ```bash
 npm run typecheck
+npm test
 npm run build
 cargo fmt --all --check      # from src-tauri/
 cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-CI runs all four. It is quicker to find out locally.
+CI runs all six. It is quicker to find out locally.
+
+## Upgrading Tauri
+
+Dependabot leaves Tauri's minor versions alone, because three things have to
+move together: the `@tauri-apps` packages, the crates, and
+`src-tauri/installer/installer.nsi`, which is the CLI's own template with our
+changes in it. Each change is marked "Terso" there. Then run the `Installer`
+workflow.
 
 ## Commits
 
@@ -49,14 +60,13 @@ CI runs all four. It is quicker to find out locally.
 `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`. The changelog is
 written from them, so the subject line is read by people, not just by tooling.
 
-## What Cadence is
+## What Terso is
 
 A narrow shape, kept deliberately. These are the rules a feature is measured
 against, and they are worth rereading before adding one.
 
 - **Keyboard first.** Anything reachable by mouse should be reachable by key.
-- **No network for playback.** Files are read from disk and stay there. Online
-  subtitle search is the single exception, and it is opt-in.
+- **No network for playback.** Files are read from disk and stay there.
 - **Nothing between the user and the frame.** No accounts, no telemetry, no
   update nag that interrupts a film.
 

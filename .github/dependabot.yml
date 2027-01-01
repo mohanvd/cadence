@@ -1,0 +1,47 @@
+# One pull request a week for each of these, rather than one for each package.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      player:
+        patterns: ["*"]
+    ignore:
+      # Pinned on purpose: the player names files inside the package.
+      - dependency-name: jassub
+      # The CLI refuses to build when it and the crates are on different minor
+      # versions, and installer.nsi is pinned to the CLI's own template.
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    groups:
+      site:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    groups:
+      shell:
+        patterns: ["*"]
+    ignore:
+      # Upgraded by hand, together with the packages above.
+      - dependency-name: "tauri*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

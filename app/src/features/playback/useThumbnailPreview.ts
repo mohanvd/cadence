@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { frameUrl, toPlayableUrl } from '@/lib/desktop';
+import { frameUrl, toPlayableUrl } from '@/desktop';
 import { usePlayerStore } from '@/store/playerStore';
 import type { MediaSourceInput, MediaTrack } from '@/engine/types';
 

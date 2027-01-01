@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { decodeSubtitle, loadSubtitleFile } from '../utils/subtitles';
+import { decodeSubtitle, loadSubtitleFile, srtToVtt } from '../utils/subtitles';
 import { DEFAULT_SUBTITLE_STYLE as DEFAULT_STYLE, SUBTITLE_OPTIONS } from '../lib/subtitleStyle';
 import { useSettings } from '../store/settingsStore';
 import {
@@ -7,7 +7,8 @@ import {
   scriptSubtitleTrack,
   pictureSubtitleTrack,
   installedFonts,
-} from '../lib/desktop';
+  toPlayableUrl,
+} from '@/desktop';
 
 /* The style lives in the settings store, so the one the Settings screen shows
    and the one on screen over a film are the same style. The values it may take
@@ -28,9 +29,9 @@ export function useSubtitles(videoRef, videoEl = null) {
   const [offset, setOffset] = useState(0); // in seconds
   const style = useSettings((s) => s.subtitleStyle);
   /**
-   * Where the showing cues came from: `'file'` for one opened from disk, or a
-   * demuxer stream index for one lifted out of the video itself. Null when
-   * nothing is loaded.
+   * Where the showing cues came from: `'file'` for one opened from disk, the
+   * path of one found beside the film, or a demuxer stream index for one lifted
+   * out of the video itself. Null when nothing is loaded.
    *
    * The menu needs it to mark which entry is on. Deriving that from the label
    * would work until two tracks in a film share a name, which is exactly what
@@ -54,7 +55,7 @@ export function useSubtitles(videoRef, videoEl = null) {
    * element the browser parses, and this is a list the overlay walks itself.
    * One of the two is on screen and the other is null.
    *
-   * @type {[import('../lib/desktop').PictureTrack | null, Function]}
+   * @type {[import('@/desktop').PictureTrack | null, Function]}
    */
   const [pictures, setPictures] = useState(null);
 
@@ -64,7 +65,7 @@ export function useSubtitles(videoRef, videoEl = null) {
    * The third of three, and like the other two it is set only when the others
    * are null. A track is words, or a script, or pictures.
    *
-   * @type {[import('../lib/desktop').SubtitleScript | null, Function]}
+   * @type {[import('@/desktop').SubtitleScript | null, Function]}
    */
   const [script, setScript] = useState(null);
   /**
@@ -116,7 +117,7 @@ export function useSubtitles(videoRef, videoEl = null) {
     video.appendChild(track);
     trackElRef.current = track;
     /* Published as state, because what reads it is a component rather than
-       this hook: the element parses the file and holds the cues, and Cadence
+       this hook: the element parses the file and holds the cues, and Terso
        draws them. */
     setTextTrack(track.track ?? null);
 
@@ -164,7 +165,7 @@ export function useSubtitles(videoRef, videoEl = null) {
    *
    * `hidden` rather than `showing` is the whole arrangement. A hidden track is
    * still parsed and still maintains `activeCues` as the clock runs; what it
-   * does not do is paint. Cadence paints, in an ordinary element over the
+   * does not do is paint. Terso paints, in an ordinary element over the
    * video, which is what buys everything the native rendering cannot be talked
    * into: text that sits above the control bar rather than behind it, a
    * backdrop that is one box behind the whole line, and a right-to-left line
@@ -229,7 +230,7 @@ export function useSubtitles(videoRef, videoEl = null) {
   /**
    * Put a script on screen, whatever produced it.
    *
-   * @param {import('../lib/desktop').SubtitleScript} next
+   * @param {import('@/desktop').SubtitleScript} next
    * @param {string} name Shown in the menu.
    * @param {string} id `'file'`, or a demuxer stream index.
    */
@@ -393,6 +394,39 @@ export function useSubtitles(videoRef, videoEl = null) {
     [adoptScript]
   );
 
+  /**
+   * Show a subtitle file that was found beside the film.
+   *
+   * @param {string} path The subtitle file, which is also its id.
+   * @param {string} name Shown in the menu.
+   * @returns {Promise<{ ok: boolean, error?: string }>}
+   */
+  const loadBeside = useCallback(
+    async (path, name) => {
+      requestRef.current += 1;
+      const request = requestRef.current;
+      setPendingId(path);
+      try {
+        const response = await fetch(toPlayableUrl(path));
+        if (!response.ok) throw new Error(`${response.status}`);
+        const text = decodeSubtitle(await response.arrayBuffer());
+        const ext = path.split('.').pop()?.toLowerCase();
+        const scripted = ext === 'ass' || ext === 'ssa';
+        const installed = scripted ? await installedFonts() : {};
+        if (request !== requestRef.current) return { ok: false };
+        if (scripted) adoptScript({ text, fonts: [], installed }, name, path);
+        else adopt(ext === 'srt' ? srtToVtt(text) : text, name, path);
+        return { ok: true };
+      } catch {
+        if (request !== requestRef.current) return { ok: false };
+        return { ok: false, error: 'That file could not be read' };
+      } finally {
+        if (request === requestRef.current) setPendingId(null);
+      }
+    },
+    [adopt, adoptScript]
+  );
+
   const changeOffset = useCallback((delta) => {
     setOffset((prev) => {
       const next = prev + delta;
@@ -454,6 +488,7 @@ export function useSubtitles(videoRef, videoEl = null) {
     offset,
     style,
     loadFile,
+    loadBeside,
     loadEmbedded,
     loadScript,
     loadPictures,

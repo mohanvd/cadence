@@ -1,13 +1,16 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
+import { Transport } from '@/components/frame/Transport';
+import { useExclusiveMenu } from '@/components/ui/popover';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/format';
 import type { MediaSourceInput } from '@/engine/types';
 import { useKeyboardShortcuts } from '@/features/keyboard/useKeyboardShortcuts';
 import { usePlayerFeatures } from '@/features/usePlayerFeatures';
-import { usePlaybackMemory } from '@/features/playback/usePlaybackMemory';
+import { usePlayCount } from '@/features/playback/usePlayCount';
+import { usePlaybackMemory, type ResumeInfo } from '@/features/playback/usePlaybackMemory';
 import { useWheelControls } from '@/features/playback/useWheelControls';
 import {
   useMediaSession,
@@ -15,10 +18,20 @@ import {
 } from '@/features/playback/useSystemIntegration';
 import { useMusicMode } from '@/features/playback/useMusicMode';
 import { useNowPlaying } from '@/features/playback/useNowPlaying';
+import { useSection } from '@/features/playback/useSection';
 import { useVideoFit } from '@/features/playback/useVideoFit';
+import { takeSubtitles } from '@/features/dropped';
+import { leaveMini, useWindowDrag } from '@/features/mini';
+import { useFilmFacts } from '@/features/useFilmFacts';
+import { useLesson } from '@/features/useLesson';
+import { useMedia } from '@/features/useMedia';
+import { pictureFacts } from '@/lib/facts';
+import { closeMenu, closeMenus } from '@/lib/menus';
+import { titleOf } from '@/lib/videos';
+import { enterCourse } from '@/store/speedStore';
 import { useSettings } from '@/store/settingsStore';
-import { settingsOpen } from '@/store/viewStore';
-import { setWindowFullscreen } from '@/lib/desktop';
+import { settingsOpen, useViewStore } from '@/store/viewStore';
+import { setWindowFullscreen, toPlayableUrl } from '@/desktop';
 import { MusicStage } from './MusicStage';
 import { Toaster, useToaster } from '@/components/ui/toaster';
 import { PortalContainerProvider } from '@/components/ui/portal-container';
@@ -32,24 +45,26 @@ import { ShortcutsSheet } from './ShortcutsSheet';
 import { PlayerContextMenu } from './PlayerContextMenu';
 import {
   usePlayerStore,
-  usePlaybackLabel,
+  useTrackState,
   useIsLoading,
   useIsPaused,
   usePlayerActions,
   usePlayerError,
   useVideoEl,
 } from '@/store/playerStore';
-import { useQueueStore } from '@/store/queueStore';
-import { ControlBar } from './ControlBar';
-import { MusicTransport } from '@/components/music/MusicTransport';
+import { notify } from '@/store/noticeStore';
+import { isMusic, useQueueControls, useSession } from '@/store/sessionStore';
+import { fileKey, nameOf } from '@/lib/identity';
+import { FilmControls, FilmHead } from './FilmControls';
+import { LectureControls, LectureHead } from './LectureControls';
+import { LecturePanel } from './LecturePanel';
+import { MiniFilm, MiniMusic } from './MiniPlayer';
 import { SettingsMenu } from './SettingsMenu';
 import { SubtitleOverlay } from './SubtitleOverlay';
-
-/** What a subtitle file may be called. The menu's file picker offers the same. */
-const SUBTITLE_EXTENSIONS = ['srt', 'vtt', 'ass', 'ssa'];
+import { TracksPanel } from './TracksPanel';
 
 /** Hide the cursor and chrome after this long without pointer movement. */
-const IDLE_MS = 2600;
+const IDLE_MS = 2500;
 
 /**
  * How long a click on the picture waits to see whether it is half of a
@@ -61,39 +76,8 @@ export interface PlayerSurfaceProps {
   source: MediaSourceInput;
   title: string;
   onBack: () => void;
-  /**
-   * Put away rather than closed: the file keeps playing, hidden, and only the
-   * bar along the bottom is on screen.
-   *
-   * Rendered from in here rather than by the window, because the settings menu
-   * needs this component's own feature state, the equalizer, the sleep timer,
-   * the loop, and a bar drawn outside it would either go without them or
-   * would need all of it hoisted out for one menu.
-   */
-  minimised?: boolean;
-  /** Bring the player back to the front from the docked bar. */
-  onExpand?: (() => void) | undefined;
-  /**
-   * Put the player away without stopping it.
-   *
-   * What the back arrow means for music. Leaving a record playing while you go
-   * and look for the next one is the ordinary thing to do; stopping it because
-   * somebody wanted to see the library again is not. A film has no equivalent,
-   * nobody browses while watching one, so back there still means back.
-   */
-  onMinimise?: (() => void) | undefined;
-  onNext?: (() => void) | undefined;
-  onPrevious?: (() => void) | undefined;
-  /**
-   * Whether the end of this file starts the next one.
-   *
-   * Always, for a queue somebody chose in the library: that is what a queue
-   * is. For the rest of a folder it is a setting, because the next episode
-   * starting by itself at two in the morning is not what everyone wants.
-   */
-  advanceOnEnd?: boolean;
-  /** Where this file sits in its folder, when there is more than one. */
-  position?: { index: number; total: number } | undefined;
+  /** Something else fills the window for now. The picture goes and the film waits. */
+  covered: boolean;
 }
 
 /**
@@ -108,14 +92,13 @@ export function PlayerSurface({
   source,
   title,
   onBack,
-  onMinimise,
-  minimised = false,
-  onExpand,
-  onNext,
-  onPrevious,
-  advanceOnEnd = true,
-  position,
+  covered,
 }: PlayerSurfaceProps) {
+  const queue = useQueueControls();
+  const onNext = queue.hasNext ? queue.next : undefined;
+  const onPrevious = queue.hasPrevious ? queue.previous : undefined;
+  const position = queue.total > 1 ? { index: queue.index, total: queue.total } : null;
+  const key = fileKey(source);
   const shellRef = React.useRef<HTMLDivElement>(null);
   // The portal target must be state, not just a ref: menus render on the same
   // pass the shell mounts, and a ref would still be null at that point.
@@ -131,7 +114,8 @@ export function PlayerSurface({
   const loading = useIsLoading();
   const paused = useIsPaused();
   const error = usePlayerError();
-  const playbackLabel = usePlaybackLabel();
+  const { tracks, selectedAudioId } = useTrackState();
+  const probe = usePlayerStore((state) => state.probe);
 
   const [chromeVisible, setChromeVisible] = React.useState(true);
   // Read rather than assumed: the player can mount while the page is already
@@ -140,45 +124,81 @@ export function PlayerSurface({
     typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const { open: tracksOpen, onOpenChange: setTracksOpen } = useExclusiveMenu('tracks', { stays: true });
+  // Over the picture only in a narrow window, and then it is a panel like any other.
+  const { open: notesOpen, onOpenChange: setNotesOpen } = useExclusiveMenu('notes', { stays: true });
   const ambient = useSettings((s) => s.ambient);
   const feedbackRef = React.useRef<GestureFeedbackHandle>(null);
 
-  const { toasts, show: showToast } = useToaster();
-  const features = usePlayerFeatures({ fileKey: source.name, onToast: showToast });
+  /* Music has no screen of its own, only the transport, so anything it has to
+     say is said by the window. */
+  const music = isMusic(source);
+  const { toasts, show } = useToaster();
+  const showToast = music ? notify : show;
+  const features = usePlayerFeatures({
+    fileKey: key,
+    path: source.kind === 'path' ? source.path : null,
+    name: source.name,
+    onToast: showToast,
+  });
   const fit = useVideoFit();
 
   /**
-   * Go on to the next file when this one runs out.
+   * Tell the queue how this file went: it ran out, or it would not play.
    *
-   * The whole point of the queue. Someone watching a season should not have to
-   * come back to the machine between episodes, which is the one thing a player
-   * with no playlist forces on them.
-   *
-   * Subscribed here rather than in the store so it can be conditional: looping
-   * is a deliberate instruction to play this file again, and advancing over it
-   * would obey the queue and disobey the viewer.
+   * Not while looping, which is an instruction to play this file again.
    */
   const looping = features.loop;
   React.useEffect(() => {
-    if (!onNext || looping || !advanceOnEnd) return undefined;
+    const { ended, failed } = useSession.getState();
     return usePlayerStore.subscribe((state, previous) => {
-      if (state.ended && !previous.ended) onNext();
+      if (state.ended && !previous.ended && !looping) ended();
+      if (state.error && !previous.error) failed();
     });
-  }, [onNext, looping, advanceOnEnd]);
+  }, [looping]);
 
-  // Volume, speed and playhead survive reloads and file switches.
-  const resume = usePlaybackMemory(source.name);
+  const resume = usePlaybackMemory(key);
+  usePlayCount(music && source.kind === 'path' ? key : null);
   const musicMode = useMusicMode(showToast);
-  /* Music, as opposed to a film being listened to with the picture off. The
-     forced flag is the honest test: it means the file has no video track at
-     all, which is what makes subtitles, brightness and a frame grab things
-     that cannot apply rather than things somebody turned off. */
-  const isMusic = musicMode.forced;
-  const song = useNowPlaying(source, isMusic);
+  const song = useNowPlaying(source, music);
   const path = source.kind === 'path' ? source.path : null;
-  /* What this track was played as part of, an album, an artist, a search, a
-     playlist. Blank when a file was simply opened, which is its own answer. */
-  const queueLabel = useQueueStore((state) => state.label);
+  const facts = useFilmFacts(music ? null : path);
+  const section = useSection(key);
+
+  /* A lesson keeps its place in a course, and the speed that course is heard
+     at. In full screen it is watched as a film is: the notes are for sitting
+     at a desk. The element that holds the picture is the same one in both, so
+     going from one to the other does not touch what is playing. */
+  const lesson = useLesson(music ? null : path);
+  const mini = useViewStore((state) => state.mini);
+  const lecture = !isFullscreen && !mini && path !== null ? lesson : null;
+  const roomForNotes = useMedia('(min-width: 980px)');
+  const course = lesson?.course.id ?? null;
+  React.useEffect(() => {
+    enterCourse(course);
+    return () => enterCourse(null);
+  }, [course]);
+
+  // Both belong to this file, and outlive this component unless told.
+  React.useEffect(
+    () => () => {
+      closeMenu('tracks');
+      closeMenu('notes');
+    },
+    [key, mini],
+  );
+
+  // The list of keys covers the whole player.
+  React.useEffect(() => {
+    if (shortcutsOpen) closeMenus();
+  }, [shortcutsOpen]);
+
+  // There is no room in it to say what went wrong, or for a list of keys.
+  React.useEffect(() => {
+    if (mini && ((error && !music) || shortcutsOpen)) leaveMini();
+  }, [mini, music, error, shortcutsOpen]);
+  const drag = useWindowDrag(mini && !music);
+
   // Media keys, the OS Now Playing panel, and the taskbar transport.
   useMediaSession(
     song?.title ?? title,
@@ -188,7 +208,7 @@ export function PlayerSurface({
     song?.artist ?? (position ? `${position.index} of ${position.total}` : ''),
     { next: onNext, previous: onPrevious },
     song?.album ?? '',
-    isMusic,
+    music,
   );
   // Stop the display dimming mid-lecture, but only while actually playing, and
   // never in music mode, where holding the screen awake for audio is the exact
@@ -226,18 +246,19 @@ export function PlayerSurface({
     features.zoomPan.isZoomed,
   ]);
 
-  /** Accept a subtitle file dropped anywhere on the player. */
-  const handleDrop = React.useCallback(
-    async (event: React.DragEvent) => {
-      const file = event.dataTransfer?.files?.[0];
-      if (!file) return;
-      const ext = file.name.split('.').pop()?.toLowerCase();
-      if (!SUBTITLE_EXTENSIONS.includes(ext ?? '')) return;
-      event.preventDefault();
-      await features.loadSubtitleFile(file);
-    },
-    [features],
-  );
+  /** Subtitles dropped on the window belong to this film. */
+  const { loadSubtitleFile } = features;
+  const loadSubtitles = React.useRef(loadSubtitleFile);
+  loadSubtitles.current = loadSubtitleFile;
+  React.useEffect(() => {
+    if (music) return undefined;
+    return takeSubtitles((dropped) => {
+      void fetch(toPlayableUrl(dropped))
+        .then((response) => response.blob())
+        .then((blob) => loadSubtitles.current(new File([blob], nameOf(dropped))))
+        .catch(() => show('That file could not be read'));
+    });
+  }, [music, show]);
 
   // Load whenever the source changes; tear down on unmount.
   React.useEffect(() => {
@@ -257,10 +278,11 @@ export function PlayerSurface({
    * help: that element's own handler runs first, on the way up.
    */
   React.useEffect(() => {
+    if (music) return;
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body) active.blur();
     shellRef.current?.focus({ preventScroll: true });
-  }, [source]);
+  }, [source, music]);
 
   /**
    * Keep the window, the button and the page agreeing about fullscreen.
@@ -287,13 +309,17 @@ export function PlayerSurface({
     };
   }, []);
 
-  /* A player put away is `display: none`, and a hidden element left
-     fullscreen is a black screen with nothing on it. */
+  /* A covered film is `display: none`, and a hidden element left fullscreen is
+     a black screen with nothing on it. It waits, and carries on after if it was
+     playing before. */
   React.useEffect(() => {
-    if (minimised && document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => {});
-    }
-  }, [minimised]);
+    if (!covered || music) return undefined;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    const { paused: still, pause } = usePlayerStore.getState();
+    if (still) return undefined;
+    pause();
+    return () => usePlayerStore.getState().play();
+  }, [covered, music]);
 
   const revealChrome = React.useCallback(() => {
     setChromeVisible(true);
@@ -301,9 +327,10 @@ export function PlayerSurface({
     // Chrome stays put while paused (a paused player is being read, not
     // watched) and in music mode, where hiding the transport would leave an
     // empty screen with no way back to it.
-    if (paused || musicMode.enabled) return;
+    // It also stays while tracks are being chosen, which takes listening.
+    if (paused || musicMode.enabled || tracksOpen) return;
     idleTimer.current = window.setTimeout(() => setChromeVisible(false), IDLE_MS);
-  }, [paused, musicMode.enabled]);
+  }, [paused, musicMode.enabled, tracksOpen]);
 
   React.useEffect(() => {
     revealChrome();
@@ -318,6 +345,7 @@ export function PlayerSurface({
   const fullscreenBusyUntil = React.useRef(0);
   const toggleFullscreen = React.useCallback(() => {
     if (performance.now() < fullscreenBusyUntil.current) return;
+    leaveMini();
     const shell = shellRef.current;
     const change = document.fullscreenElement
       ? document.exitFullscreen()
@@ -357,9 +385,9 @@ export function PlayerSurface({
        sign the click landed. Music has a transport on screen the whole time
        whose button has just swapped, which is the same confirmation without a
        glyph the size of a fist over the artwork. */
-    if (!isMusic) triggerFeedback('play', wasPaused ? 'play' : 'pause');
+    if (!music) triggerFeedback('play', wasPaused ? 'play' : 'pause');
     revealChrome();
-  }, [togglePlay, triggerFeedback, revealChrome, isMusic]);
+  }, [togglePlay, triggerFeedback, revealChrome, music]);
 
   /**
    * Drag to pan while zoomed.
@@ -377,7 +405,7 @@ export function PlayerSurface({
 
   const handlePanStart = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!isZoomed || event.button !== 0 || event.pointerType === 'touch') return;
+      if (!isZoomed || mini || event.button !== 0 || event.pointerType === 'touch') return;
       dragOrigin.current = { x: event.clientX, y: event.clientY };
       dragMoved.current = false;
       try {
@@ -388,7 +416,7 @@ export function PlayerSurface({
       }
       startPan(event);
     },
-    [isZoomed, startPan],
+    [isZoomed, mini, startPan],
   );
 
   const handlePanMove = React.useCallback(
@@ -440,19 +468,24 @@ export function PlayerSurface({
       clickTimer.current = undefined;
       // The second click of a double: the double-click handler has it.
       if (event.detail > 1) return;
+      if (tracksOpen) {
+        setTracksOpen(false);
+        return;
+      }
       clickTimer.current = window.setTimeout(() => {
         clickTimer.current = undefined;
         togglePlayWithFeedback();
       }, CLICK_DELAY_MS);
     },
-    [togglePlayWithFeedback],
+    [togglePlayWithFeedback, tracksOpen],
   );
 
   const handleSurfaceDoubleClick = React.useCallback(() => {
     window.clearTimeout(clickTimer.current);
     clickTimer.current = undefined;
-    toggleFullscreen();
-  }, [toggleFullscreen]);
+    if (mini) leaveMini();
+    else toggleFullscreen();
+  }, [toggleFullscreen, mini]);
 
   /**
    * Wheel over the picture adjusts volume; a horizontal trackpad swipe scrubs.
@@ -497,64 +530,85 @@ export function PlayerSurface({
     return () => window.removeEventListener('keydown', onKey);
   }, [revealChrome]);
 
-  /* The same menu wherever the bar is, and mounted in only one of them at a
-     time. Two popovers sharing one exclusive-menu id fight: opening either
-     puts the id in the store, the copy inside the hidden overlay sees itself
-     open, dismisses because nothing there can take focus, and clears the id
-     again, so the visible one flickers open and shut in the same frame. */
-  const musicSettings = (
-    <SettingsMenu
-      features={features}
-      ambient={{ enabled: ambient, toggle: toggleAmbient }}
-      musicMode={musicMode}
-      fit={fit}
-      music
-    />
-  );
+  const shown = lecture !== null || chromeVisible;
+  const controls = {
+    features,
+    ambient: { enabled: ambient, toggle: toggleAmbient },
+    musicMode,
+    fit,
+    music: musicMode.forced,
+    tracksOpen,
+    onTracks: () => setTracksOpen(!tracksOpen),
+    onFullscreen: toggleFullscreen,
+  };
 
-  /* Put away: the engine keeps its element and its position, and what is on
-     screen is the bar. The overlay below stays mounted and hidden rather than
-     being torn down, because tearing it down would take the decoder with it. */
   return (
     <TooltipProvider delayDuration={400}>
-      {/* Menus from the docked bar portal to the document, not into the hidden
-          overlay, a menu mounted inside `display: none` is a menu that opens
-          and cannot be seen. */}
-      <PortalContainerProvider container={minimised ? null : shellEl}>
-      {minimised && isMusic && (
-        <div className="music-bar--docked">
-          <MusicTransport
+      {/* With music the overlay is hidden, and a menu mounted in it would open
+          where nobody can see it. */}
+      <PortalContainerProvider container={music ? null : shellEl}>
+        {music && mini && <MiniMusic path={path} title={title} song={song} />}
+        {music && !mini && (
+          <Transport
             path={path}
             title={title}
             song={song}
-            expanded={false}
-            onToggleExpand={onExpand ?? (() => {})}
-            onNext={onNext}
-            onPrevious={onPrevious}
-            extra={musicSettings}
+            extra={
+              <SettingsMenu
+                features={features}
+                ambient={{ enabled: ambient, toggle: toggleAmbient }}
+                musicMode={musicMode}
+                fit={fit}
+                music
+              />
+            }
           />
-        </div>
-      )}
+        )}
+        {music && !mini && resume && <ResumeNotice resume={resume} className="fixed bottom-[88px] left-3.5" />}
+        {music && shortcutsOpen && (
+          <div className="fixed inset-0 z-[210]">
+            <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />
+          </div>
+        )}
 
       <div
         ref={attachShell}
-        hidden={minimised}
+        hidden={music || covered}
         // Focusable so the player itself can hold focus, but not a tab stop,
         // Tab should still reach the real controls inside it.
         tabIndex={-1}
         className={cn(
-          /* No `h-full`: the class below is `position: fixed` with an inset
-             that already sizes it, and a height of 100% *of the viewport*
-             applied on top of a 46px offset pushed the bottom of the player,
-             and the transport sitting on it, off the bottom of the window. */
-          'player-overlay overflow-hidden bg-black outline-none',
-          !chromeVisible && 'cursor-none',
+          'player-overlay fixed inset-0 z-[100] overflow-hidden outline-none',
+          // Not while it is put away: `flex` would win over `hidden`.
+          lecture && !covered && 'flex',
+          !shown && 'cursor-none',
         )}
-        onPointerMove={revealChrome}
-        onPointerLeave={() => !paused && setChromeVisible(false)}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={handleDrop}
+        {...drag}
+        onPointerMove={(event) => {
+          revealChrome();
+          drag.onPointerMove(event);
+        }}
+        onPointerLeave={() => !paused && !tracksOpen && setChromeVisible(false)}
       >
+        <div className={lecture ? 'flex min-w-0 flex-[999_1_640px] flex-col bg-base' : 'contents'}>
+          {lecture && (
+            <LectureHead
+              lesson={lecture}
+              onBack={onBack}
+              panel={
+                roomForNotes
+                  ? null
+                  : { open: notesOpen, toggle: () => setNotesOpen(!notesOpen) }
+              }
+            />
+          )}
+
+          <div
+            className={cn(
+              'overflow-hidden bg-[var(--picture-ground)]',
+              lecture ? 'relative min-h-0 flex-1' : 'absolute inset-0',
+            )}
+          >
         {/* The glow samples video frames, so once the picture is off it has
             nothing to sample and nothing to justify its cost. */}
         <AmbientGlow enabled={ambient && !musicMode.enabled} />
@@ -598,7 +652,8 @@ export function PlayerSurface({
           script={features.subtitles.script}
           style={features.subtitles.style}
           visible={features.subtitles.enabled && !musicMode.enabled}
-          lifted={chromeVisible}
+          lifted={!lecture && chromeVisible}
+          aside={tracksOpen}
           video={videoEl}
           offset={features.subtitles.offset}
         />
@@ -610,7 +665,7 @@ export function PlayerSurface({
         )}
 
         {error && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/85 p-6">
+          <div className="absolute inset-0 z-[19] flex items-center justify-center bg-black/85 p-6">
             <div className="max-w-md rounded-[var(--radius-panel)] border border-line bg-surface-1 p-6 text-center shadow-[var(--shadow-panel)]">
               <Icon name="alert" size={32} className="mx-auto mb-3 text-warning" />
               <h2 className="text-base font-semibold text-fg">Can&apos;t play this file</h2>
@@ -622,120 +677,101 @@ export function PlayerSurface({
           </div>
         )}
 
-        {/* Top bar: title and provenance. */}
-        <div
-          data-player-chrome
-          className={cn(
-            'scrim-top absolute inset-x-0 top-0 z-20 flex items-center gap-3 pb-4',
-            // Clear of the notch and the rounded corners in landscape.
-            'pt-[max(16px,env(safe-area-inset-top))]',
-            'pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))]',
-            'transition-opacity duration-200 ease-[var(--ease-out-quint)]',
-            chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
-          )}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {/* No back arrow here at all. Being in the player is a position in
-              the window's own history, film or track, so the arrow in the
-              window bar leaves it, and two back arrows a few pixels apart,
-              doing the same thing, is one too many. */}
-          {/* For music the name is already the largest thing on the screen and
-              the bar along the bottom says it a second time. A third copy up
-              here is furniture, so what is left is where you came from. */}
-          <h1 className="min-w-0 flex-1 truncate text-[15px] font-medium tracking-[-0.01em] text-white">
-            {isMusic ? <span className="text-white/55">{queueLabel}</span> : title}
-          </h1>
-          {/* Where this file sits among the others beside it. Absent for a
-              film on its own, where "1 of 1" is a fact nobody needed. */}
-          {position && (
-            <span className="shrink-0 text-[12px] tabular-nums text-white/50">
-              {position.index} of {position.total}
-            </span>
-          )}
-          {/* Only ever shown when something is happening to the file on the
-              way in, so that it reads as an explanation rather than furniture. */}
-          {playbackLabel && (
-            <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[11px] font-medium text-white/70">
-              {playbackLabel}
-            </span>
-          )}
-        </div>
-
-        {/* Music gets the same bar it has when the player is put away, so
-            collapsing the player moves nothing. A film keeps the control bar,
-            which carries a timeline with thumbnails, subtitles, bookmarks and
-            a frame grab, none of which an album has any use for. */}
-        {isMusic && !minimised ? (
-          <div className="music-bar--player">
-            <MusicTransport
-              path={path}
-              title={title}
-              song={song}
-              expanded
-              onToggleExpand={onMinimise ?? onBack}
-              onNext={onNext}
-              onPrevious={onPrevious}
-              extra={musicSettings}
-            />
-          </div>
-        ) : isMusic ? null : (
-          <ControlBar
-            visible={chromeVisible && !error}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={toggleFullscreen}
+        {tracksOpen && !music && (
+          <TracksPanel
             features={features}
-            ambient={{ enabled: ambient, toggle: toggleAmbient }}
-            musicMode={musicMode}
-            fit={fit}
-            onNext={onNext}
-            onPrevious={onPrevious}
-            music={isMusic}
+            onClose={() => setTracksOpen(false)}
+            className={cn(
+              'absolute',
+              lecture
+                ? 'right-3 bottom-3 max-h-[calc(100%-24px)]'
+                : 'right-5 bottom-[calc(var(--control-height)+18px)] max-h-[calc(100%-var(--control-height)-74px)]',
+            )}
           />
         )}
 
-        {resume && chromeVisible && !minimised && (
-          <div
-            data-player-chrome
-            className={cn(
-              'absolute z-30 flex items-center gap-3 rounded-full border border-line bg-surface-1/90 py-2 pr-2 pl-4 text-[13px] shadow-[var(--shadow-panel)] backdrop-blur-xl animate-in fade-in-0 slide-in-from-bottom-2',
-              // Clear of the control bar underneath it.
-              'bottom-28 left-6',
-            )}
-          >
-            {/* Two sentences for two situations. A film says what it did and
-                offers to undo it; a track says what it could do and offers to
-                do it, having started at the beginning like a track should. */}
-            <span className="text-fg-muted">
-              {resume.taken ? 'Resumed from' : 'You stopped at'}{' '}
-              <span className="tabular-nums text-fg">{formatTime(resume.from)}</span>
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={resume.taken ? resume.startOver : resume.resume}
-            >
-              {resume.taken ? 'Start over' : 'Go there'}
-            </Button>
-            {/* The offer waits rather than expiring, so it needs a way out.
-                The film's notice retires on its own and needs none. */}
-            {!resume.taken && (
-              <button
-                type="button"
-                onClick={resume.startOver}
-                aria-label="Dismiss"
-                className="flex size-7 items-center justify-center rounded-full text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg"
-              >
-                <Icon name="close" size={13} />
-              </button>
-            )}
-          </div>
+        {!music && !mini && resume && shown && !tracksOpen && (
+          <ResumeNotice
+            resume={resume}
+            className={cn('absolute', lecture ? 'bottom-4 left-4' : 'bottom-28 left-6')}
+          />
         )}
 
         <GestureFeedback ref={feedbackRef} />
-        {shortcutsOpen && <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />}
+          </div>
+
+          {mini && !music ? (
+            <MiniFilm shown={shown && !error} />
+          ) : lecture ? (
+            <LectureControls path={path!} section={section} {...controls} />
+          ) : (
+            !music && (
+              <>
+                <FilmHead
+                  title={source.kind === 'url' ? title : titleOf(title)}
+                  facts={pictureFacts(tracks, probe, facts.bits, selectedAudioId)}
+                  shown={shown}
+                  fullscreen={isFullscreen}
+                  onBack={onBack}
+                />
+                <FilmControls
+                  chapters={facts.chapters}
+                  shown={shown && !error}
+                  fullscreen={isFullscreen}
+                  {...controls}
+                />
+              </>
+            )
+          )}
+        </div>
+
+        {lecture && (roomForNotes || notesOpen) && (
+          <LecturePanel
+            lesson={lecture}
+            fileKey={key}
+            bookmarks={features.bookmarks}
+            docked={roomForNotes}
+          />
+        )}
+
+        {!music && shortcutsOpen && <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />}
         <Toaster toasts={toasts} />
       </div>
       </PortalContainerProvider>
     </TooltipProvider>
+  );
+}
+
+/** Where the file was left, and the way back there. */
+function ResumeNotice({ resume, className }: { resume: ResumeInfo; className: string }) {
+  return (
+    <div
+      data-player-chrome
+      className={cn(
+        'z-30 flex items-center gap-3 rounded-[10px] border border-line bg-surface-1 py-2 pr-2 pl-4 text-[13px] shadow-[var(--cd-lift-3)] animate-in fade-in-0 slide-in-from-bottom-2',
+        className,
+      )}
+    >
+      {/* A film says what it did and offers to undo it. A song started at the
+          beginning, as a song should, and offers to go there instead. */}
+      <span className="text-fg-muted">
+        {resume.taken ? 'Resumed from' : 'You stopped at'}{' '}
+        <span className="text-fg tabular-nums">{formatTime(resume.from)}</span>
+      </span>
+      <Button variant="secondary" size="sm" onClick={resume.taken ? resume.startOver : resume.resume}>
+        {resume.taken ? 'Start over' : 'Go there'}
+      </Button>
+      {/* The offer waits, so it needs a way out. The explanation leaves by itself. */}
+      {!resume.taken && (
+        <button
+          type="button"
+          onClick={resume.startOver}
+          aria-label="Dismiss"
+          className="flex size-7 items-center justify-center rounded-[6px] text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
+        >
+          <Icon name="close" size={13} />
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { useVideoEl, usePlayerStore } from '@/store/playerStore';
+import { subtitlesBeside } from '@/desktop';
+import { describeBeside, type SubtitleBeside } from '@/lib/beside';
 import { describeTrack } from '@/lib/format';
+import { isSoundOnly } from '@/lib/media';
 import type { MediaTrack } from '@/engine/types';
 
 // The feature hooks predate the engine and are written against a React ref.
@@ -29,8 +32,12 @@ export function useVideoRef(): React.RefObject<HTMLVideoElement | null> {
 }
 
 export interface PlayerFeatureOptions {
-  /** Storage key for per-file state such as bookmarks. */
+  /** From `fileKey`, for what is kept about this file. */
   fileKey: string;
+  /** The file's own name, which is all older versions knew it by. */
+  name: string;
+  /** Null for a file that is not on a disk. */
+  path: string | null;
   onToast: (message: string) => void;
 }
 
@@ -38,14 +45,14 @@ export interface PlayerFeatureOptions {
  * Instantiates every optional player feature and wires the cross-cutting
  * behaviour that used to live inline in the old `Player` component.
  */
-export function usePlayerFeatures({ fileKey, onToast }: PlayerFeatureOptions) {
+export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatureOptions) {
   const videoRef = useVideoRef();
   // The element itself, for effects that must re-run when a backend swap or a
   // file switch replaces it. The ref alone is stable by design and so would
   // never re-trigger them.
   const videoEl = useVideoEl();
 
-  const bookmarks = useBookmarks(fileKey);
+  const bookmarks = useBookmarks(fileKey, name, path);
   // The element is passed as well as the ref: the subtitle track is a real DOM
   // child of it, so it has to be re-attached whenever a backend swap or a file
   // switch builds a new one.
@@ -74,6 +81,28 @@ export function usePlayerFeatures({ fileKey, onToast }: PlayerFeatureOptions) {
     // wipe subtitles the moment any unrelated state changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileKey]);
+
+  /** Subtitle files named after the film. Listed, and never switched on by themselves. */
+  const [beside, setBeside] = React.useState<SubtitleBeside[]>([]);
+  React.useEffect(() => {
+    setBeside([]);
+    if (!path || isSoundOnly(path)) return undefined;
+    let gone = false;
+    void subtitlesBeside(path).then((found) => {
+      if (!gone) setBeside(describeBeside(path, found));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [path]);
+
+  const selectSubtitleBeside = React.useCallback(
+    async (file: SubtitleBeside) => {
+      const { ok, error } = await subtitles.loadBeside(file.path, file.name);
+      if (!ok && error) onToast(error);
+    },
+    [subtitles, onToast],
+  );
 
   const addBookmarkAtPlayhead = React.useCallback(async () => {
     const time = videoRef.current?.currentTime;
@@ -146,6 +175,8 @@ export function usePlayerFeatures({ fileKey, onToast }: PlayerFeatureOptions) {
     takeScreenshot,
     loadSubtitleFile,
     selectSubtitleTrack,
+    subtitlesBeside: beside,
+    selectSubtitleBeside,
   };
 }
 

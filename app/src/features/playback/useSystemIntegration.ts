@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useCoverArt } from './useCoverArt';
 import { usePlayerStore } from '@/store/playerStore';
-import { isDesktop, onNowPlaying, setNowPlaying } from '@/lib/desktop';
+import { isDesktop, onNowPlaying, setNowPlaying } from '@/desktop';
 
 /**
  * Wires the player into the operating system.
@@ -40,7 +40,7 @@ export function useMediaSession(
       /* Who it is by when the file says so, and the program's own name when it
          does not. A panel with an empty line where the artist goes reads as
          something that failed to load rather than as a file with no tags. */
-      artist: subtitle || 'Cadence',
+      artist: subtitle || 'Terso',
       album,
     });
 
@@ -127,24 +127,13 @@ function useShellNowPlaying(
   React.useEffect(() => {
     if (!isDesktop()) return undefined;
 
-    let stop: (() => void) | null = null;
-    let live = true;
-
-    void onNowPlaying((action) => {
+    return onNowPlaying((action) => {
       const store = usePlayerStore.getState();
       if (action === 'play') store.play();
       else if (action === 'pause') store.pause();
       else if (action === 'next') handlerRef.current.next?.();
       else if (action === 'previous') handlerRef.current.previous?.();
-    }).then((off) => {
-      if (live) stop = off;
-      else off();
     });
-
-    return () => {
-      live = false;
-      stop?.();
-    };
   }, []);
 
   const next = !!handlers.next;

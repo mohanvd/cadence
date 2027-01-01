@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { create } from 'zustand';
 import {
   pickPlaylist,
@@ -8,139 +9,145 @@ import {
   playlistImport,
   playlistRename,
   playlistSet,
-  playlists as readPlaylists,
-} from '@/lib/desktop';
-import type { Song } from './libraryStore';
+  playlists,
+  type Playlist,
+} from '@/desktop';
+import { pathKey } from '@/lib/identity';
+import type { Song } from '@/lib/library';
+import { count } from '@/lib/format';
+import { notify, reasonOf } from './noticeStore';
+import { useLibraryStore } from './libraryStore';
 
-/**
- * The lists somebody made.
- *
- * Held as paths, like the queue and like the shell's own copy, because a
- * playlist outlives a rescan and a rescan replaces every record in the
- * library. Turning them back into songs is `tracksOf` below, done where the
- * list is drawn rather than where it is stored, so a track that was missing
- * yesterday and is back today simply reappears.
- *
- * A path with no record behind it is dropped from the *display* and kept in
- * the *list*. A disk unplugged today is plugged in tomorrow, and a playlist
- * that quietly deletes itself while a drive is disconnected is a playlist
- * nobody can trust with anything.
- */
-
-export interface Playlist {
-  id: string;
-  name: string;
-  paths: string[];
-  created: number;
-}
+export type { Playlist };
 
 interface PlaylistState {
   lists: Playlist[];
-  loaded: boolean;
-
   load: () => Promise<void>;
+  /** Null when it could not be made, and the reason has been shown. */
   create: (name: string, paths?: string[]) => Promise<Playlist | null>;
   rename: (id: string, name: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  /** Put tracks at the end, skipping any the list already holds. */
+  /** Put tracks at the end, leaving out any the list already holds. */
   add: (id: string, paths: string[]) => Promise<void>;
-  /** Take one track out, by its position. */
-  removeAt: (id: string, index: number) => Promise<void>;
-  /**
-   * Read a playlist file and add what it names.
-   *
-   * Returns a sentence worth showing: how many arrived, and what had to be
-   * worked out rather than read. Null when the picker was closed.
-   */
-  importFile: () => Promise<string | null>;
-  /** Write one out. Returns a sentence, or null when the picker was closed. */
-  exportFile: (id: string, name: string) => Promise<string | null>;
+  removeAt: (id: string, positions: readonly number[]) => Promise<void>;
+  /** Move one entry to another position. */
+  move: (id: string, from: number, to: number) => Promise<void>;
+  importFile: () => Promise<Playlist | null>;
+  exportFile: (list: Playlist) => Promise<void>;
 }
 
-export const usePlaylistStore = create<PlaylistState>((set, get) => ({
-  lists: [],
-  loaded: false,
+export const usePlaylistStore = create<PlaylistState>((set, get) => {
+  const load = async () => set({ lists: await playlists() });
 
-  load: async () => {
-    set({ lists: await readPlaylists(), loaded: true });
-  },
+  /* The shell says no when a list could not be written to disk. Every change
+     goes through here so none of them can fail without a word. */
+  const changing = async <T>(change: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await change();
+    } catch (err) {
+      notify(reasonOf(err));
+      return null;
+    } finally {
+      await load();
+    }
+  };
 
-  create: async (name, paths = []) => {
-    const trimmed = name.trim();
-    if (!trimmed) return null;
-    const made = await playlistCreate(trimmed, paths);
-    await get().load();
-    return made;
-  },
+  const listOf = (id: string) => get().lists.find((list) => list.id === id);
 
-  rename: async (id, name) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    await playlistRename(id, trimmed);
-    await get().load();
-  },
+  /** Shown at once and written after, so a row does not lag behind the hand moving it. */
+  const setPaths = async (id: string, paths: string[]) => {
+    set({ lists: get().lists.map((list) => (list.id === id ? { ...list, paths } : list)) });
+    await changing(() => playlistSet(id, paths));
+  };
 
-  remove: async (id) => {
-    await playlistDelete(id);
-    await get().load();
-  },
+  return {
+    lists: [],
+    load,
 
-  add: async (id, paths) => {
-    const list = get().lists.find((candidate) => candidate.id === id);
-    if (!list) return;
-    /* Adding a track that is already there is almost always a misclick rather
-       than a request for two copies, and an album added twice by accident is
-       tedious to undo one row at a time. */
-    const held = new Set(list.paths);
-    const fresh = paths.filter((path) => !held.has(path));
-    if (fresh.length === 0) return;
-    await playlistSet(id, [...list.paths, ...fresh]);
-    await get().load();
-  },
+    create: async (name, paths = []) => {
+      const trimmed = name.trim();
+      return trimmed ? changing(() => playlistCreate(trimmed, paths)) : null;
+    },
 
-  removeAt: async (id, index) => {
-    const list = get().lists.find((candidate) => candidate.id === id);
-    if (!list || index < 0 || index >= list.paths.length) return;
-    await playlistSet(
-      id,
-      list.paths.filter((_, at) => at !== index),
-    );
-    await get().load();
-  },
+    rename: async (id, name) => {
+      const trimmed = name.trim();
+      if (trimmed && trimmed !== listOf(id)?.name) {
+        await changing(() => playlistRename(id, trimmed));
+      }
+    },
 
-  importFile: async () => {
-    const file = await pickPlaylist();
-    if (!file) return null;
-    const { playlist, missing, rematched } = await playlistImport(file);
-    await get().load();
+    remove: async (id) => void (await changing(() => playlistDelete(id))),
 
-    const parts = [`${playlist.paths.length} added to “${playlist.name}”`];
-    /* Said plainly. A playlist made on a phone names files under a root that
-       exists nowhere here, so most of it arrives having been matched by name
-       or by tag, and somebody who is not told that will wonder why one track
-       is the wrong recording. */
-    if (rematched > 0) parts.push(`${rematched} found by name`);
-    if (missing > 0) parts.push(`${missing} not on this machine`);
-    return parts.join(' · ');
-  },
+    add: async (id, paths) => {
+      const list = listOf(id);
+      if (!list) return;
+      const held = new Set(list.paths.map(pathKey));
+      const fresh = paths.filter((path) => !held.has(pathKey(path)));
+      if (fresh.length === 0) {
+        notify(`Already in ${list.name}`);
+        return;
+      }
+      await setPaths(id, [...list.paths, ...fresh]);
+      notify(`${count(fresh.length, 'track')} added to ${list.name}`);
+    },
 
-  exportFile: async (id, name) => {
-    const file = await pickPlaylistTarget(name);
-    if (!file) return null;
-    const written = await playlistExport(id, file);
-    return `${written} ${written === 1 ? 'track' : 'tracks'} written`;
-  },
-}));
+    removeAt: async (id, positions) => {
+      const list = listOf(id);
+      if (!list) return;
+      const gone = new Set(positions);
+      await setPaths(id, list.paths.filter((_, at) => !gone.has(at)));
+    },
 
-/**
- * The records behind a playlist's paths, in the playlist's own order.
- *
- * Not the library's order. A playlist is a sequence somebody chose, and
- * sorting it by album would be discarding the only thing that makes it one.
- */
-export function tracksOf(list: Playlist, songs: Song[]): Song[] {
-  const byPath = new Map(songs.map((song) => [song.path, song]));
-  return list.paths
-    .map((path) => byPath.get(path))
-    .filter((song): song is Song => song !== undefined);
+    move: async (id, from, to) => {
+      const list = listOf(id);
+      if (!list || from === to || to < 0 || to >= list.paths.length) return;
+      const paths = [...list.paths];
+      const [moved] = paths.splice(from, 1);
+      if (moved === undefined) return;
+      paths.splice(to, 0, moved);
+      await setPaths(id, paths);
+    },
+
+    importFile: async () => {
+      const file = await pickPlaylist();
+      if (!file) return null;
+      const result = await changing(() => playlistImport(file));
+      if (!result) return null;
+      const { playlist, missing, rematched } = result;
+      /* A list made on another machine names files under a folder that does not
+         exist here, so much of it may have been matched by name. Saying so is
+         what explains the one track that is the wrong recording. */
+      const said = [`${count(playlist.paths.length, 'track')} in ${playlist.name}`];
+      if (rematched > 0) said.push(`${rematched} found by name`);
+      if (missing > 0) said.push(`${missing} not on this computer`);
+      notify(said.join(', '));
+      return playlist;
+    },
+
+    exportFile: async (list) => {
+      const file = await pickPlaylistTarget(list.name);
+      if (!file) return;
+      const written = await changing(() => playlistExport(list.id, file));
+      if (written !== null) notify(`${count(written, 'track')} saved`);
+    },
+  };
+});
+
+export interface Track {
+  song: Song;
+  /** Where it is in the playlist, which is not its row when others are missing. */
+  at: number;
 }
+
+/** A playlist's tracks that can be found, each with its real position. */
+export function tracksOf(list: Playlist, library: ReadonlyMap<string, Song>): Track[] {
+  return list.paths.flatMap((path, at) => {
+    const song = library.get(pathKey(path));
+    return song ? [{ song, at }] : [];
+  });
+}
+
+export const usePlaylistTracks = (list: Playlist | undefined): Track[] => {
+  const library = useLibraryStore((state) => state.songAt);
+  return React.useMemo(() => (list ? tracksOf(list, library) : []), [list, library]);
+};

@@ -27,14 +27,6 @@ export function formatOffset(seconds: number): string {
   return `${sign}${Math.abs(Math.round(seconds))}s`;
 }
 
-export function formatFileSize(bytes: number): string {
-  if (!bytes) return '';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** exponent;
-  return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
-}
-
 /**
  * The name a language tag should be shown under.
  *
@@ -80,4 +72,48 @@ export function describeTrack(track: {
 export function formatSpeed(rate: number): string {
   const text = Number.isInteger(rate) ? String(rate) : String(rate).replace(/0+$/, '');
   return `${text}×`;
+}
+
+/**
+ * A name put inside a sentence, so that Arabic in the one leaves the other alone.
+ *
+ * The marks are invisible, and do in plain text what `<bdi>` does in a page.
+ */
+export const apart = (name: string): string => `\u2068${name}\u2069`;
+
+/** "1 track", "12 tracks". */
+export const count = (n: number, one: string, many = `${one}s`): string =>
+  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** How long something lasts, in words: "48 min", "2 h 04 min". */
+export function formatLength(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return seconds > 0 ? 'Under a minute' : '';
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  const hours = Math.floor(minutes / 60);
+  return rest ? `${hours} h ${String(rest).padStart(2, '0')} min` : `${hours} h`;
+}
+
+const ago = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+/** "Yesterday", "3 days ago". Nothing finer than an hour. */
+export function formatAgo(then: number, now = Date.now()): string {
+  const hours = (now - then) / 3_600_000;
+  if (hours < 1) return 'Just now';
+  if (hours < 24) return ago.format(-Math.floor(hours), 'hour');
+  const days = Math.floor(hours / 24);
+  if (days < 7) return ago.format(-days, 'day');
+  if (days < 30) return ago.format(-Math.floor(days / 7), 'week');
+  if (days < 365) return ago.format(-Math.floor(days / 30), 'month');
+  return ago.format(-Math.floor(days / 365), 'year');
+}
+
+/** What there is left to watch, at the speed it will be watched: "32 min left at 1.75×". */
+export function timeLeft(duration: number, position: number, rate: number): string {
+  if (duration <= 0) return '';
+  const words = [formatLength((duration - position) / rate)];
+  if (position > 0) words.push('left');
+  if (rate !== 1) words.push(`at ${formatSpeed(rate)}`);
+  return words.join(' ');
 }

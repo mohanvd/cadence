@@ -247,8 +247,8 @@ fn palette(payload: &[u8], palettes: &mut HashMap<u8, Vec<[u8; 4]>>) {
         .entry(payload[0])
         .or_insert_with(|| vec![[0, 0, 0, 0]; 256]);
 
-    for entry in payload[2..].chunks_exact(5) {
-        table[usize::from(entry[0])] = rgba(entry[1], entry[2], entry[3], entry[4]);
+    for &[index, y, cr, cb, alpha] in payload[2..].as_chunks().0 {
+        table[usize::from(index)] = rgba(y, cr, cb, alpha);
     }
 }
 

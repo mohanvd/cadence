@@ -1,4 +1,4 @@
-import { isDesktop, probeMedia } from '@/lib/desktop';
+import { isDesktop, mediaEndpoint, probeMedia } from '@/desktop';
 import {
   canPlayNatively,
   containerCodecString,
@@ -27,7 +27,7 @@ import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from './t
  * into memory to find out what was in it.
  */
 
-/** What ffprobe reports for one stream. Only the fields Cadence reads. */
+/** What ffprobe reports for one stream. Only the fields Terso reads. */
 export interface ProbeStream {
   index?: number;
   codec_type?: string;
@@ -52,6 +52,7 @@ interface ProbePayload {
     pictures?: number[];
     scripts?: number[];
     audioFallbacks?: Record<string, string>;
+    audioCopies?: Record<string, boolean>;
   };
 }
 
@@ -201,6 +202,7 @@ export async function probeSource(
       copyVideo: true,
       copyAudio: true,
       audioFallbacks: {},
+      audioCopies: {},
     };
   }
 
@@ -219,6 +221,8 @@ export async function probeSource(
       copyVideo: true,
       copyAudio: true,
       audioFallbacks: {},
+      audioCopies: {},
+      unreadable: source.kind === 'path' && (await mediaEndpoint()) !== null,
     };
   }
 
@@ -227,6 +231,7 @@ export async function probeSource(
   const copyVideo = payload.cadence?.copyVideo ?? true;
   const copyAudio = payload.cadence?.copyAudio ?? true;
   const audioFallbacks = payload.cadence?.audioFallbacks ?? {};
+  const shellCopies = payload.cadence?.audioCopies ?? {};
 
   /* Subtitle streams are listed, and they are the one kind that can be listed
      unplayable. Nothing subtitled reaches the browser through the fragments,
@@ -262,6 +267,23 @@ export async function probeSource(
   // the route send it back there would be repeating a failure.
   const backend = forceStream ? 'stream' : chosen.backend;
 
+  /* The same question for every other audio track, answered now while the
+     whole file is in hand. The backend only looks the answer up. */
+  const audioCopies: Record<string, boolean> = {};
+  for (const track of tracks) {
+    if (track.type !== 'audio') continue;
+    audioCopies[track.id] =
+      (shellCopies[track.id] ?? copyAudio) &&
+      decodes(track.codec) &&
+      mediaSourceAccepts(
+        mseCodecString(tracks, {
+          copyVideo: chosen.copyVideo,
+          copyAudio: true,
+          audioId: track.id,
+        }),
+      );
+  }
+
   return {
     container,
     tracks,
@@ -271,6 +293,7 @@ export async function probeSource(
     copyVideo: chosen.copyVideo,
     copyAudio: chosen.copyAudio,
     audioFallbacks,
+    audioCopies,
   };
 }
 

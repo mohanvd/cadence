@@ -1,597 +1,340 @@
 import * as React from 'react';
+import { Artwork } from '@/components/library/Artwork';
+import { AlbumCard, CardGrid, ArtistCard } from '@/components/library/Cards';
+import { showDialog } from '@/components/library/dialogs';
+import { SongMenu } from '@/components/library/SongMenu';
+import { TrackList, type Column } from '@/components/library/TrackList';
+import { Segmented } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { Hit } from '@/components/ui/hit';
 import { Icon } from '@/components/ui/icons';
-import { pickFolder } from '@/lib/desktop';
-import { cn } from '@/lib/utils';
-import { AlbumGrid, AlbumSheet } from '@/components/music/AlbumGrid';
-import { Artwork } from '@/components/music/Artwork';
-import { SongRows } from '@/components/music/SongRows';
-import { AddToPlaylist, Playlists } from '@/components/music/Playlists';
-import { EditDetails } from '@/components/music/EditDetails';
-import { Popover, PopoverContent, PopoverTrigger, MenuItem } from '@/components/ui/popover';
+import { musicFormat, type SongFormat } from '@/desktop';
+import { count, formatLength } from '@/lib/format';
 import {
-  ALBUM_LABELS,
-  ALBUM_ORDERS,
-  SONG_LABELS,
-  SONG_ORDERS,
-  SortMenu,
   sortAlbums,
   sortSongs,
+  totalOf,
+  type Album,
   type AlbumOrder,
+  type Song,
   type SongOrder,
-} from '@/components/music/SortMenu';
-import { usePlaylistStore } from '@/store/playlistStore';
-import { search, useLibraryStore, type Album, type Song } from '@/store/libraryStore';
-import { useView, useViewStore, type MusicTab } from '@/store/viewStore';
+} from '@/lib/library';
+import { cn } from '@/lib/utils';
+import { useLibraryStore } from '@/store/libraryStore';
+import { usePlaylistStore, usePlaylistTracks, type Playlist } from '@/store/playlistStore';
+import { useSession } from '@/store/sessionStore';
+import { readSaved, save } from '@/store/storage';
+import { useViewStore } from '@/store/viewStore';
+import { PageHead } from './PageHead';
 
-/**
- * The music on this machine.
- *
- * Deliberately not the same screen as the one for opening a file, and that is
- * the decision the rest of this follows from. A film is a file: you know which
- * one you want, you go and get it, and a player's job is to be out of the way
- * between the double-click and the picture. Music is not, the thing somebody
- * wants is "that record", and finding it means looking at what there is.
- *
- * So this is a library, with the two ways anybody actually looks: by sleeve,
- * because an album is a picture before it is a name, and by typing, because
- * once you know the name the fastest route is to write it down.
- *
- * Nothing here scans on its own. A player that walks the disk uninvited the
- * first time it opens is a player that spends a minute of somebody's machine
- * on a question they did not ask; the folders are chosen, and then it reads
- * them.
- */
+const pathsOf = (songs: readonly Song[]) => songs.map((song) => song.path);
+const play = (songs: readonly Song[], at: number, label: string) =>
+  useSession.getState().playList(pathsOf(songs), at, label);
+const shuffle = (songs: readonly Song[], label: string) =>
+  useSession.getState().shuffleList(pathsOf(songs), label);
 
-const TABS: { id: MusicTab; label: string; icon: 'album' | 'artist' | 'music' | 'queue' }[] = [
-  { id: 'albums', label: 'Albums', icon: 'album' },
-  { id: 'artists', label: 'Artists', icon: 'artist' },
-  { id: 'songs', label: 'Songs', icon: 'music' },
-  { id: 'playlists', label: 'Playlists', icon: 'queue' },
+/* ── The lists, and the way between them ── */
+
+const TABS = [
+  { value: 'albums', label: 'Albums' },
+  { value: 'artists', label: 'Artists' },
+  { value: 'songs', label: 'Songs' },
+  { value: 'playlists', label: 'Playlists' },
+] as const;
+type Tab = (typeof TABS)[number]['value'];
+
+function MusicHead({ tab, children }: { tab: Tab; children?: React.ReactNode }) {
+  const { albums, songs } = useLibraryStore();
+  return (
+    <>
+      <PageHead title="Music" facts={[count(albums.length, 'album'), count(songs.length, 'song')]} />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label="Music by"
+          value={tab as Tab}
+          onChange={(next) => useViewStore.getState().visit(next)}
+          options={TABS}
+        />
+        {children}
+      </div>
+    </>
+  );
+}
+
+const ALBUM_ORDER = 'cadence-albums-order';
+const ALBUM_ORDERS: { value: AlbumOrder; label: string }[] = [
+  { value: 'artist', label: 'Artist' },
+  { value: 'title', label: 'Name' },
+  { value: 'year', label: 'Year' },
+  { value: 'added', label: 'Newest' },
 ];
 
-export interface MusicProps {
-  /** What was typed in the window's search field. */
-  query: string;
-  /** Play a list of tracks starting at one of them, and queue the rest. */
-  onPlay: (songs: Song[], index: number, label: string) => void;
-  /** The same, in a random order. */
-  onShuffle: (songs: Song[], label: string) => void;
-  /** What is playing now, so the lists can say which row it is. */
-  playing: string | null;
+export function Albums({ id }: { id: string | null }) {
+  const albums = useLibraryStore((state) => state.albums);
+  const [order, setOrder] = React.useState<AlbumOrder>(
+    () => ALBUM_ORDERS.find(({ value }) => value === readSaved(ALBUM_ORDER))?.value ?? 'artist',
+  );
+  const groups = React.useMemo(() => [{ items: sortAlbums(albums, order) }], [albums, order]);
+  const album = albums.find((candidate) => candidate.id === id);
+  if (album) return <OneAlbum album={album} />;
+  return (
+    <>
+      <MusicHead tab="albums">
+        <Segmented
+          label="Order"
+          value={order}
+          onChange={(next) => {
+            setOrder(next);
+            save(ALBUM_ORDER, next);
+          }}
+          options={ALBUM_ORDERS}
+        />
+      </MusicHead>
+      <CardGrid groups={groups} shape="square" keyOf={(item) => item.id}>
+        {(item) => <AlbumCard album={item} under={item.artist} />}
+      </CardGrid>
+    </>
+  );
 }
 
-export default function Music({ query, onPlay, onShuffle, playing }: MusicProps) {
-  const { songs, folders, loaded, scanning, progress, albums, artists } = useLibraryStore();
-  const load = useLibraryStore((s) => s.load);
-  const scan = useLibraryStore((s) => s.scan);
-  const follow = useLibraryStore((s) => s.follow);
-  const addFolder = useLibraryStore((s) => s.addFolder);
-  const removeFolder = useLibraryStore((s) => s.removeFolder);
-
-  /* Which section, and what is open in it, are positions in the window's
-     history rather than state of this screen, that is what lets the two
-     arrows in the window bar undo them. */
-  const view = useView();
-  const go = useViewStore((s) => s.go);
-  const tab = view.tab;
-  const openAlbum = view.album;
-  const setTab = React.useCallback(
-    (next: MusicTab) => go({ tab: next, album: null, playlist: null }),
-    [go],
+export function Artists({ name }: { name: string | null }) {
+  const artists = useLibraryStore((state) => state.artists);
+  const groups = React.useMemo(() => [{ items: artists }], [artists]);
+  const artist = artists.find((candidate) => candidate.name === name);
+  if (!artist) {
+    return (
+      <>
+        <MusicHead tab="artists" />
+        <CardGrid groups={groups} shape="square" keyOf={(item) => item.name}>
+          {(item) => <ArtistCard artist={item} />}
+        </CardGrid>
+      </>
+    );
+  }
+  return (
+    <>
+      <PageHead
+        title={artist.name}
+        facts={[
+          count(artist.albums.length, 'album'),
+          count(artist.songs.length, 'song'),
+          formatLength(totalOf(artist.songs)),
+        ]}
+      >
+        <Both songs={artist.songs} label={artist.name} />
+      </PageHead>
+      <div className="mb-6">
+        <CardGrid groups={[{ items: artist.albums }]} shape="square" keyOf={(item) => item.id}>
+          {(item) => <AlbumCard album={item} under={item.year} />}
+        </CardGrid>
+      </div>
+      <List songs={artist.songs} label={artist.name} columns={['sleeve', 'album', 'plays']} artist={artist.name} />
+    </>
   );
-  const setOpenAlbum = React.useCallback((id: string | null) => go({ album: id }), [go]);
-  const [managing, setManaging] = React.useState(false);
-  /* Set by the Create menu and cleared by the playlists view once it has put
-     its own dialog on screen. A message rather than shared state: the menu
-     knows what was asked for and the view knows how to ask for a name. */
-  const [making, setMaking] = React.useState(false);
-  const [creating, setCreating] = React.useState(false);
-  /* One order per kind of list, remembered while the window is open. Two
-     rather than one because "recently added" means the same thing in both and
-     "album order" means nothing in a grid of albums. */
-  const [songOrder, setSongOrder] = React.useState<SongOrder>('natural');
-  const [albumOrder, setAlbumOrder] = React.useState<AlbumOrder>('artist');
-  /* The track waiting to be filed. One at a time and one dialog for the whole
-     screen: there are as many rows as there is music, and one of these. */
-  const [filing, setFiling] = React.useState<Song | null>(null);
-  /* What is being changed on disk, if anything. One at a time, and the scope
-     decides which fields the dialog offers. */
-  const [editing, setEditing] = React.useState<{ songs: Song[]; scope: 'track' | 'album' } | null>(
-    null,
+}
+
+const SONG_ORDER = 'cadence-songs-order';
+const SONG_ORDERS: SongOrder[] = ['title', 'artist', 'album', 'added', 'duration'];
+
+export function Songs() {
+  const songs = useLibraryStore((state) => state.songs);
+  const [{ order, reverse }, setSort] = React.useState(() => {
+    const saved = readSaved(SONG_ORDER) as { order?: SongOrder; reverse?: boolean } | null;
+    return {
+      order: SONG_ORDERS.find((known) => known === saved?.order) ?? ('title' as SongOrder),
+      reverse: saved?.reverse === true,
+    };
+  });
+  const sorted = React.useMemo(() => sortSongs(songs, order, reverse), [songs, order, reverse]);
+  const onSort = (next: SongOrder) => {
+    const sort = { order: next, reverse: next === order && !reverse };
+    setSort(sort);
+    save(SONG_ORDER, sort);
+  };
+  return (
+    <>
+      <MusicHead tab="songs">
+        <div className="flex gap-2">
+          <Both songs={sorted} label="Songs" />
+        </div>
+      </MusicHead>
+      <List
+        songs={sorted}
+        label="Songs"
+        columns={['sleeve', 'album', 'added', 'plays']}
+        sort={{ order, reverse, onSort }}
+      />
+    </>
   );
-  const loadPlaylists = usePlaylistStore((s) => s.load);
-  const importFile = usePlaylistStore((s) => s.importFile);
+}
 
-  /* What the last import or export did, shown once and dismissed. Held here
-     rather than in the store because it is a thing that happened on screen,
-     not a thing the library knows. */
-  const [said, setSaid] = React.useState<string | null>(null);
+const List = ({ songs, label, ...rest }: {
+  songs: readonly Song[];
+  label: string;
+  columns: readonly Column[];
+} & Partial<React.ComponentProps<typeof TrackList>>) => (
+  <TrackList songs={songs} label={label} onPlay={(at) => play(songs, at, label)} {...rest} />
+);
 
-  const importPlaylist = React.useCallback(async () => {
-    try {
-      const answer = await importFile();
-      if (answer) {
-        setSaid(answer);
-        go({ tab: 'playlists', album: null, playlist: null });
-      }
-    } catch (err) {
-      setSaid(String(err));
-    }
-  }, [importFile, go]);
+const Both = ({ songs, label }: { songs: readonly Song[]; label: string }) => (
+  <>
+    <Button variant="accent" disabled={songs.length === 0} onClick={() => play(songs, 0, label)}>
+      <Icon name="play" size={16} />
+      Play
+    </Button>
+    <Button variant="secondary" disabled={songs.length === 0} onClick={() => shuffle(songs, label)}>
+      Shuffle
+    </Button>
+  </>
+);
 
+/* ── One album ── */
+
+/** "FLAC 24-bit 96 kHz". Nothing where the songs are not all alike. */
+function useFormatOf(songs: readonly Song[]): string {
+  const [format, setFormat] = React.useState<SongFormat | null>(null);
   React.useEffect(() => {
-    void load();
-    void loadPlaylists();
-    let stop: (() => void) | null = null;
     let live = true;
-    void follow().then((off) => {
-      if (live) stop = off;
-      else off();
-    });
+    setFormat(null);
+    void musicFormat(pathsOf(songs)).then((found) => live && setFormat(found));
     return () => {
       live = false;
-      stop?.();
     };
-  }, [load, loadPlaylists, follow]);
+  }, [songs]);
+  if (!format) return '';
+  const { name, bits, rate } = format;
+  return [name, bits && `${bits}-bit`, rate && `${rate / 1000} kHz`].filter(Boolean).join(' ');
+}
 
-  /* Searching narrows the tracks, and the albums and artists are re-derived
-     from what is left. Filtering the albums by their own titles instead would
-     mean typing a song's name found nothing, which is how most people look for
-     the record it is on. */
-  const matched = React.useMemo(() => search(songs, query), [songs, query]);
-  const found = React.useMemo(() => sortSongs(matched, songOrder), [matched, songOrder]);
-  const searching = query.trim().length > 0;
-
-  const orderedAlbums = React.useMemo(() => sortAlbums(albums, albumOrder), [albums, albumOrder]);
-
-  const visibleAlbums = React.useMemo(() => {
-    if (!searching) return orderedAlbums;
-    const keep = new Set(matched.map((song) => song.path));
-    return orderedAlbums
-      .map((album) => ({ ...album, songs: album.songs.filter((song) => keep.has(song.path)) }))
-      .filter((album) => album.songs.length > 0);
-  }, [orderedAlbums, matched, searching]);
-
-  const visibleArtists = React.useMemo(() => {
-    if (!searching) return artists;
-    const keep = new Set(visibleAlbums.map((album) => album.id));
-    return artists
-      .map((artist) => ({ ...artist, albums: artist.albums.filter((a) => keep.has(a.id)) }))
-      .filter((artist) => artist.albums.length > 0);
-  }, [artists, visibleAlbums, searching]);
-
-  const album = React.useMemo(
-    () => visibleAlbums.find((candidate) => candidate.id === openAlbum) ?? null,
-    [visibleAlbums, openAlbum],
-  );
-
-  /** Whether something has been opened over the library. */
-  const opened = album !== null || (tab === 'playlists' && view.playlist !== null);
-
-  const pick = React.useCallback(async () => {
-    const folder = await pickFolder();
-    if (folder) await addFolder(folder);
-  }, [addFolder]);
-
-  const playAlbum = React.useCallback(
-    (chosen: Album, index: number) => onPlay(chosen.songs, index, chosen.title),
-    [onPlay],
-  );
-
+function OneAlbum({ album }: { album: Album }) {
+  const { songs, title } = album;
+  const format = useFormatOf(songs);
+  const cover = songs.find((song) => song.path === album.cover);
+  const discs = new Set(songs.map((song) => song.disc ?? 1)).size > 1;
+  const round = 'h-10 rounded-full text-[14px] font-semibold';
   return (
-    <div className="relative flex h-full flex-col bg-[var(--bg)]">
-      {/* One line, and only while it is true. A progress bar that lives on the
-          screen permanently at 100% is furniture. */}
-      {scanning && (
-        <div className="mx-6 mt-4 flex items-center gap-3 rounded-[10px] bg-surface-1 px-4 py-2 text-[12px] text-fg-muted">
-          <Icon name="loading" size={13} className="animate-spin" />
-          {progress && progress.total > 0
-            ? `Reading ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}`
-            : 'Looking through your folders'}
-        </div>
-      )}
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <header className="mb-6 flex flex-wrap items-end gap-7 pt-2">
+            <Artwork
+              path={album.cover}
+              version={cover?.modified}
+              width={448}
+              className="size-56 rounded-[6px] max-[899px]:size-40"
+            />
+            <div className="min-w-0 flex-[1_1_280px]">
+              <h1 className="font-display text-[48px] leading-[1.15] font-semibold tracking-[-0.01em] text-balance text-fg max-[1179px]:text-[36px]">
+                <bdi>{title}</bdi>
+              </h1>
+              <p className="mt-2 text-[15px] text-fg">
+                <button
+                  type="button"
+                  className="rounded-[4px] hover:underline"
+                  onClick={() => useViewStore.getState().visit('artists', album.artist)}
+                >
+                  <bdi>{album.artist}</bdi>
+                </button>
+                {album.year !== null && `, ${album.year}`}
+              </p>
+              <p className="mt-1 text-fg-muted tabular-nums">
+                {count(songs.length, 'song')}, {formatLength(album.duration)}
+                {format && `. ${format}`}
+              </p>
+              <div className="mt-5 flex gap-2">
+                <Button variant="accent" className={cn(round, 'pr-5 pl-3.5')} onClick={() => play(songs, 0, title)}>
+                  <Icon name="play" size={18} />
+                  Play
+                </Button>
+                <Button variant="secondary" className={cn(round, 'px-[18px]')} onClick={() => shuffle(songs, title)}>
+                  Shuffle
+                </Button>
+              </div>
+            </div>
+          </header>
+        </ContextMenuTrigger>
+        <SongMenu songs={songs} onPlay={() => play(songs, 0, title)} places={false} />
+      </ContextMenu>
+      <List songs={songs} label={title} columns={['number', 'plays']} artist={album.artist} discs={discs} live />
+    </>
+  );
+}
 
-      {/* Gone while a record or a playlist is open.
-          
-          A page you have opened is the whole screen: the sections you were
-          browsing a moment ago are not where you are any more, and leaving
-          them stranded over an album's own colour is a strip of the previous
-          screen sitting on top of this one. The back arrow in the window bar
-          is how you get out, which is the same way you get out of everywhere
-          else. */}
-      {!opened && (
-      <div className="flex items-center gap-2 px-6 pt-5">
-        {/* The sections, as pills in the content rather than in a bar of their
-            own. A second full-width strip under the title bar is what made
-            this window look like two applications stacked. */}
-        <nav className="flex gap-1" aria-label="Library">
-          {TABS.map(({ id, label, icon }) => (
+/* ── Playlists ── */
+
+export function Playlists({ id }: { id: string | null }) {
+  const lists = usePlaylistStore((state) => state.lists);
+  const list = lists.find((candidate) => candidate.id === id);
+  if (list) return <OnePlaylist list={list} />;
+  const { visit } = useViewStore.getState();
+  const importFile = async () => {
+    const made = await usePlaylistStore.getState().importFile();
+    if (made) visit('playlists', made.id);
+  };
+  return (
+    <>
+      <MusicHead tab="playlists">
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => void importFile()}>Import</Button>
+          <Button variant="accent" onClick={() => showDialog({ kind: 'new-playlist', paths: [] })}>
+            New playlist
+          </Button>
+        </div>
+      </MusicHead>
+      {lists.length === 0 && <p className="text-fg-muted">No playlists yet</p>}
+      <ul className="-mx-2">
+        {lists.map((item) => (
+          <li key={item.id}>
             <button
-              key={id}
               type="button"
-              onClick={() => setTab(id)}
-              className={cn(
-                'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition-colors',
-                tab === id
-                  ? 'bg-fg text-[color:var(--color-base)]'
-                  : 'bg-surface-1 text-fg-muted hover:bg-surface-2 hover:text-fg',
-              )}
+              onClick={() => visit('playlists', item.id)}
+              className="flex h-11 w-full items-center gap-3 rounded-[6px] px-2 text-left text-[14px] text-fg outline-offset-[-2px] transition-colors duration-[120ms] hover:bg-hover"
             >
-              <Icon name={icon} size={14} />
-              {label}
+              <Icon name="playlist" size={18} className="text-fg-subtle" />
+              <bdi className="min-w-0 flex-1 truncate">{item.name}</bdi>
+              <span className="text-[13px] text-fg-muted tabular-nums">{count(item.paths.length, 'song')}</span>
             </button>
-          ))}
-        </nav>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
-        {/* Only where there is an order to change. Artists are alphabetical
-            and playlists are in the order somebody put them in; offering to
-            sort either is offering to undo the point of it. */}
-        {(tab === 'albums' || tab === 'songs') && (
-          <div className="ml-auto">
-            {tab === 'albums' ? (
-              <SortMenu
-                value={albumOrder}
-                onChange={setAlbumOrder}
-                options={ALBUM_ORDERS}
-                labels={ALBUM_LABELS}
-              />
-            ) : (
-              <SortMenu
-                value={songOrder}
-                onChange={setSongOrder}
-                options={SONG_ORDERS}
-                labels={SONG_LABELS}
-              />
-            )}
-          </div>
-        )}
-
-        <div className={tab === 'albums' || tab === 'songs' ? '' : 'ml-auto'}>
-          {/* Controlled, so choosing something closes it. An uncontrolled
-              popover stays open behind whatever the choice opened, which
-              leaves two menus on screen and one of them stale. */}
-          <Popover open={creating} onOpenChange={setCreating}>
-            <PopoverTrigger asChild>
-              <Button variant="secondary" size="sm">
-                <Icon name="louder" size={15} />
-                Create
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64">
-              <MenuItem
-                onSelect={() => {
-                  setCreating(false);
-                  setTab('playlists');
-                  setMaking(true);
-                }}
-              >
-                Playlist
-                <span className="block text-[11px] text-fg-subtle">
-                  A name and an order you choose
-                </span>
-              </MenuItem>
-              <MenuItem
-                onSelect={() => {
-                  setCreating(false);
-                  void importPlaylist();
-                }}
-              >
-                Import a playlist
-                <span className="block text-[11px] text-fg-subtle">
-                  From an .m3u made anywhere else
-                </span>
-              </MenuItem>
-              <MenuItem
-                onSelect={() => {
-                  setCreating(false);
-                  void pick();
-                }}
-              >
-                Watched folder
-                <span className="block text-[11px] text-fg-subtle">
-                  Somewhere Cadence reads music from
-                </span>
-              </MenuItem>
-              <MenuItem
-                onSelect={() => {
-                  setCreating(false);
-                  setManaging(true);
-                }}
-              >
-                Manage folders
-                <span className="block text-[11px] text-fg-subtle">
-                  {folders.length} being watched
-                </span>
-              </MenuItem>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-      )}
-
-      {/* One line, gone when it is read. An import is a thing that happened,
-          not a state the screen is in. */}
-      {said && (
-        <button
-          type="button"
-          onClick={() => setSaid(null)}
-          className="mx-6 mt-4 flex items-center gap-3 rounded-[10px] border border-line bg-surface-1 px-4 py-2.5 text-left text-[12px] text-fg-muted transition-colors hover:bg-surface-2"
-        >
-          <Icon name="check" size={14} className="shrink-0 text-success" />
-          <span className="min-w-0 flex-1">{said}</span>
-          <Icon name="close" size={13} className="shrink-0 text-fg-subtle" />
-        </button>
-      )}
-
-      {managing && (
-        <Folders
-          folders={folders}
-          onAdd={pick}
-          onRemove={removeFolder}
-          onRescan={() => void scan()}
-          scanning={scanning}
-          onClose={() => setManaging(false)}
+function OnePlaylist({ list }: { list: Playlist }) {
+  const { removeAt, move, exportFile } = usePlaylistStore.getState();
+  const tracks = usePlaylistTracks(list);
+  const songs = React.useMemo(() => tracks.map((track) => track.song), [tracks]);
+  // A track whose file is missing is not drawn, so a row is not a position in the list.
+  const place = (row: number) => tracks[row]!.at;
+  const lost = list.paths.length - tracks.length;
+  return (
+    <>
+      <PageHead
+        title={list.name}
+        facts={[
+          count(songs.length, 'song'),
+          formatLength(totalOf(songs)),
+          lost > 0 ? `${lost} not in the library` : '',
+        ]}
+      >
+        <Hit label="Rename" icon="edit" onClick={() => showDialog({ kind: 'rename-playlist', list })} />
+        <Hit label="Export" icon="export" onClick={() => void exportFile(list)} />
+        <Hit label="Delete" icon="remove" onClick={() => showDialog({ kind: 'delete-playlist', list })} />
+        <Both songs={songs} label={list.name} />
+      </PageHead>
+      {songs.length === 0 ? (
+        <p className="text-fg-muted">Add songs from their menu, under Add to playlist</p>
+      ) : (
+        <List
+          songs={songs}
+          label={list.name}
+          columns={['sleeve', 'album', 'plays']}
+          onRemove={(rows) => void removeAt(list.id, rows.map(place))}
+          onMove={(from, to) => void move(list.id, place(from), place(to))}
         />
       )}
-
-      <div
-        className={cn(
-          'custom-scroll relative flex-1 overflow-y-auto',
-          opened ? 'px-0 pt-0 pb-0' : 'px-6 pt-5 pb-8',
-        )}
-      >
-        {/* An open record replaces the library rather than covering it. A
-            panel over a grid taller than the window leaves the bottom of the
-            grid showing under it, which is what was hanging off the corner. */}
-        {opened && tab !== 'playlists' ? null : !loaded ? null : songs.length === 0 &&
-          tab !== 'playlists' ? (
-          <Empty hasFolders={folders.length > 0} onPick={pick} onRescan={() => void scan()} />
-        ) : searching && found.length === 0 ? (
-          <p className="pt-16 text-center text-[14px] text-fg-subtle">
-            Nothing here matches “{query.trim()}”.
-          </p>
-        ) : tab === 'albums' ? (
-          <AlbumGrid
-            albums={visibleAlbums}
-            onOpen={(chosen) => setOpenAlbum(chosen.id)}
-            onPlay={(chosen) => playAlbum(chosen, 0)}
-            onShuffle={(chosen) => onShuffle(chosen.songs, chosen.title)}
-            onEdit={(chosen) => setEditing({ songs: chosen.songs, scope: 'album' })}
-          />
-        ) : tab === 'artists' ? (
-          <div className="flex flex-col gap-9">
-            {visibleArtists.map((artist) => (
-              <section key={artist.name}>
-                <header className="mb-3 flex items-baseline gap-3">
-                  <h2 className="text-[15px] font-semibold text-fg">{artist.name}</h2>
-                  <span className="text-[12px] text-fg-subtle">
-                    {artist.albums.length} {artist.albums.length === 1 ? 'album' : 'albums'} ·{' '}
-                    {artist.songs} {artist.songs === 1 ? 'track' : 'tracks'}
-                  </span>
-                </header>
-                <AlbumGrid
-                  albums={artist.albums}
-                  onOpen={(chosen) => setOpenAlbum(chosen.id)}
-                  onPlay={(chosen) => playAlbum(chosen, 0)}
-                  onShuffle={(chosen) => onShuffle(chosen.songs, chosen.title)}
-                  onEdit={(chosen) => setEditing({ songs: chosen.songs, scope: 'album' })}
-                />
-              </section>
-            ))}
-          </div>
-        ) : tab === 'songs' ? (
-          <SongRows
-            songs={found}
-            playing={playing}
-            onPlay={(index) => onPlay(found, index, searching ? `“${query.trim()}”` : 'Your music')}
-            onAdd={setFiling}
-            onEdit={(song) => setEditing({ songs: [song], scope: 'track' })}
-            variant="flat"
-          />
-        ) : (
-          <Playlists
-            making={making}
-            onMade={() => setMaking(false)}
-            songs={songs}
-            playing={playing}
-            onPlay={onPlay}
-            onAdd={setFiling}
-            onEdit={(song) => setEditing({ songs: [song], scope: 'track' })}
-          />
-        )}
-
-        {filing && <AddToPlaylist song={filing} onClose={() => setFiling(null)} />}
-        {editing && (
-          <EditDetails
-            songs={editing.songs}
-            scope={editing.scope}
-            onClose={() => setEditing(null)}
-          />
-        )}
-
-        {/* Placed outside the padded content so its colour wash reaches the
-            edges of the window: an album page inset by 24px on every side is a
-            card, and this is a page. */}
-        {album && (
-          <AlbumSheet
-            album={album}
-            playing={playing}
-            onClose={() => setOpenAlbum(null)}
-            onPlay={(index) => playAlbum(album, index)}
-            onAdd={setFiling}
-            onEdit={() => setEditing({ songs: album.songs, scope: 'album' })}
-            onEditTrack={(song) => setEditing({ songs: [song], scope: 'track' })}
-          />
-        )}
-      </div>
-    </div>
+    </>
   );
 }
-
-/**
- * What the screen says before there is anything on it.
- *
- * Two different nothings, and telling them apart is the entire job here. No
- * folders chosen yet is somebody who has not been asked; folders chosen and no
- * music found is somebody who has been asked and whose answer did not work,
- * and pointing them at the same button again would be no help at all.
- */
-function Empty({
-  hasFolders,
-  onPick,
-  onRescan,
-}: {
-  hasFolders: boolean;
-  onPick: () => void;
-  onRescan: () => void;
-}) {
-  return (
-    <div className="flex flex-col items-center pt-24 text-center">
-      <div className="mb-6 flex size-20 items-center justify-center rounded-[24px] border border-line bg-surface-1">
-        <Icon name="music" size={32} className="text-fg-subtle" />
-      </div>
-      <h2 className="text-lg font-semibold tracking-[-0.02em] text-fg">
-        {hasFolders ? 'No music in those folders' : 'Point Cadence at your music'}
-      </h2>
-      <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-fg-subtle">
-        {hasFolders
-          ? 'Nothing Cadence can play turned up under the folders it is watching. Add another, or scan again if the files arrived since.'
-          : 'Choose the folder your music lives in. Cadence reads the tags once and remembers them, so this happens now rather than every time you open it.'}
-      </p>
-      <div className="mt-6 flex gap-2">
-        <Button variant="accent" onClick={onPick}>
-          <Icon name="folder" size={15} />
-          Choose a folder
-        </Button>
-        {hasFolders && (
-          <Button variant="secondary" onClick={onRescan}>
-            Scan again
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * The folders being watched.
- *
- * A dialog rather than a strip that unfolds inside the library, because it is
- * a settings screen and not part of browsing: it has nothing to do with what
- * is on screen behind it, and a panel that pushes the whole page down every
- * time somebody checks where their music is coming from is a page that moves
- * for no reason.
- *
- * The paths are shown as the folder's own name with its parent under it,
- * rather than as one long string that runs off the side. Nobody reads a path
- * left to right looking for the folder; they look for the name.
- */
-function Folders({
-  folders,
-  onAdd,
-  onRemove,
-  onRescan,
-  scanning,
-  onClose,
-}: {
-  folders: string[];
-  onAdd: () => void;
-  onRemove: (folder: string) => Promise<void>;
-  onRescan: () => void;
-  scanning: boolean;
-  onClose: () => void;
-}) {
-  React.useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-[300] flex items-center justify-center bg-black/65 p-6 animate-in fade-in-0 duration-150"
-      onMouseDown={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Music folders"
-        onMouseDown={(event) => event.stopPropagation()}
-        className="flex max-h-[32rem] w-[34rem] max-w-full flex-col rounded-[var(--radius-panel)] border border-line bg-surface-1 shadow-[var(--shadow-panel)] animate-in fade-in-0 zoom-in-95 duration-150"
-      >
-        <div className="px-6 pt-6">
-          <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-fg">Music folders</h2>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-fg-subtle">
-            Cadence reads the tags in these once and remembers them. It looks nowhere else.
-          </p>
-        </div>
-
-        <div className="custom-scroll mt-4 min-h-0 flex-1 overflow-y-auto px-4">
-          {folders.length === 0 ? (
-            <p className="px-2 py-8 text-center text-[13px] text-fg-subtle">
-              None yet.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-0.5">
-              {folders.map((folder) => {
-                const cut = Math.max(folder.lastIndexOf('\\'), folder.lastIndexOf('/'));
-                const name = cut === -1 ? folder : folder.slice(cut + 1);
-                const parent = cut === -1 ? '' : folder.slice(0, cut);
-                return (
-                  <li
-                    key={folder}
-                    className="group flex items-center gap-3 rounded-[8px] px-2 py-2 transition-colors hover:bg-surface-2"
-                  >
-                    <Icon name="folder" size={16} className="shrink-0 text-fg-subtle" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-fg" dir="auto">
-                        {name}
-                      </span>
-                      {parent && (
-                        <span className="block truncate text-[11px] text-fg-subtle" dir="auto">
-                          {parent}
-                        </span>
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void onRemove(folder)}
-                      className="shrink-0 rounded-[7px] p-1.5 text-fg-subtle opacity-0 transition-opacity hover:bg-surface-3 hover:text-danger group-hover:opacity-100 group-focus-within:opacity-100"
-                      aria-label={`Stop watching ${name}`}
-                    >
-                      <Icon name="remove" size={15} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 border-t border-line px-6 py-4">
-          <Button variant="secondary" size="sm" onClick={onRescan} disabled={scanning}>
-            {scanning ? 'Scanning…' : 'Scan again'}
-          </Button>
-          <div className="ml-auto flex gap-2">
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Close
-            </Button>
-            <Button size="sm" onClick={onAdd}>
-              <Icon name="folder" size={15} />
-              Add a folder
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Re-exported so the screen and the player agree on what a sleeve looks like. */
-export { Artwork };

@@ -1,12 +1,12 @@
-Cadence Software Licence
+Terso Software Licence
 
 Copyright (c) 2026 Mohanad Tarek. All rights reserved.
 
-Cadence is proprietary software. It is licensed, not sold.
+Terso is proprietary software. It is licensed, not sold.
 
 GRANT
 
-You may install and use Cadence on any number of devices you own or control,
+You may install and use Terso on any number of devices you own or control,
 for personal or commercial purposes, free of charge.
 
 RESTRICTIONS
@@ -14,39 +14,40 @@ RESTRICTIONS
 Except where a right is granted to you by law or by the licence of a bundled
 third-party component, you may not:
 
-  a. redistribute, sell, rent, lease, sublicense or lend Cadence, whether
+  a. redistribute, sell, rent, lease, sublicense or lend Terso, whether
      modified or not;
-  b. modify, adapt or create derivative works of Cadence;
-  c. decompile, disassemble or otherwise reverse engineer Cadence, or attempt
+  b. modify, adapt or create derivative works of Terso;
+  c. decompile, disassemble or otherwise reverse engineer Terso, or attempt
      to derive its source code;
   d. remove or alter any copyright, trade mark or other proprietary notice.
 
 The restriction in (c) does not apply to reverse engineering carried out for
-the purpose of debugging modifications you have made to a library that Cadence
+the purpose of debugging modifications you have made to a library that Terso
 uses under the GNU Lesser General Public Licence, which that licence entitles
 you to do. See THIRD-PARTY-LICENSES.md.
 
 THIRD-PARTY COMPONENTS
 
-Cadence is distributed with components that are not covered by this licence and
+Terso is distributed with components that are not covered by this licence and
 that keep their own terms, which prevail over this document for those
 components. They are listed in THIRD-PARTY-LICENSES.md.
 
 NO WARRANTY
 
-CADENCE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+TERSO IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
 INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
 PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER
 BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
 CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH
-CADENCE OR THE USE OR OTHER DEALINGS IN IT.
+TERSO OR THE USE OR OTHER DEALINGS IN IT.
 
 Nothing in this licence limits any right you have under applicable consumer law
 that cannot be excluded by agreement.
 
 EARLIER VERSIONS
 
-Cadence up to and including version 0.6.0 was published under the MIT licence.
+Terso, then called Cadence, was published under the MIT licence up to and
+including version 0.6.0.
 That grant was made and is not withdrawn: those versions remain available to
 anyone who received them under the terms they were given under. This licence
 governs version 0.7.0 onwards.

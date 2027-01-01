@@ -33,7 +33,7 @@ export function captureScreenshot(video) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cadence-screenshot-${Date.now()}.png`;
+    a.download = `terso-screenshot-${Date.now()}.png`;
     // Firefox ignores a click on an anchor that is not in the document, and
     // revoking synchronously can cancel the download before it starts.
     a.style.display = 'none';

@@ -30,19 +30,20 @@ export interface SubtitleStyle {
 type Option = { value: string | number; label: string };
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
-  family: 'sans',
+  family: 'brand',
   /** Percent of the player's own base size, the way YouTube counts it. */
   size: 100,
   color: '#ffffff',
   opacity: 100,
   backgroundColor: '#000000',
-  backgroundOpacity: 75,
+  backgroundOpacity: 0,
   edge: 'shadow',
 };
 
 /** The values each setting is allowed to take, and the menu's list of them. */
 export const SUBTITLE_OPTIONS: Record<keyof SubtitleStyle, Option[]> = {
   family: [
+    { value: 'brand', label: 'Alexandria' },
     { value: 'sans', label: 'Sans-serif' },
     { value: 'serif', label: 'Serif' },
     { value: 'mono', label: 'Monospace' },
@@ -95,4 +96,20 @@ export function sanitizeSubtitleStyle(saved: unknown): SubtitleStyle {
     }
   }
   return style as unknown as SubtitleStyle;
+}
+
+/** The defaults up to 0.10.2, which were saved along with any other change. */
+const FORMER: SubtitleStyle = {
+  ...DEFAULT_SUBTITLE_STYLE,
+  family: 'sans',
+  backgroundOpacity: 75,
+};
+
+/** The style an older version saved. One that nobody had changed gives way to the new default. */
+export function adoptSubtitleStyle(saved: unknown): SubtitleStyle {
+  const style = sanitizeSubtitleStyle(saved);
+  const untouched = (Object.keys(FORMER) as (keyof SubtitleStyle)[]).every(
+    (key) => style[key] === FORMER[key],
+  );
+  return untouched ? { ...DEFAULT_SUBTITLE_STYLE } : style;
 }

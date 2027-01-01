@@ -1,7 +1,7 @@
 //! The panel Windows shows when something is playing.
 //!
 //! It is the one the volume keys raise, the one a headset button reaches, and
-//! the one that appears over the lock screen. Until now Cadence appeared in it
+//! the one that appears over the lock screen. Until now Terso appeared in it
 //! as **Unknown app**, and the reason is worth writing down because it is not
 //! obvious and cost an afternoon to find.
 //!

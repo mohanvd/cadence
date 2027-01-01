@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { musicTags } from '@/lib/desktop';
-import type { Song } from '@/store/libraryStore';
+import { musicTags } from '@/desktop';
+import type { Song } from '@/lib/library';
+import { pathKey } from '@/lib/identity';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { MediaSourceInput } from '@/engine/types';
 
@@ -19,12 +20,7 @@ import type { MediaSourceInput } from '@/engine/types';
  */
 export function useNowPlaying(source: MediaSourceInput, isMusic: boolean): Song | null {
   const path = source.kind === 'path' ? source.path : null;
-  const songs = useLibraryStore((s) => s.songs);
-
-  const known = React.useMemo(
-    () => (path ? (songs.find((song) => song.path === path) ?? null) : null),
-    [songs, path],
-  );
+  const known = useLibraryStore((s) => (path ? (s.songAt.get(pathKey(path)) ?? null) : null));
 
   const [read, setRead] = React.useState<Song | null>(null);
 

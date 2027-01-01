@@ -17,6 +17,9 @@ export interface BookmarkRecord {
   time: number;
   note: string;
   createdAt: number;
+  /** Where the file was, and which file it was. Older bookmarks have neither until it is opened. */
+  path?: string;
+  fingerprint?: string;
 }
 
 export interface BookmarksApi {
@@ -25,12 +28,12 @@ export interface BookmarksApi {
   add: (time: number, note?: string) => Promise<BookmarkRecord | null>;
   remove: (id: string) => Promise<void>;
   updateNote: (id: string, note: string) => Promise<void>;
-  exportAsMarkdown: () => void;
-  exportAsText: () => void;
+  /** All of them as lines of text. */
+  asText: () => string;
 }
 
 export interface SubtitleStyle {
-  /** Key into the overlay's font stacks: `sans`, `serif`, `mono`, `rounded`. */
+  /** Key into the overlay's font stacks: `brand`, `sans`, `serif`, `mono`, `rounded`. */
   family: string;
   /** Percent of the player's own base size. */
   size: number;
@@ -87,15 +90,15 @@ export interface SubtitlesApi {
   trackUrl: string | null;
   /**
    * The parsed track, held `hidden` so it maintains `activeCues` without the
-   * browser painting them. Cadence draws the cues itself.
+   * browser painting them. Terso draws the cues itself.
    */
   textTrack: TextTrack | null;
   /** Track name shown in the menu: a filename, or a release name from search. */
   label: string;
   /**
    * Which source the showing cues came from: `'file'` for one opened from
-   * disk, a demuxer stream index for one lifted out of the video, null for
-   * none. The menu marks its active entry from this rather than from the
+   * disk, the path of one found beside the film, a demuxer stream index for
+   * one lifted out of the video, null for none. The menu marks its active entry from this rather than from the
    * label, which two tracks in one film routinely share.
    */
   sourceId: string | null;
@@ -122,6 +125,8 @@ export interface SubtitlesApi {
   offset: number;
   style: SubtitleStyle;
   loadFile: (file: File) => Promise<boolean>;
+  /** Show a subtitle file found beside the film. */
+  loadBeside: (path: string, label: string) => Promise<{ ok: boolean; error?: string }>;
   /** Extract a subtitle stream from the file being played, and show it. */
   loadEmbedded: (
     path: string,
@@ -230,10 +235,6 @@ export interface SleepTimerApi {
 }
 
 type VideoRef = RefObject<HTMLVideoElement | null>;
-
-declare module '@/hooks/useBookmarks' {
-  export function useBookmarks(videoKey: string): BookmarksApi;
-}
 
 declare module '@/hooks/useSubtitles' {
   export const SUBTITLE_OPTIONS: {
