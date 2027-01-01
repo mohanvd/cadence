@@ -389,6 +389,14 @@ Page custom PageReinstallUnlessSame PageLeaveReinstall
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
 ; 7. Installation page
+;
+; ---- Terso ----
+; The only page anybody sees, so it is drawn as a window of its own and not as
+; a page of a wizard.
+!define WINDOW_ART "${TAURIDIR}\installer"
+!include "${TAURIDIR}\installer\window.nsh"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW WindowShow
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE WindowLeave
 !insertmacro MUI_PAGE_INSTFILES
 
 ; 8. Finish page

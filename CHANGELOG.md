@@ -8,6 +8,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The installer has a window of its own**, in Terso's black, with the name, a
+  bar that moves and one line that says whether it is installing or updating.
+  The header, the file names and the three buttons nobody could press are gone.
+
 ### Fixed
 
 - Home still offers to add a folder after the first film is played. The offer
