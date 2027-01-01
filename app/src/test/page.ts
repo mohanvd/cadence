@@ -107,6 +107,23 @@ export class Video extends EventTarget {
   remove(): void {}
 }
 
+class Buffered extends EventTarget {
+  updating = false;
+  private readonly video: Video;
+
+  constructor(video: Video) {
+    super();
+    this.video = video;
+  }
+  get buffered() {
+    return this.video.buffered;
+  }
+  appendBuffer(chunk: Uint8Array): void {
+    this.video.ranges = [JSON.parse(new TextDecoder().decode(chunk)) as Range];
+    setTimeout(() => this.dispatchEvent(new Event('updateend')));
+  }
+}
+
 class Source extends EventTarget {
   static isTypeSupported = (mime: string): boolean => page.accepts(mime);
   readyState = 'closed';
@@ -120,19 +137,7 @@ class Source extends EventTarget {
       this.dispatchEvent(new Event('sourceopen'));
     });
   }
-  addSourceBuffer() {
-    const video = this.video!;
-    return Object.assign(new EventTarget(), {
-      updating: false,
-      get buffered() {
-        return video.buffered;
-      },
-      appendBuffer(chunk: Uint8Array) {
-        video.ranges = [JSON.parse(new TextDecoder().decode(chunk)) as Range];
-        setTimeout(() => this.dispatchEvent(new Event('updateend')));
-      },
-    });
-  }
+  addSourceBuffer = () => new Buffered(this.video!);
   endOfStream(): void {
     this.readyState = 'ended';
     page.finished += 1;

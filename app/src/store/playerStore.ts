@@ -161,7 +161,7 @@ interface Attempt {
   retries: number;
   /** Where to pick the file up, for an attempt replacing one that failed. */
   resumeAt: number;
-  /** Whether to start playing once open. False for a retry of a paused film. */
+  /** Whether to start playing once open. False when a paused film is opened again. */
   autoplay?: boolean;
 }
 
@@ -332,7 +332,7 @@ async function attempt(
     /* Where it was, so whatever is opened next carries on from there instead
        of starting the film again, and in the same state. */
     const at = get().currentTime;
-    const autoplay = !get().paused || at === 0;
+    const playing = !get().paused || at === 0;
 
     /* Something that had been playing went wrong: a dropped stream, a disk
        that slept, a bad patch of file. Nothing about the codec was learned, so
@@ -346,7 +346,7 @@ async function attempt(
             recoveries,
             retries: retries + 1,
             resumeAt: at,
-            autoplay,
+            autoplay: playing,
           });
           return;
         }
@@ -378,8 +378,10 @@ async function attempt(
             recoveries: recoveries + 1,
             retries,
             resumeAt: at,
-            // Refused before it played, so it was always meant to be playing.
-            autoplay: true,
+            /* Refused before it played, so the state cannot say whether it was
+               meant to: a film put back where it was left looks paused. What
+               this attempt was asked to do can. */
+            autoplay,
           });
           return;
         }
