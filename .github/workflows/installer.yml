@@ -30,9 +30,9 @@ jobs:
     name: Install, upgrade, uninstall
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -49,7 +49,7 @@ jobs:
       # shared between all three.
       - name: Cache FFmpeg
         id: ffmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: src-tauri/ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
@@ -74,7 +74,7 @@ jobs:
           $new = Get-ChildItem src-tauri/target/release/bundle/nsis/Terso_*_x64-setup.exe | Select-Object -First 1
           ./scripts/test-installer.ps1 -New $new.FullName -Old (Resolve-Path previous/Cadence-Setup.exe)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: terso-installer-unsigned
