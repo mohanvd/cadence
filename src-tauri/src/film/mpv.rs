@@ -6,6 +6,7 @@
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use libloading::Library;
 
@@ -35,27 +36,37 @@ struct RawLog {
 }
 
 #[repr(C)]
+struct RawStartFile {
+    film: i64,
+}
+
+#[repr(C)]
 struct RawEndFile {
     reason: c_int,
     error: c_int,
+    film: i64,
 }
 
 const FORMAT_NONE: c_int = 0;
 const FORMAT_STRING: c_int = 1;
 
-/// Why a file stopped: it could not be played, or could not be played further.
+/// Why a file stopped: it came to its end, or it could not be played further.
+const ENDED: c_int = 0;
 const ENDED_BY_ERROR: c_int = 4;
 
-/// The events worth hearing about.
+/// The events worth hearing about. The number is the film it is about, as
+/// libmpv counts them: news of one film can arrive after the next was asked for.
 #[derive(Debug, Clone)]
 pub enum Event {
     Shutdown,
     /// The first frame after a load or a seek is on the screen.
-    Restarted,
+    Restarted(i64),
     /// A property changed. `None` when it has no value just now.
-    Changed(String, Option<String>),
+    Changed(i64, String, Option<String>),
+    /// The file came to its end and was put away.
+    Ended(i64),
     /// The file stopped because it failed, and this is why.
-    Failed(String),
+    Failed(i64, String),
     Log(String),
 }
 
@@ -79,6 +90,9 @@ struct Api {
 pub struct Mpv {
     api: Api,
     handle: Handle,
+    /// The film that started last, which is the one later events are about.
+    /// Only `wait` uses it.
+    started: AtomicI64,
 }
 
 // SAFETY: libmpv's client API may be called from any thread at once. The one
@@ -131,7 +145,11 @@ impl Mpv {
             if handle.is_null() {
                 return Err("libmpv would not start".into());
             }
-            Ok(Self { api, handle })
+            Ok(Self {
+                api,
+                handle,
+                started: AtomicI64::new(0),
+            })
         }
     }
 
@@ -205,6 +223,7 @@ impl Mpv {
         // to this function, and everything is copied out before then.
         unsafe {
             let event = &*(self.api.wait_event)(self.handle, -1.0);
+            let film = self.started.load(Ordering::Relaxed);
             match event.id {
                 1 => Some(Event::Shutdown),
                 2 => {
@@ -216,11 +235,21 @@ impl Mpv {
                         read(log.text).unwrap_or_default().trim_end()
                     )))
                 }
+                6 => {
+                    let start = &*(event.data as *const RawStartFile);
+                    self.started.store(start.film, Ordering::Relaxed);
+                    None
+                }
                 7 => {
                     let end = &*(event.data as *const RawEndFile);
-                    (end.reason == ENDED_BY_ERROR).then(|| Event::Failed(self.explain(end.error)))
+                    match end.reason {
+                        ENDED => Some(Event::Ended(end.film)),
+                        ENDED_BY_ERROR => Some(Event::Failed(end.film, self.explain(end.error))),
+                        // Put away because it was told to.
+                        _ => None,
+                    }
                 }
-                21 => Some(Event::Restarted),
+                21 => Some(Event::Restarted(film)),
                 22 => {
                     let property = &*(event.data as *const RawProperty);
                     let value = if property.format == FORMAT_NONE || property.data.is_null() {
@@ -228,7 +257,7 @@ impl Mpv {
                     } else {
                         read(*(property.data as *const *const c_char))
                     };
-                    Some(Event::Changed(read(property.name)?, value))
+                    Some(Event::Changed(film, read(property.name)?, value))
                 }
                 _ => {
                     let _ = (event.error, event.reply);

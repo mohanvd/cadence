@@ -335,18 +335,20 @@ async function attempt(
     const playing = !get().paused || at === 0;
 
     /* Libmpv never got as far as a picture: it is not there, would not start, or
-       cannot read this one. The other engine has the film, from the same place.
-       The shell has written down why. */
-    if (fatal && decode && probe.backend === 'mpv') {
+       cannot read this one. Or it did, and has stopped in the same film as often
+       as it is allowed to. The other engine has the film, from the same place and
+       with tries of its own. The shell has written down why. */
+    if (fatal && probe.backend === 'mpv' && (decode || retries >= MAX_RETRIES)) {
       void stillOnDisk(source).then(async (there) => {
         if (token !== loadToken) return;
         if (there) {
           void attempt(source, container, token, {
             options: { ...options, classic: true },
             recoveries,
-            retries,
+            retries: 0,
             resumeAt: at,
-            autoplay,
+            // Refused before it played, so the state cannot say whether it was to.
+            autoplay: decode ? autoplay : playing,
           });
           return;
         }

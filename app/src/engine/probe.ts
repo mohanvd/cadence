@@ -37,6 +37,7 @@ export interface ProbeStream {
   sample_rate?: string;
   width?: number;
   height?: number;
+  color_transfer?: string;
   disposition?: Record<string, number>;
   tags?: Record<string, string>;
 }
@@ -162,6 +163,7 @@ function trackFrom(
     sampleRate: Number.isFinite(sampleRate) ? sampleRate : undefined,
     width: stream.width,
     height: stream.height,
+    transfer: stream.color_transfer,
   };
 }
 

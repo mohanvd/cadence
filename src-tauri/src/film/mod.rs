@@ -27,7 +27,7 @@ use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, Webview, WebviewWindow, WindowEvent};
 use tokio::sync::oneshot;
 
-use graphics::{heavy, strong_chip};
+use graphics::{heavy, Drawing};
 use host::{Host, Insets};
 use mpv::{Event, Mpv};
 use sound::Sound;
@@ -47,7 +47,7 @@ const GROUND: Color = Color(14, 15, 17, 255);
 /// not read by anybody.
 const NOTES_LIMIT: u64 = 256 * 1024;
 
-/// What libmpv may add for one film. Some of its troubles come back with every
+/// What may be noted of one film's troubles. Some of them come back with every
 /// frame, and the first few say all there is to say.
 const COMPLAINTS: u32 = 20;
 
@@ -117,6 +117,11 @@ pub struct Opening {
     gain: f64,
     muted: bool,
     rate: f64,
+    /// Of the picture, as far as the page could find out. They decide which chip
+    /// draws it, which has to be settled before libmpv sees the film.
+    width: Option<f64>,
+    height: Option<f64>,
+    transfer: Option<String>,
 }
 
 /// Everything the page may ask of a film that is open.
@@ -166,7 +171,8 @@ pub struct Playing {
     /// Waiting for the disk.
     waiting: bool,
     ended: bool,
-    /// How many times a picture has come up after opening or seeking.
+    /// How many times a picture has come up after opening or seeking. A seek that
+    /// is refused counts as well: it is answered by where the film still is.
     arrivals: u64,
 }
 
@@ -207,7 +213,8 @@ enum Message {
     Order(u64, Order),
     Close(u64),
     Place(Insets),
-    Heard(Event),
+    /// From the libmpv of this number. One that was let go can still be talking.
+    Heard(u64, Event),
 }
 
 pub struct Films {
@@ -256,7 +263,9 @@ pub fn attach(window: &WebviewWindow) -> Films {
             .ok()
             .map(|dir| dir.join("films.log")),
         engine: None,
+        engines: 0,
         session: 0,
+        film: None,
         opening: None,
         open: false,
         complaints: 0,
@@ -302,6 +311,9 @@ pub fn film_close(films: State<'_, Films>, session: u64) {
 /// Libmpv, running, and how it draws on this machine.
 struct Engine {
     mpv: Arc<Mpv>,
+    /// Which one this is, counted from the first.
+    number: u64,
+    drawing: Drawing,
     /// What to change for a heavy film and what to change back. Empty where a
     /// strong chip draws.
     light: Vec<Setting>,
@@ -329,9 +341,12 @@ struct Stage {
     sender: Sender<Message>,
     notes: Option<PathBuf>,
     engine: Option<Engine>,
+    engines: u64,
     /// The last film asked for. The page's numbers only go up, so a message
     /// about an earlier one is late and is dropped.
     session: u64,
+    /// The same film as libmpv counts them.
+    film: Option<i64>,
     /// Until the first picture is up.
     opening: Option<Waiting>,
     /// After it.
@@ -368,7 +383,11 @@ impl Stage {
                         host.place(insets);
                     }
                 }
-                Ok(Message::Heard(event)) => self.hear(event),
+                Ok(Message::Heard(number, event)) => {
+                    if self.engine.as_ref().is_some_and(|now| now.number == number) {
+                        self.hear(event);
+                    }
+                }
                 Err(RecvTimeoutError::Timeout) => self.refuse("no picture came up in time"),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
@@ -380,6 +399,7 @@ impl Stage {
             return;
         }
         self.session = session;
+        self.film = None;
         self.open = false;
         self.complaints = 0;
         // Dropping the one before answers it: another film was opened first.
@@ -398,8 +418,25 @@ impl Stage {
         if !path.is_absolute() || !path.is_file() {
             return Err("not a file on this computer".into());
         }
+        let host = self.host.as_ref().map_err(Clone::clone)?;
+        let demanding = heavy(
+            film.width.unwrap_or_default(),
+            film.height.unwrap_or_default(),
+            film.transfer.as_deref().unwrap_or_default(),
+        );
+        // The chip is chosen when libmpv starts, so another one means another.
+        let drawing = graphics::choose(host.parent(), demanding);
+        if self
+            .engine
+            .as_ref()
+            .is_some_and(|now| now.drawing != drawing)
+        {
+            if let Some(before) = self.engine.take() {
+                let _ = before.mpv.command(&["quit"]);
+            }
+        }
         if self.engine.is_none() {
-            self.engine = Some(self.start()?);
+            self.engine = Some(self.start(drawing)?);
         }
         self.sound.set_gain(film.gain);
         self.sound.set_bands([0.0; 5]);
@@ -425,13 +462,16 @@ impl Stage {
         let options = format!("start={:.3},aid=1,sid=no", seconds(film.start));
         engine
             .mpv
-            .command(&["loadfile", &film.path, "replace", "-1", &options])
+            .command(&["loadfile", &film.path, "replace", "-1", &options])?;
+        // It is the only thing in the playlist, and this is its number.
+        let number = engine.mpv.get("playlist/0/id");
+        self.film = number.and_then(|number| number.parse().ok());
+        Ok(())
     }
 
-    fn start(&self) -> Result<Engine, String> {
+    fn start(&mut self, drawing: Drawing) -> Result<Engine, String> {
         let host = self.host.as_ref().map_err(Clone::clone)?;
         let mpv = Mpv::open(&library(&self.app))?;
-        let chip = strong_chip();
 
         mpv.option("wid", &host.id())?;
         for (name, value) in OPTIONS {
@@ -440,7 +480,7 @@ impl Stage {
                 self.note(&err);
             }
         }
-        if let Some(chip) = &chip {
+        if let Some(chip) = &drawing.chip {
             mpv.option("d3d11-adapter", chip)?;
         }
         mpv.start()?;
@@ -448,29 +488,37 @@ impl Stage {
             mpv.observe(name)?;
         }
 
-        let light = if chip.is_none() {
+        let light = if drawing.sparing {
             lighter(&mpv)
         } else {
             Vec::new()
         };
         self.note(&format!(
-            "{} draws films on {}",
+            "{} draws on {}{}",
             mpv.get("mpv-version").unwrap_or_default(),
-            chip.as_deref()
-                .unwrap_or("the built-in chip, 4K and HDR more simply"),
+            drawing.chip.as_deref().unwrap_or("the chip Windows chose"),
+            if drawing.sparing {
+                ", 4K and HDR more simply"
+            } else {
+                ""
+            },
         ));
 
+        self.engines += 1;
+        let number = self.engines;
         let mpv = Arc::new(mpv);
         let (ears, sender) = (mpv.clone(), self.sender.clone());
         std::thread::spawn(move || loop {
             let Some(event) = ears.wait() else { continue };
             let last = matches!(event, Event::Shutdown);
-            if sender.send(Message::Heard(event)).is_err() || last {
+            if sender.send(Message::Heard(number, event)).is_err() || last {
                 break;
             }
         });
         Ok(Engine {
             mpv,
+            number,
+            drawing,
             light,
             drawing_light: false,
             filtered: false,
@@ -490,7 +538,17 @@ impl Stage {
             Order::Play => mpv.set("pause", "no"),
             Order::Pause => mpv.set("pause", "yes"),
             Order::Seek { to } => {
-                mpv.command(&["seek", &format!("{:.3}", seconds(*to)), "absolute+exact"])
+                // Libmpv takes this order for any film, and then says nothing
+                // about the ones it cannot move in.
+                let sought = if mpv.get("seekable").as_deref() == Some("no") {
+                    Err("this film cannot be sought in".into())
+                } else {
+                    mpv.command(&["seek", &format!("{:.3}", seconds(*to)), "absolute+exact"])
+                };
+                if sought.is_err() {
+                    self.arrive();
+                }
+                sought
             }
             Order::Volume { gain } => {
                 self.sound.set_gain(*gain);
@@ -516,35 +574,51 @@ impl Stage {
             }
         };
         if let Err(err) = done {
-            self.note(&err);
+            self.complain(&err);
+        }
+    }
+
+    /// Note one of the things that can happen many times in a film.
+    fn complain(&mut self, line: &str) {
+        if self.complaints < COMPLAINTS && !line.is_empty() {
+            self.complaints += 1;
+            self.note(line);
         }
     }
 
     fn hear(&mut self, event: Event) {
         match event {
-            Event::Log(line) => {
-                let line = line.trim();
-                if self.complaints < COMPLAINTS && !line.is_empty() {
-                    self.complaints += 1;
-                    self.note(line);
-                }
+            Event::Log(line) => self.complain(line.trim()),
+            // What is left is about one film, and only this one's is news.
+            Event::Restarted(film)
+            | Event::Changed(film, ..)
+            | Event::Ended(film)
+            | Event::Failed(film, _)
+                if Some(film) != self.film => {}
+            Event::Restarted(_) => self.arrive(),
+            Event::Changed(_, name, value) => self.learn(&name, value.as_deref()),
+            Event::Ended(_) if self.opening.is_some() => self.refuse("there was nothing in it"),
+            Event::Ended(_) => {
+                self.playing.ended = true;
+                self.tell();
             }
-            Event::Restarted => {
-                self.playing.arrivals += 1;
-                if self.opening.is_some() {
-                    self.arrived();
-                } else if self.open {
-                    self.look();
-                    self.tell();
-                }
-            }
-            Event::Changed(name, value) => self.learn(&name, value.as_deref()),
-            Event::Failed(why) => self.fail(&why),
+            Event::Failed(_, why) => self.fail(&why),
             // Nobody asked it to stop, so the next film starts a new one.
             Event::Shutdown => {
                 self.engine = None;
                 self.fail("libmpv stopped by itself");
             }
+        }
+    }
+
+    /// The answer to an order to open or to seek.
+    fn arrive(&mut self) {
+        self.playing.arrivals += 1;
+        if self.opening.is_some() {
+            self.arrived();
+        } else if self.open {
+            self.look();
+            self.tell();
         }
     }
 
@@ -665,6 +739,7 @@ impl Stage {
     }
 
     fn close(&mut self) {
+        self.film = None;
         self.opening = None;
         self.open = false;
         // The page is solid again before the picture goes from under it.

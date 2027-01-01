@@ -69,6 +69,8 @@ export interface MediaTrack {
   sampleRate?: number;
   width?: number;
   height?: number;
+  /** The curve its brightness is stored with, as FFmpeg names it: `smpte2084` is HDR. */
+  transfer?: string;
 }
 
 /** Result of inspecting a file before choosing a backend. */

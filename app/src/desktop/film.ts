@@ -16,6 +16,10 @@ export interface FilmOpening {
   gain: number;
   muted: boolean;
   rate: number;
+  /** Of the picture, where it is known. They decide which graphics chip draws it. */
+  width: number | null;
+  height: number | null;
+  transfer: string | null;
 }
 
 export type FilmOrder =
@@ -38,7 +42,7 @@ export interface FilmPlaying {
   /** Waiting for the disk. */
   waiting: boolean;
   ended: boolean;
-  /** How many times a picture has come up after opening or seeking. */
+  /** How many times opening or seeking has been answered, by a picture or a refusal. */
   arrivals: number;
 }
 

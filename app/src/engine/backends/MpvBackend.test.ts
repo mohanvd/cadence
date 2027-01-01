@@ -9,7 +9,7 @@ async function playing(t: TestContext, startAt = 0) {
   shell.refuses = null;
   const backend = new MpvBackend({
     container: 'matroska',
-    tracks: [{ id: '0', type: 'video', codec: 'h264', default: true, playable: true }],
+    tracks: [{ id: '0', type: 'video', codec: 'hevc', default: true, playable: true, width: 3840, height: 2160, transfer: 'smpte2084' }],
     durationHint: PLAYING.duration,
     backend: 'mpv',
     reason: '',
@@ -31,7 +31,7 @@ const seeks = () => shell.orders.flatMap((order) => (order.do === 'seek' ? [orde
 
 test('what was chosen before the film was open is what it opens with', async (t) => {
   const backend = await playing(t, 60);
-  assert.deepEqual(shell.opening, { path: 'D:\\film.mkv', start: 60, gain: 2, muted: false, rate: 1.5 });
+  assert.deepEqual(shell.opening, { path: 'D:\\film.mkv', start: 60, gain: 2, muted: false, rate: 1.5, width: 3840, height: 2160, transfer: 'smpte2084' });
   assert.equal(backend.state.currentTime, 60);
   assert.equal(document.documentElement.dataset.picture, 'under');
 });
@@ -49,6 +49,34 @@ test('many seeks at once become the first and the last', async (t) => {
   say({ time: 200, arrivals: 3 });
   assert.equal(backend.state.seeking, false);
   assert.equal(backend.state.currentTime, 200);
+});
+
+test('a seek that is refused leaves the film where it is, and the next one goes', async (t) => {
+  const backend = await playing(t);
+  say({ time: 5 });
+  backend.seek(300);
+  backend.seek(400);
+  // Refused: answered, from where it already was.
+  say({ time: 5.1, arrivals: 2 });
+  assert.deepEqual(seeks(), [300, 400]);
+  say({ time: 5.2, arrivals: 3 });
+  assert.equal(backend.state.seeking, false);
+  assert.equal(backend.state.currentTime, 5.2);
+});
+
+test('a seek that is never answered does not hold up the clock for good', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const backend = await playing(t);
+  backend.seek(300);
+  backend.seek(400);
+  say({ time: 7 });
+  assert.deepEqual(seeks(), [300]);
+  t.mock.timers.tick(10_000);
+  // The one that was waiting is tried in its place.
+  assert.deepEqual(seeks(), [300, 400]);
+  t.mock.timers.tick(10_000);
+  assert.equal(backend.state.seeking, false);
+  assert.equal(backend.state.currentTime, 7);
 });
 
 test('a film that had ended has not ended again when it is sought back', async (t) => {

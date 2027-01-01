@@ -95,6 +95,11 @@ impl Host {
         }
     }
 
+    /// Terso's own window.
+    pub fn parent(&self) -> isize {
+        self.parent
+    }
+
     /// What libmpv is given to draw in.
     pub fn id(&self) -> String {
         self.window.to_string()

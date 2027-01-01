@@ -13,6 +13,13 @@ import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
 import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../types';
 
 /**
+ * How long a seek may go unanswered. The shell answers the ones libmpv refuses,
+ * so this is for an answer that was lost: without it the clock would stand still
+ * and every later seek would wait behind this one.
+ */
+const SEEK_PATIENCE_MS = 10_000;
+
+/**
  * The number a film is known by, always larger than the last one.
  *
  * From the clock rather than from one, because the shell remembers the last
@@ -47,6 +54,9 @@ export class MpvBackend extends BaseBackend {
    */
   private pendingSeek: number | null = null;
   private arrivals = 0;
+  private seekTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What the shell said last, kept for when a seek comes to nothing. */
+  private told: FilmPlaying | null = null;
 
   private observer: ResizeObserver | null = null;
   private stopHearing: (() => void) | null = null;
@@ -91,12 +101,16 @@ export class MpvBackend extends BaseBackend {
       this.stopHearing = stop;
 
       this.place();
+      const picture = this.probed.find((track) => track.type === 'video');
       const { playing, tracks } = await openFilm(this.session, {
         path: source.path,
         start,
         gain: this.gain,
         muted: this._state.muted,
         rate: this._state.rate,
+        width: picture?.width ?? null,
+        height: picture?.height ?? null,
+        transfer: picture?.transfer ?? null,
       });
       if (this.destroyed) return;
 
@@ -123,11 +137,12 @@ export class MpvBackend extends BaseBackend {
   };
 
   private apply(playing: FilmPlaying): void {
+    this.told = playing;
     this.arrivals = playing.arrivals;
     if (this.pausing === playing.paused) this.pausing = null;
 
     const landed = this.seekingSince !== null && playing.arrivals > this.seekingSince;
-    if (landed) this.seekingSince = null;
+    if (landed) this.settle();
     if (landed && this.pendingSeek !== null) this.seek(this.pendingSeek);
 
     const still = {
@@ -151,6 +166,19 @@ export class MpvBackend extends BaseBackend {
     this.emit('timeupdate', { currentTime: playing.time });
     if (ends) this.emit('ended', undefined);
   }
+
+  /** No seek is under way any more. */
+  private settle(): void {
+    clearTimeout(this.seekTimer);
+    this.seekingSince = null;
+  }
+
+  private readonly giveUp = (): void => {
+    console.warn('[engine] a seek was never answered');
+    this.settle();
+    if (this.pendingSeek !== null) this.seek(this.pendingSeek);
+    else if (this.told) this.apply(this.told);
+  };
 
   /** Orders given before the film is open are in what it is opened with. */
   private order(order: FilmOrder): void {
@@ -184,6 +212,7 @@ export class MpvBackend extends BaseBackend {
     }
     this.pendingSeek = null;
     this.seekingSince = this.arrivals;
+    this.seekTimer = setTimeout(this.giveUp, SEEK_PATIENCE_MS);
     this.order({ do: 'seek', to });
   }
 
@@ -217,6 +246,7 @@ export class MpvBackend extends BaseBackend {
   }
 
   protected onDestroy(): void {
+    clearTimeout(this.seekTimer);
     this.observer?.disconnect();
     window.removeEventListener('resize', this.place);
     window.removeEventListener('pagehide', this.close);

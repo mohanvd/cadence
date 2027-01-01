@@ -148,6 +148,28 @@ test('a film that stops halfway is opened again by libmpv, from there', async ()
   assert.equal(shell.opening?.start, 900);
 });
 
+test('a film that keeps stopping goes to the other engine, from there', async () => {
+  forget();
+  useSettings.getState().set({ newEngine: true });
+  shell.refuses = null;
+  shell.probe = FILM;
+  page.onFile = () => {};
+  const before = shell.opened.length;
+  await open('Stops.mp4');
+  for (const time of [900, 901, 902]) {
+    const opened = shell.opened.length;
+    say({ paused: false, time });
+    await until('the position', () => now().currentTime === time);
+    say(null, 'the disk went away');
+    if (time < 902) await until('another try', () => shell.opened.length === opened + 1 && !now().loading);
+  }
+  await until('the other engine', () => now().backend === 'native');
+  // Three tries of libmpv's, and then not a fourth.
+  assert.equal(shell.opened.length, before + 3);
+  assert.equal(now().currentTime, 902);
+  assert.equal(now().error, null);
+});
+
 test('the switch in Settings keeps libmpv out of it', async () => {
   forget();
   shell.refuses = null;
