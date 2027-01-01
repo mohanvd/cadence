@@ -1,17 +1,13 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { EQ_BANDS, audioChain } from '../engine/audioChain';
+import { EQ_BANDS } from '../engine/audioChain';
 import { DEFAULT_EQ_GAINS, useSettings } from '../store/settingsStore';
 
 /**
- * Bass, voice clarity and the rest, as bands on the shared audio graph.
+ * Bass, voice clarity and the rest, as gains for the engine to apply.
  *
- * The filters are not built here. An element can be captured by Web Audio
- * exactly once, and this hook used to spend that capture on its own context;
- * the amplifier then found the element already taken and did nothing, silently,
- * and if the amplifier got there first this did nothing instead. Both now set
- * their part of one graph, which also fixes the ordering: a band lifted by
- * 8 dB clips exactly like an amplifier does, and the limiter at the end of the
- * chain now sees it.
+ * The filters are not built here. Whichever engine is playing has one chain for
+ * the equalizer and the amplifier together, with a limiter at its end, because a
+ * band lifted by 8 dB clips exactly like an amplifier does.
  */
 
 const BANDS = EQ_BANDS;
@@ -32,7 +28,8 @@ export const EQ_PRESETS = [
  * equalizer is on is not: switching it on routes the audio through Web Audio,
  * which is a step taken per film, from the player.
  */
-export function useEqualizer(videoRef) {
+/** @param {import('@/engine/types').PlaybackEngine|null} engine */
+export function useEqualizer(engine) {
   const gains = useSettings((s) => s.eqGains);
   const activePreset = useSettings((s) => s.eqPreset);
   const set = useSettings((s) => s.set);
@@ -40,20 +37,17 @@ export function useEqualizer(videoRef) {
 
   const isFlat = useMemo(() => gains.every((g) => g === 0), [gains]);
 
-  /** Route the audio through the graph and apply the stored curve to it. */
+  /** Apply the stored curve, where this source can take one. */
   const initAudio = useCallback(async () => {
-    if (!(await audioChain.ensure())) return;
-    gains.forEach((g, i) => audioChain.setEqGain(i, g));
-    setIsEnabled(true);
-  }, [gains]);
+    if (await engine?.setEqualizer(gains)) setIsEnabled(true);
+  }, [engine, gains]);
 
   /* The curve is applied wherever it was changed from, this menu or the
      Settings screen, for as long as the equalizer is on. Off, the bands stay
      flat whatever the curve says. */
   useEffect(() => {
-    if (!isEnabled) return;
-    gains.forEach((g, i) => audioChain.setEqGain(i, g));
-  }, [gains, isEnabled]);
+    if (isEnabled) void engine?.setEqualizer(gains);
+  }, [engine, gains, isEnabled]);
 
   const updateGain = useCallback(
     (index, value) => {
@@ -81,25 +75,20 @@ export function useEqualizer(videoRef) {
       void initAudio();
       return;
     }
-    // Flattened rather than unrouted: the graph cannot be taken back out, and
-    // flat bands are transparent, so this is off in every sense that is
-    // audible.
-    BANDS.forEach((_, i) => audioChain.setEqGain(i, 0));
+    void engine?.setEqualizer(null);
     setIsEnabled(false);
-  }, [isEnabled, initAudio]);
+  }, [engine, isEnabled, initAudio]);
 
   /*
    * Forget that the equalizer was on when the file changes.
    *
-   * The graph itself follows the element without help now, but its bands are
-   * rebuilt flat for the new one, so a menu still claiming "on" would be
-   * describing a curve that is not being applied.
+   * Every engine starts flat, so a menu still claiming "on" would be describing
+   * a curve that is not being applied.
    */
-  const element = videoRef.current ?? null;
   useEffect(() => {
-    if (!element) return undefined;
+    if (!engine) return undefined;
     return () => setIsEnabled(false);
-  }, [element]);
+  }, [engine]);
 
   return {
     bands: BANDS,

@@ -66,7 +66,7 @@ function coherence(text) {
 }
 
 /**
- * Decode a subtitle file's bytes into text.
+ * Decode a subtitle file's bytes into text, and say what they were written in.
  *
  * In order of how much each step actually knows:
  *
@@ -79,35 +79,40 @@ function coherence(text) {
  *      for files that have already proved they are not UTF-8.
  *
  * @param {ArrayBuffer} buffer
- * @returns {string}
+ * @returns {{ text: string, encoding: string }}
  */
 export function decodeSubtitle(buffer) {
   const bytes = new Uint8Array(buffer);
 
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return strip(new TextDecoder('utf-16le').decode(bytes));
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return strip(new TextDecoder('utf-16be').decode(bytes));
+  const as = (encoding, options) => ({
+    text: strip(new TextDecoder(encoding, options).decode(bytes)),
+    encoding,
+  });
+
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as('utf-16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as('utf-16be');
 
   try {
-    return strip(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    return as('utf-8', { fatal: true });
   } catch {
     /* Not UTF-8. Fall through to the candidates. */
   }
 
-  let best = strip(new TextDecoder('windows-1252').decode(bytes));
+  let best = as('windows-1252');
   let bestScore = -Infinity;
 
   for (const encoding of LEGACY_ENCODINGS) {
-    let text;
+    let read;
     try {
-      text = new TextDecoder(encoding).decode(bytes);
+      read = as(encoding);
     } catch {
       // A label this engine does not carry. There are others.
       continue;
     }
-    const score = coherence(text);
+    const score = coherence(read.text);
     if (score > bestScore) {
       bestScore = score;
-      best = strip(text);
+      best = read;
     }
   }
 
@@ -139,16 +144,4 @@ export function srtToVtt(srt) {
   }
 
   return vtt;
-}
-
-/**
- * @param {File} file
- * @returns {Promise<string>} object URL for VTT
- */
-export async function loadSubtitleFile(file) {
-  const text = decodeSubtitle(await file.arrayBuffer());
-  const ext = file.name.split('.').pop()?.toLowerCase();
-  const vttContent = ext === 'srt' ? srtToVtt(text) : text;
-  const blob = new Blob([vttContent], { type: 'text/vtt' });
-  return URL.createObjectURL(blob);
 }

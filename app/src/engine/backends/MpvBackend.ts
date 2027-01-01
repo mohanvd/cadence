@@ -1,16 +1,28 @@
 import {
+  captureFilm,
   closeFilm,
   hearFilm,
   openFilm,
   orderFilm,
   placeFilm,
+  type FilmLook,
   type FilmOrder,
   type FilmPlaying,
   type FilmSaid,
   type FilmTrack,
 } from '@/desktop';
 import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
-import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../types';
+import { Clock } from '../clock';
+import type {
+  BackendKind,
+  Bars,
+  DrawnSubtitle,
+  MediaSourceInput,
+  MediaTrack,
+  PictureLook,
+  ProbeResult,
+  SubtitleView,
+} from '../types';
 
 /**
  * How long a seek may go unanswered. The shell answers the ones libmpv refuses,
@@ -18,6 +30,19 @@ import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../
  * and every later seek would wait behind this one.
  */
 const SEEK_PATIENCE_MS = 10_000;
+
+const PLAIN: PictureLook = {
+  fit: 'contain',
+  zoom: 1,
+  x: 0,
+  y: 0,
+  brightness: 100,
+  contrast: 100,
+  saturation: 100,
+  hue: 0,
+  glow: false,
+  hidden: false,
+};
 
 /**
  * The number a film is known by, always larger than the last one.
@@ -36,6 +61,7 @@ const nextSession = (): number => (last = Math.max(last + 1, Date.now()));
  */
 export class MpvBackend extends BaseBackend {
   readonly kind: BackendKind = 'mpv';
+  readonly drawsSubtitles = true;
 
   private readonly session = nextSession();
   private readonly probed: readonly MediaTrack[];
@@ -57,6 +83,11 @@ export class MpvBackend extends BaseBackend {
   private seekTimer: ReturnType<typeof setTimeout> | undefined;
   /** What the shell said last, kept for when a seek comes to nothing. */
   private told: FilmPlaying | null = null;
+  private readonly clock = new Clock();
+
+  private look = PLAIN;
+  /** The other things asked for before the film was open, newest of each kind. */
+  private readonly kept = new Map<string, FilmOrder>();
 
   private observer: ResizeObserver | null = null;
   private stopHearing: (() => void) | null = null;
@@ -111,10 +142,13 @@ export class MpvBackend extends BaseBackend {
         width: picture?.width ?? null,
         height: picture?.height ?? null,
         transfer: picture?.transfer ?? null,
+        look: lookOf(this.look),
       });
       if (this.destroyed) return;
 
       this.opened = true;
+      for (const order of this.kept.values()) this.order(order);
+      this.kept.clear();
       this._tracks = this.probed.length > 0 ? [...this.probed] : tracks.map(trackFrom);
       document.documentElement.dataset.picture = 'under';
       this.apply(playing);
@@ -150,6 +184,7 @@ export class MpvBackend extends BaseBackend {
       duration: playing.duration || this.durationHint,
       buffered: playing.buffered,
       loading: playing.waiting,
+      bars: this.barsOf(playing),
     };
     /* Under way, the shell is still where it was. Passing that on makes the thumb
        snap back, and passing on that it had ended there starts the next film. */
@@ -157,6 +192,8 @@ export class MpvBackend extends BaseBackend {
       this.setState(still);
       return;
     }
+    const moves = !still.paused && !playing.waiting && !playing.ended;
+    this.clock.tell(playing.time, moves ? this._state.rate : 0, landed);
 
     const ends = playing.ended && !this._state.ended;
     this.setState(
@@ -165,6 +202,24 @@ export class MpvBackend extends BaseBackend {
     );
     this.emit('timeupdate', { currentTime: playing.time });
     if (ends) this.emit('ended', undefined);
+  }
+
+  /** The same object while nothing changed, so nothing is drawn again for it. */
+  private barsOf({ bars }: FilmPlaying): Bars {
+    const ratio = window.devicePixelRatio;
+    const next = {
+      left: bars.left / ratio,
+      top: bars.top / ratio,
+      right: bars.right / ratio,
+      bottom: bars.bottom / ratio,
+    };
+    const now = this._state.bars;
+    const same =
+      now?.left === next.left &&
+      now.top === next.top &&
+      now.right === next.right &&
+      now.bottom === next.bottom;
+    return same ? now : next;
   }
 
   /** No seek is under way any more. */
@@ -180,9 +235,15 @@ export class MpvBackend extends BaseBackend {
     else if (this.told) this.apply(this.told);
   };
 
-  /** Orders given before the film is open are in what it is opened with. */
+  /** For what is already in the words the film is opened with. */
   private order(order: FilmOrder): void {
     if (this.opened && !this.destroyed) orderFilm(this.session, order);
+  }
+
+  /** For what is not, and waits for it. */
+  private orderOrKeep(order: FilmOrder, kind: string = order.do): void {
+    if (this.opened) this.order(order);
+    else this.kept.set(kind, order);
   }
 
   async play(): Promise<void> {
@@ -195,6 +256,7 @@ export class MpvBackend extends BaseBackend {
   pause(): void {
     if (!this.opened) return;
     this.pausing = true;
+    this.clock.tell(this.clock.now(), 0);
     this.order({ do: 'pause' });
     this.setState({ paused: true }, true);
   }
@@ -204,6 +266,7 @@ export class MpvBackend extends BaseBackend {
     const { duration } = this._state;
     const to = Math.max(0, duration > 0 ? Math.min(seconds, duration) : seconds);
     // At once, so the scrubber does not snap back while the seek is under way.
+    this.clock.tell(to, 0, true);
     this.setState({ currentTime: to, seeking: true, ended: false }, true);
 
     if (!this.opened || this.seekingSince !== null) {
@@ -233,15 +296,54 @@ export class MpvBackend extends BaseBackend {
     this.setState({ rate });
   }
 
-  selectTrack(type: 'audio' | 'subtitle', id: string | null): void {
-    this.order({ do: 'track', kind: type, stream: id === null ? null : Number(id) });
+  selectAudio(id: string): void {
+    this.orderOrKeep({ do: 'track', kind: 'audio', stream: Number(id) });
+  }
+
+  now(): number {
+    return this.clock.now();
+  }
+
+  setLook(look: PictureLook): void {
+    this.look = look;
+    this.orderOrKeep({ do: 'look', ...lookOf(look) });
+  }
+
+  setLoop(on: boolean): void {
+    this.orderOrKeep({ do: 'loop', on });
+  }
+
+  async setEqualizer(bands: readonly number[] | null): Promise<boolean> {
+    this.orderOrKeep({ do: 'equalizer', bands: bands ? [...bands] : [0, 0, 0, 0, 0] });
+    return true;
+  }
+
+  async capture(): Promise<boolean> {
+    if (!this.opened || this.look.hidden) return false;
+    try {
+      await captureFilm(this.session);
+    } catch (err) {
+      console.warn('[engine] no screenshot', err);
+      throw new Error('That picture could not be saved');
+    }
+    return true;
+  }
+
+  showSubtitle(subtitle: DrawnSubtitle | null): void {
+    // One takes the place of the other, whichever it is.
+    this.orderOrKeep(
+      subtitle && 'path' in subtitle
+        ? { do: 'subtitleFile', ...subtitle }
+        : { do: 'track', kind: 'subtitle', stream: subtitle ? Number(subtitle.stream) : null },
+      'subtitle',
+    );
+  }
+
+  setSubtitleView(view: SubtitleView): void {
+    this.orderOrKeep({ do: 'subtitleView', ...view });
   }
 
   getVideoElement(): null {
-    return null;
-  }
-
-  getRenderSurface(): null {
     return null;
   }
 
@@ -255,6 +357,10 @@ export class MpvBackend extends BaseBackend {
     delete document.documentElement.dataset.picture;
     this.close();
   }
+}
+
+function lookOf({ fit, ...rest }: PictureLook): FilmLook {
+  return { fill: fit === 'cover', ...rest };
 }
 
 /** For a file ffprobe could not read, or a shell without one. */

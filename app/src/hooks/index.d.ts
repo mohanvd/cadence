@@ -8,7 +8,7 @@
  * refactor rather than a guess.
  */
 
-import type { RefObject } from 'react';
+import type { PlaybackEngine } from '@/engine/types';
 
 
 export interface BookmarkRecord {
@@ -87,12 +87,7 @@ export interface PictureTrack {
 }
 
 export interface SubtitlesApi {
-  trackUrl: string | null;
-  /**
-   * The parsed track, held `hidden` so it maintains `activeCues` without the
-   * browser painting them. Terso draws the cues itself.
-   */
-  textTrack: TextTrack | null;
+  cues: VTTCue[] | null;
   /** Track name shown in the menu: a filename, or a release name from search. */
   label: string;
   /**
@@ -110,40 +105,29 @@ export interface SubtitlesApi {
    */
   pendingId: string | null;
   enabled: boolean;
-  /**
-   * The showing track, when it is pictures rather than words, what a Blu-ray
-   * carries. Never set at the same time as `textTrack`: one is a track the
-   * browser parses, the other a list the overlay walks itself.
-   */
+  /** The showing track, when it is pictures and the engine does not draw them. */
   pictures: PictureTrack | null;
-  /**
-   * The showing track, when it is a script, ASS or SSA, that carries its own
-   * drawing. Never set at the same time as the other two.
-   */
+  /** The showing track, when it is a script and the engine does not draw it. */
   script: SubtitleScript | null;
+  /** True for a track that says itself how it looks, whoever draws it. */
+  drawnAlready: boolean;
   hasSubtitles: boolean;
   offset: number;
   style: SubtitleStyle;
-  loadFile: (file: File) => Promise<boolean>;
-  /** Show a subtitle file found beside the film. */
-  loadBeside: (path: string, label: string) => Promise<{ ok: boolean; error?: string }>;
-  /** Extract a subtitle stream from the file being played, and show it. */
+  /** Show a subtitle file. `id` is `'file'` for one the viewer brought. */
+  loadFile: (path: string, label: string, id?: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Extract a subtitle stream of words from the film, and show it. */
   loadEmbedded: (
     path: string,
     index: number,
     label: string,
   ) => Promise<{ ok: boolean; error?: string }>;
-  /** The same, for a stream whose subtitles are a script libass draws. */
-  loadScript: (
+  /** Show a subtitle stream that draws itself. */
+  loadDrawn: (
     path: string,
     index: number,
     label: string,
-  ) => Promise<{ ok: boolean; error?: string }>;
-  /** The same, for a stream whose subtitles are pictures. */
-  loadPictures: (
-    path: string,
-    index: number,
-    label: string,
+    kind: 'script' | 'pictures',
   ) => Promise<{ ok: boolean; error?: string }>;
   toggle: () => void;
   clear: () => void;
@@ -194,7 +178,6 @@ export interface VideoFiltersApi {
   filters: FilterValues;
   activePreset: string | null;
   isDefault: boolean;
-  filterStyle: { filter: string } | undefined;
   updateFilter: (key: keyof FilterValues, value: number) => void;
   applyPreset: (preset: FilterPreset) => void;
   resetFilters: () => void;
@@ -204,7 +187,6 @@ export interface ZoomPanApi {
   zoom: number;
   pan: { x: number; y: number };
   isZoomed: boolean;
-  videoStyle: { transform?: string };
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -234,21 +216,16 @@ export interface SleepTimerApi {
   clear: () => void;
 }
 
-type VideoRef = RefObject<HTMLVideoElement | null>;
-
 declare module '@/hooks/useSubtitles' {
   export const SUBTITLE_OPTIONS: {
     [K in keyof SubtitleStyle]: SubtitleOption<SubtitleStyle[K]>[];
   };
-  export function useSubtitles(
-    videoRef: VideoRef,
-    videoEl?: HTMLVideoElement | null,
-  ): SubtitlesApi;
+  export function useSubtitles(engine: PlaybackEngine | null): SubtitlesApi;
 }
 
 declare module '@/hooks/useEqualizer' {
   export const EQ_PRESETS: EqualizerPreset[];
-  export function useEqualizer(videoRef: VideoRef): EqualizerApi;
+  export function useEqualizer(engine: PlaybackEngine | null): EqualizerApi;
 }
 
 declare module '@/hooks/useVideoFilters' {

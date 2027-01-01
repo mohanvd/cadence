@@ -20,6 +20,24 @@ export interface FilmOpening {
   width: number | null;
   height: number | null;
   transfer: string | null;
+  look: FilmLook;
+}
+
+/** The page's own sliders. What they come to is the shell's affair. */
+export interface FilmLook {
+  fill: boolean;
+  zoom: number;
+  /** Hundredths of the picture's own size. */
+  x: number;
+  y: number;
+  /** Percent, where 100 changes nothing. */
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  /** Degrees. */
+  hue: number;
+  glow: boolean;
+  hidden: boolean;
 }
 
 export type FilmOrder =
@@ -32,7 +50,12 @@ export type FilmOrder =
   /** By its number in the file, as ffprobe counts. Null switches the kind off. */
   | { do: 'track'; kind: 'audio' | 'subtitle'; stream: number | null }
   /** One gain for each band, in decibels. */
-  | { do: 'equalizer'; bands: number[] };
+  | { do: 'equalizer'; bands: number[] }
+  | ({ do: 'look' } & FilmLook)
+  | { do: 'loop'; on: boolean }
+  /** Ones that are drawn rather than read. The shell checks the file first. */
+  | { do: 'subtitleFile'; path: string; encoding: string }
+  | { do: 'subtitleView'; shown: boolean; delay: number; lift: number };
 
 export interface FilmPlaying {
   paused: boolean;
@@ -44,6 +67,8 @@ export interface FilmPlaying {
   ended: boolean;
   /** How many times opening or seeking has been answered, by a picture or a refusal. */
   arrivals: number;
+  /** What is left of the window round the picture, in real pixels. */
+  bars: FilmInsets;
 }
 
 export interface FilmTrack {
@@ -82,6 +107,9 @@ export const openFilm = (
 
 export const orderFilm = (session: number, order: FilmOrder): void =>
   void ask('film_order', null, { session, order });
+
+/** Save the picture that is showing. The shell chooses where, and what to call it. */
+export const captureFilm = (session: number): Promise<void> => call('film_capture', { session });
 
 export const placeFilm = (insets: FilmInsets): void => void ask('film_place', null, { insets });
 

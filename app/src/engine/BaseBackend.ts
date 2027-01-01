@@ -1,12 +1,15 @@
 import type {
   BackendKind,
+  DrawnSubtitle,
   EngineEventName,
   EngineEvents,
   EngineListener,
   EngineState,
   MediaSourceInput,
   MediaTrack,
+  PictureLook,
   PlaybackEngine,
+  SubtitleView,
 } from './types';
 
 const INITIAL_STATE: EngineState = {
@@ -20,6 +23,7 @@ const INITIAL_STATE: EngineState = {
   volume: 1,
   muted: false,
   rate: 1,
+  bars: null,
 };
 
 /**
@@ -69,9 +73,16 @@ export abstract class BaseBackend implements PlaybackEngine {
   abstract setVolume(gain: number): void;
   abstract setMuted(muted: boolean): void;
   abstract setRate(rate: number): void;
-  abstract selectTrack(type: 'audio' | 'subtitle', id: string | null): void;
+  abstract selectAudio(id: string): void;
+  abstract readonly drawsSubtitles: boolean;
+  abstract now(): number;
+  abstract setLook(look: PictureLook): void;
+  abstract setLoop(on: boolean): void;
+  abstract setEqualizer(bands: readonly number[] | null): Promise<boolean>;
+  abstract capture(): Promise<boolean>;
+  abstract showSubtitle(subtitle: DrawnSubtitle | null): void;
+  abstract setSubtitleView(view: SubtitleView): void;
   abstract getVideoElement(): HTMLVideoElement | null;
-  abstract getRenderSurface(): HTMLVideoElement | HTMLCanvasElement | null;
 
   on<K extends EngineEventName>(event: K, listener: EngineListener<K>): () => void {
     let set = this.listeners.get(event);

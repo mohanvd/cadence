@@ -11,8 +11,10 @@
 
 mod graphics;
 mod host;
+mod look;
 mod mpv;
 mod sound;
+mod subtitle;
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
@@ -29,8 +31,10 @@ use tokio::sync::oneshot;
 
 use graphics::{heavy, Drawing};
 use host::{Host, Insets};
+use look::Look;
 use mpv::{Event, Mpv};
 use sound::Sound;
+use subtitle::Encoding;
 
 /// How long a film has to show its first picture. A disk that was asleep takes
 /// several seconds to answer, and that is not a reason to change engines.
@@ -51,19 +55,20 @@ const NOTES_LIMIT: u64 = 256 * 1024;
 /// frame, and the first few say all there is to say.
 const COMPLAINTS: u32 = 20;
 
-const WATCHED: [&str; 9] = [
+const WATCHED: [&str; 10] = [
     "pause",
     "time-pos",
     "duration",
     "demuxer-cache-time",
     "paused-for-cache",
     "eof-reached",
+    "osd-dimensions",
     "video-params/w",
     "video-params/h",
     "video-params/gamma",
 ];
 
-const OPTIONS: [(&str, &str); 38] = [
+const OPTIONS: [(&str, &str); 41] = [
     // Nothing of libmpv's own: no settings file, scripts, keys or controls.
     ("config", "no"),
     ("load-scripts", "no"),
@@ -107,6 +112,10 @@ const OPTIONS: [(&str, &str); 38] = [
     ("audio-client-name", "Terso"),
     ("volume-max", "100"),
     ("sid", "no"),
+    // A picture anything can open, whatever the film was made for.
+    ("screenshot-high-bit-depth", "no"),
+    ("screenshot-tag-colorspace", "no"),
+    ("screenshot-png-compression", "3"),
 ];
 
 /// A film to open. It is shown at `start`, paused, and nothing is heard first.
@@ -122,6 +131,7 @@ pub struct Opening {
     width: Option<f64>,
     height: Option<f64>,
     transfer: Option<String>,
+    look: Look,
 }
 
 /// Everything the page may ask of a film that is open.
@@ -151,6 +161,24 @@ pub enum Order {
     Equalizer {
         bands: [f64; 5],
     },
+    Look(Look),
+    /// Begin again at the end, by itself.
+    Loop {
+        on: bool,
+    },
+    /// Subtitles from a file of their own, which libmpv is to draw.
+    SubtitleFile {
+        path: String,
+        encoding: Encoding,
+    },
+    /// Of the ones libmpv draws.
+    SubtitleView {
+        shown: bool,
+        /// Seconds later than the file says.
+        delay: f64,
+        /// How much of the window's height they step up by.
+        lift: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -174,6 +202,17 @@ pub struct Playing {
     /// How many times a picture has come up after opening or seeking. A seek that
     /// is refused counts as well: it is answered by where the film still is.
     arrivals: u64,
+    /// What is left of the window round the picture.
+    bars: Bars,
+}
+
+/// In real pixels.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Bars {
+    left: i64,
+    top: i64,
+    right: i64,
+    bottom: i64,
 }
 
 /// A stream in the file, for a page that could not find out by itself.
@@ -207,10 +246,12 @@ struct Said {
 }
 
 type Answer = oneshot::Sender<Result<Opened, String>>;
+type Captured = oneshot::Sender<Result<(), String>>;
 
 enum Message {
     Open(u64, Opening, Answer),
     Order(u64, Order),
+    Capture(u64, Captured),
     Close(u64),
     Place(Insets),
     /// From the libmpv of this number. One that was let go can still be talking.
@@ -272,6 +313,8 @@ pub fn attach(window: &WebviewWindow) -> Films {
         playing: Playing::default(),
         told: Instant::now(),
         sound: Sound::default(),
+        audible: false,
+        look: None,
     };
     std::thread::spawn(move || stage.run(&messages));
     Films {
@@ -296,6 +339,16 @@ pub async fn film_open(
 #[tauri::command]
 pub fn film_order(films: State<'_, Films>, session: u64, order: Order) {
     films.leave(Message::Order(session, order));
+}
+
+/// Save the picture that is showing, and answer once it is on the disk.
+#[tauri::command]
+pub async fn film_capture(films: State<'_, Films>, session: u64) -> Result<(), String> {
+    let (answer, answered) = oneshot::channel();
+    films.leave(Message::Capture(session, answer));
+    answered
+        .await
+        .unwrap_or_else(|_| Err("no film is open".into()))
 }
 
 #[tauri::command]
@@ -355,6 +408,9 @@ struct Stage {
     playing: Playing,
     told: Instant,
     sound: Sound,
+    /// The film has sound to play on with when its picture is put away.
+    audible: bool,
+    look: Option<Look>,
 }
 
 impl Stage {
@@ -371,6 +427,11 @@ impl Stage {
                 Ok(Message::Order(session, order)) => {
                     if session == self.session && self.open {
                         self.obey(&order);
+                    }
+                }
+                Ok(Message::Capture(session, answer)) => {
+                    if session == self.session && self.open {
+                        self.capture(answer);
                     }
                 }
                 Ok(Message::Close(session)) => {
@@ -441,6 +502,8 @@ impl Stage {
         self.sound.set_gain(film.gain);
         self.sound.set_bands([0.0; 5]);
         self.playing = Playing::default();
+        self.look = Some(film.look.clone());
+        self.audible = false;
 
         if let Ok(host) = &self.host {
             host.fit();
@@ -457,6 +520,12 @@ impl Stage {
         engine.mpv.set("pause", "yes")?;
         engine.mpv.set("mute", yes(film.muted))?;
         engine.mpv.set("speed", &rate(film.rate))?;
+        engine.mpv.set("vid", "auto")?;
+        engine.mpv.set("loop-file", "no")?;
+        engine.mpv.set("sub-delay", "0")?;
+        engine.mpv.set("sub-pos", "100")?;
+        engine.mpv.set("sub-visibility", "yes")?;
+        engine.wear(&film.look)?;
 
         // The first sound in the file, which is the one the page ticks.
         let options = format!("start={:.3},aid=1,sid=no", seconds(film.start));
@@ -572,10 +641,72 @@ impl Stage {
                     Some(None) => Err(format!("no such {name} track")),
                 }
             }
+            Order::Look(look) => {
+                let worn = engine.wear(look);
+                self.look = Some(look.clone());
+                self.put_away();
+                worn
+            }
+            Order::Loop { on } => mpv.set("loop-file", if *on { "inf" } else { "no" }),
+            Order::SubtitleFile { path, encoding } => {
+                subtitle::allowed(Path::new(path)).and_then(|()| {
+                    // Given again, it would be listed twice. There may be none.
+                    for id in added(&track_list(&mpv)) {
+                        mpv.command(&["sub-remove", &id.to_string()])?;
+                    }
+                    mpv.set("sub-codepage", encoding.name())?;
+                    mpv.command(&["sub-add", path, "select"])
+                })
+            }
+            Order::SubtitleView { shown, delay, lift } => {
+                let delay = if delay.is_finite() { *delay } else { 0.0 };
+                let lift = if lift.is_finite() { *lift } else { 0.0 };
+                mpv.set("sub-visibility", yes(*shown))
+                    .and_then(|()| mpv.set("sub-delay", &format!("{delay:.3}")))
+                    .and_then(|()| {
+                        let place = 100.0 - lift.clamp(0.0, 0.5) * 100.0;
+                        mpv.set("sub-pos", &format!("{place:.2}"))
+                    })
+            }
         };
         if let Err(err) = done {
             self.complain(&err);
         }
+    }
+
+    /// With music mode on, only the sound is wanted, and a picture nobody sees is
+    /// neither decoded nor drawn. A film with no sound would be over at once.
+    fn put_away(&mut self) {
+        let Some(engine) = &self.engine else { return };
+        let hidden = self.look.as_ref().is_some_and(|look| look.hidden);
+        if let Ok(host) = &self.host {
+            host.show(!hidden);
+        }
+        if self.audible {
+            let wanted = if hidden { "no" } else { "auto" };
+            if engine.mpv.get("vid").as_deref() == Some("no") || hidden {
+                let _ = engine.mpv.set("vid", wanted);
+            }
+        }
+    }
+
+    /// Libmpv writes the file itself, which takes a second or two for 4K. The
+    /// orders are not kept waiting for it.
+    fn capture(&self, answer: Captured) {
+        let Some(mpv) = self.engine.as_ref().map(|engine| engine.mpv.clone()) else {
+            return;
+        };
+        let folder = self.app.path().download_dir();
+        std::thread::spawn(move || {
+            let saved = folder.map_err(|err| err.to_string()).and_then(|folder| {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default();
+                let file = folder.join(format!("terso-screenshot-{}.png", now.as_millis()));
+                mpv.command(&["screenshot-to-file", &file.to_string_lossy(), "video"])
+            });
+            let _ = answer.send(saved);
+        });
     }
 
     /// Note one of the things that can happen many times in a film.
@@ -617,7 +748,7 @@ impl Stage {
         if self.opening.is_some() {
             self.arrived();
         } else if self.open {
-            self.look();
+            self.catch_up();
             self.tell();
         }
     }
@@ -632,19 +763,22 @@ impl Stage {
             self.refuse("the picture could not be decoded");
             return;
         }
-        self.look();
+        let list = track_list(&mpv);
+        self.audible = list.iter().any(|track| track["type"] == "audio");
+        self.catch_up();
         self.open = true;
+        self.put_away();
         if let Some(waiting) = self.opening.take() {
             let _ = waiting.answer.send(Ok(Opened {
                 playing: self.playing.clone(),
-                tracks: tracks(&track_list(&mpv)),
+                tracks: tracks(&list),
             }));
         }
     }
 
     /// Ask for everything now. The news of a change can come after the picture
     /// it is about, and by then the page would have been told the old place.
-    fn look(&mut self) {
+    fn catch_up(&mut self) {
         let Some(mpv) = self.engine.as_ref().map(|engine| engine.mpv.clone()) else {
             return;
         };
@@ -678,6 +812,11 @@ impl Stage {
             "eof-reached" => playing.ended = on,
             "time-pos" => playing.time = number.unwrap_or(playing.time),
             "duration" => playing.duration = number.unwrap_or(playing.duration),
+            "osd-dimensions" => {
+                if let Some(bars) = value.and_then(bars) {
+                    playing.bars = bars;
+                }
+            }
             "demuxer-cache-time" => playing.buffered = number.unwrap_or(playing.buffered),
             _ => {}
         }
@@ -776,6 +915,13 @@ impl Stage {
 }
 
 impl Engine {
+    fn wear(&self, look: &Look) -> Result<(), String> {
+        for (name, value) in look.settings() {
+            self.mpv.set(name, &value)?;
+        }
+        Ok(())
+    }
+
     fn hear_at(&mut self, sound: &Sound) -> Result<(), String> {
         self.mpv.set("volume", &sound.volume())?;
         if self.filtered {
@@ -864,6 +1010,26 @@ fn track_id(list: &[Value], kind: &str, stream: u32) -> Option<i64> {
         .as_i64()
 }
 
+/// The subtitles that came from files of their own.
+fn added(list: &[Value]) -> Vec<i64> {
+    list.iter()
+        .filter(|track| track["type"] == "sub" && track["external"] == true)
+        .filter_map(|track| track["id"].as_i64())
+        .collect()
+}
+
+/// Past the edge of the window there is nothing left of it.
+fn bars(dimensions: &str) -> Option<Bars> {
+    let of: Value = serde_json::from_str(dimensions).ok()?;
+    let side = |name: &str| of[name].as_i64().map(|length| length.max(0));
+    Some(Bars {
+        left: side("ml")?,
+        top: side("mt")?,
+        right: side("mr")?,
+        bottom: side("mb")?,
+    })
+}
+
 fn tracks(list: &[Value]) -> Vec<Track> {
     let words = |value: &Value| value.as_str().map(str::to_owned);
     list.iter()
@@ -942,6 +1108,8 @@ mod tests {
             json!({"do": "seek", "to": "10; run cmd"}),
             json!({"do": "track", "kind": "vid", "stream": 1}),
             json!({"do": "equalizer", "bands": [1, 2]}),
+            json!({"do": "look", "fill": true}),
+            json!({"do": "subtitleFile", "path": "C:\\a.ass", "encoding": "+cp1256:x"}),
             json!(["loadfile", "x"]),
         ] {
             assert!(order(raw.clone()).is_err(), "{raw}");
@@ -981,6 +1149,21 @@ mod tests {
         // A file beside the film is numbered from nought as well.
         assert_eq!(track_id(&film(), "sub", 0), None);
         assert_eq!(track_id(&film(), "audio", 9), None);
+    }
+
+    #[test]
+    fn a_file_of_subtitles_is_told_from_the_films_own() {
+        assert_eq!(added(&film()), [1]);
+    }
+
+    #[test]
+    fn bars_are_what_the_picture_leaves() {
+        let told = bars(r#"{"w":1280,"h":800,"ml":0,"mt":40,"mr":-12,"mb":40}"#).unwrap();
+        assert_eq!(
+            (told.left, told.top, told.right, told.bottom),
+            (0, 40, 0, 40)
+        );
+        assert!(bars("").is_none());
     }
 
     #[test]

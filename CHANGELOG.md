@@ -14,10 +14,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   or AV1 film is read as it is and never converted on the way. Ordinary films are
   drawn by the built-in graphics chip, so the strong one stays asleep. 4K and HDR
   go to the strong one while plugged in, and are drawn more simply on battery.
-  Music and links play as they did.
+  Music and links play as they did. Subtitles, sound tracks, the equalizer, volume
+  boost, zoom, colours, the glow and screenshots all work with it.
 - If the new engine cannot play a film, the one before it does, from the same
   place, and `films.log` says why. Settings, under Video, can turn the new engine
   off.
+- Subtitles in `.sup` files, the pictures copied from a disc, can be opened and are
+  found beside the film.
 
 ### Changed
 

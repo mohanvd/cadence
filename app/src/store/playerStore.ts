@@ -6,6 +6,7 @@ import { MAX_BOOST } from '@/engine/audioChain';
 import { fileIsThere } from '@/desktop';
 import type {
   BackendKind,
+  Bars,
   MediaSourceInput,
   MediaTrack,
   PlaybackEngine,
@@ -37,17 +38,18 @@ export interface PlayerSnapshot {
   /** Amplification past full volume. 1 is untouched. */
   boost: number;
   rate: number;
+  /** What the engine leaves round the picture, where it fills that itself. */
+  bars: Bars | null;
 }
 
 interface PlayerStore extends PlayerSnapshot {
-  /** Not reactive. Read through `getEngine()`, never rendered directly. */
+  /** Changes only when a file is opened. What it is doing is in the rest of this. */
   engine: PlaybackEngine | null;
   /**
    * The live `<video>` element, republished whenever a backend swaps.
    *
-   * Feature hooks (equalizer, subtitles, PiP, gestures) need the real element,
-   * not the engine abstraction. Exposing it here keeps them independent of
-   * which backend produced it, and null when a backend renders to canvas.
+   * For what the page lays over the element or samples from it. Null when the
+   * picture is not in the page, and then the engine does those things itself.
    */
   videoEl: HTMLVideoElement | null;
   source: MediaSourceInput | null;
@@ -65,7 +67,6 @@ interface PlayerStore extends PlayerSnapshot {
   backend: BackendKind | null;
   tracks: MediaTrack[];
   selectedAudioId: string | null;
-  selectedSubtitleId: string | null;
   error: string | null;
 
   openSource: (source: MediaSourceInput, container: HTMLElement) => Promise<void>;
@@ -81,7 +82,6 @@ interface PlayerStore extends PlayerSnapshot {
   toggleMute: () => void;
   setRate: (rate: number) => void;
   selectAudioTrack: (id: string) => void;
-  selectSubtitleTrack: (id: string | null) => void;
   clearError: () => void;
 }
 
@@ -97,6 +97,7 @@ const INITIAL: PlayerSnapshot = {
   muted: false,
   boost: 1,
   rate: 1,
+  bars: null,
 };
 
 /**
@@ -116,6 +117,7 @@ const PLAYBACK_INITIAL = {
   seeking: INITIAL.seeking,
   loading: INITIAL.loading,
   ended: INITIAL.ended,
+  bars: INITIAL.bars,
 } satisfies Partial<PlayerSnapshot>;
 
 /**
@@ -239,7 +241,6 @@ async function attempt(
     canProcessAudio: true,
     tracks: [],
     selectedAudioId: null,
-    selectedSubtitleId: null,
     error: null,
   });
 
@@ -273,6 +274,7 @@ async function attempt(
       seeking: state.seeking,
       loading: state.loading,
       ended: state.ended,
+      bars: state.bars,
       /* Volume is not mirrored back. The store is the only thing that sets it,
          and what the backend holds is the gain, which is the slider times the
          boost; writing that into the slider's own value would move it.
@@ -514,7 +516,6 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   canProcessAudio: true,
   tracks: [],
   selectedAudioId: null,
-  selectedSubtitleId: null,
   error: null,
 
   openSource: async (source, container) => {
@@ -627,13 +628,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       });
       return;
     }
-    get().engine?.selectTrack('audio', id);
+    get().engine?.selectAudio(id);
     set({ selectedAudioId: id });
-  },
-
-  selectSubtitleTrack: (id) => {
-    get().engine?.selectTrack('subtitle', id);
-    set({ selectedSubtitleId: id });
   },
 
   clearError: () => set({ error: null }),
@@ -653,6 +649,7 @@ export const useIsLoading = () => usePlayerStore((s) => s.loading);
 export const usePlayerError = () => usePlayerStore((s) => s.error);
 export const useBackendKind = () => usePlayerStore((s) => s.backend);
 
+export const useEngine = () => usePlayerStore((s) => s.engine);
 export const useVideoEl = () => usePlayerStore((s) => s.videoEl);
 export const usePlaybackRate = () => usePlayerStore((s) => s.rate);
 
@@ -676,7 +673,6 @@ export const useTrackState = () =>
     useShallow((s) => ({
       tracks: s.tracks,
       selectedAudioId: s.selectedAudioId,
-      selectedSubtitleId: s.selectedSubtitleId,
     })),
   );
 
@@ -697,7 +693,6 @@ export const usePlayerActions = () =>
       toggleMute: s.toggleMute,
       setRate: s.setRate,
       selectAudioTrack: s.selectAudioTrack,
-      selectSubtitleTrack: s.selectSubtitleTrack,
       openSource: s.openSource,
       closeSource: s.closeSource,
       clearError: s.clearError,

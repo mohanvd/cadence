@@ -17,6 +17,8 @@ export const shell = {
   closed: [] as number[],
   /** What the newest film was opened with. */
   opening: null as FilmOpening | null,
+  /** Why a picture cannot be saved, or null when it can. */
+  noCapture: null as string | null,
 };
 
 /** Where a film is, for the shell to say. */
@@ -28,6 +30,7 @@ export const PLAYING: FilmPlaying = {
   waiting: false,
   ended: false,
   arrivals: 1,
+  bars: { left: 0, top: 0, right: 0, bottom: 0 },
 };
 
 let hearer: ((said: FilmSaid) => void) | null = null;
@@ -49,6 +52,9 @@ export const openFilm = async (session: number, film: FilmOpening) => {
   return { playing: { ...PLAYING, time: film.start }, tracks: [] };
 };
 export const orderFilm = (_session: number, order: FilmOrder): void => void shell.orders.push(order);
+export const captureFilm = async (): Promise<void> => {
+  if (shell.noCapture !== null) throw new Error(shell.noCapture);
+};
 export const placeFilm = (): void => {};
 export const closeFilm = (session: number): void => void shell.closed.push(session);
 

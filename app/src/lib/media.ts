@@ -15,8 +15,14 @@ export const AUDIO = [
   'wv', 'mka',
 ] as const;
 
+/** What a subtitle file may be called. */
+export const SUBTITLES = ['srt', 'vtt', 'ass', 'ssa', 'sup'] as const;
+
 const extension = (name: string): string => /\.([^.\\/]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
 
 /** Whether this name belongs to a file that has no picture in it. */
 export const isSoundOnly = (name: string): boolean =>
   (AUDIO as readonly string[]).includes(extension(name));
+
+export const isSubtitle = (name: string): boolean =>
+  (SUBTITLES as readonly string[]).includes(extension(name));

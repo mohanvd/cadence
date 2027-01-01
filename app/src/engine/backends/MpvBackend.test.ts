@@ -5,7 +5,11 @@ import { container } from '../../test/page.ts';
 const { PLAYING, say, shell } = await import('../../test/desktop.ts');
 const { MpvBackend } = await import('./MpvBackend.ts');
 
-async function playing(t: TestContext, startAt = 0) {
+const LOOK = {
+  zoom: 1, x: 0, y: 0, brightness: 100, contrast: 100, saturation: 100, hue: 0, glow: false, hidden: false,
+};
+
+function closed(t: TestContext) {
   shell.refuses = null;
   const backend = new MpvBackend({
     container: 'matroska',
@@ -20,6 +24,11 @@ async function playing(t: TestContext, startAt = 0) {
   });
   t.after(() => backend.destroy());
   backend.attach(container);
+  return backend;
+}
+
+async function playing(t: TestContext, startAt = 0) {
+  const backend = closed(t);
   backend.setVolume(2);
   backend.setRate(1.5);
   await backend.load({ kind: 'path', path: 'D:\\film.mkv', name: 'film.mkv' }, startAt);
@@ -31,7 +40,7 @@ const seeks = () => shell.orders.flatMap((order) => (order.do === 'seek' ? [orde
 
 test('what was chosen before the film was open is what it opens with', async (t) => {
   const backend = await playing(t, 60);
-  assert.deepEqual(shell.opening, { path: 'D:\\film.mkv', start: 60, gain: 2, muted: false, rate: 1.5, width: 3840, height: 2160, transfer: 'smpte2084' });
+  assert.deepEqual(shell.opening, { path: 'D:\\film.mkv', start: 60, gain: 2, muted: false, rate: 1.5, width: 3840, height: 2160, transfer: 'smpte2084', look: { fill: false, ...LOOK } });
   assert.equal(backend.state.currentTime, 60);
   assert.equal(document.documentElement.dataset.picture, 'under');
 });
@@ -107,4 +116,71 @@ test('closing a film makes the page solid and tells the shell which one', async 
   backend.destroy();
   assert.equal(document.documentElement.dataset.picture, undefined);
   assert.equal(shell.closed.at(-1), shell.opened.at(-1));
+});
+
+test('settings made before the film is open reach it, the newest of each', async (t) => {
+  const backend = closed(t);
+  shell.orders = [];
+  backend.setLook({ fit: 'cover', ...LOOK, zoom: 2 });
+  backend.setLoop(false);
+  backend.setLoop(true);
+  void backend.setEqualizer([1, 2, 3, 4, 5]);
+  backend.showSubtitle({ stream: '3' });
+  backend.showSubtitle({ path: 'D:\\film.ass', encoding: 'windows-1256' });
+  assert.deepEqual(shell.orders, []);
+
+  await backend.load({ kind: 'path', path: 'D:\\film.mkv', name: 'film.mkv' });
+  assert.deepEqual(shell.opening?.look, { fill: true, ...LOOK, zoom: 2 });
+  assert.deepEqual(shell.orders.filter((order) => order.do !== 'look' && order.do !== 'play'), [
+    { do: 'loop', on: true },
+    { do: 'equalizer', bands: [1, 2, 3, 4, 5] },
+    { do: 'subtitleFile', path: 'D:\\film.ass', encoding: 'windows-1256' },
+  ]);
+});
+
+test('subtitles that go off are taken off, whichever kind they were', async (t) => {
+  const backend = await playing(t);
+  backend.showSubtitle({ stream: '3' });
+  backend.showSubtitle(null);
+  assert.deepEqual(shell.orders, [
+    { do: 'track', kind: 'subtitle', stream: 3 },
+    { do: 'track', kind: 'subtitle', stream: null },
+  ]);
+});
+
+test('the time goes on between two messages, and stops with the film', async (t) => {
+  let ms = 0;
+  t.mock.method(performance, 'now', () => ms);
+  const backend = await playing(t);
+  void backend.play();
+  say({ paused: false, time: 10 });
+  ms += 100;
+  // At one and a half times the speed.
+  assert.ok(Math.abs(backend.now() - 10.15) < 1e-9);
+  backend.pause();
+  ms += 1000;
+  assert.ok(Math.abs(backend.now() - 10.15) < 1e-9);
+  backend.seek(300);
+  assert.equal(backend.now(), 300);
+});
+
+test('bars are told in the page\'s own pixels, and once', async (t) => {
+  devicePixelRatio = 1.5;
+  t.after(() => void (devicePixelRatio = 1));
+  const backend = await playing(t);
+  say({ bars: { left: 0, top: 60, right: 0, bottom: 60 } });
+  const { bars } = backend.state;
+  assert.deepEqual(bars, { left: 0, top: 40, right: 0, bottom: 40 });
+  say({ time: 1, bars: { left: 0, top: 60, right: 0, bottom: 60 } });
+  assert.equal(backend.state.bars, bars);
+});
+
+test('a picture that could not be saved says so, without the shell\'s own words', async (t) => {
+  const backend = await playing(t);
+  assert.equal(await backend.capture(), true);
+  shell.noCapture = 'mpv said -12';
+  t.after(() => void (shell.noCapture = null));
+  await assert.rejects(backend.capture(), { message: 'That picture could not be saved' });
+  backend.setLook({ fit: 'contain', ...LOOK, hidden: true });
+  assert.equal(await backend.capture(), false);
 });

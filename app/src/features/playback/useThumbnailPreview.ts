@@ -334,7 +334,7 @@ export function useThumbnailPreview(): ThumbnailPreview {
   const backend = usePlayerStore((s) => s.backend);
   const tracks = usePlayerStore((s) => s.tracks);
 
-  const viaShell = backend === 'stream';
+  const viaShell = backend !== null && backend !== 'native';
   const element = useElementPreview(!viaShell && backend === 'native' ? source : null);
   const shell = useShellPreview(
     viaShell && source ? (source.kind === 'path' ? source.path : source.kind === 'url' ? source.url : null) : null,

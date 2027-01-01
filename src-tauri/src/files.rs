@@ -13,12 +13,15 @@ pub const AUDIO: &[&str] = &[
     "wv", "mka",
 ];
 
-pub const SUBTITLES: &[&str] = &["srt", "vtt", "ass", "ssa"];
+pub const SUBTITLES: &[&str] = &["srt", "vtt", "ass", "ssa", "sup"];
+
+/// The ones that say themselves how they are drawn.
+pub const DRAWN_SUBTITLES: &[&str] = &["ass", "ssa", "sup"];
 
 /// By name and not by contents: this is asked of whole folders, and opening
 /// every file in one to find out would cost far more than being wrong about a
 /// stray.
-fn has_extension(path: &Path, known: &[&str]) -> bool {
+pub fn has_extension(path: &Path, known: &[&str]) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .is_some_and(|ext| known.contains(&ext.to_lowercase().as_str()))

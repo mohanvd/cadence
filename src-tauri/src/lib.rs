@@ -259,6 +259,8 @@ pub fn run() {
             #[cfg(windows)]
             film::film_order,
             #[cfg(windows)]
+            film::film_capture,
+            #[cfg(windows)]
             film::film_place,
             #[cfg(windows)]
             film::film_close,
