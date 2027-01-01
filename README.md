@@ -248,12 +248,12 @@ through the site:
 
 | Address | Redirects to | Who asks for it |
 |---|---|---|
-| `terso.mohanadtarek.com/download` | `Cadence-Setup.exe` on the latest release, which is the same file as `Terso-Setup.exe` | the download button |
+| `terso.mohanadtarek.com/download` | `Terso-Setup.exe` on the latest release | the download button |
 | `terso.mohanadtarek.com/latest.json` | the update manifest on the latest release | the updater |
 
-The player was called Cadence up to 0.10.2. This repository, the folder it is
-installed in and everything it saves keep that name, so that an update finds what
-is already there. See [brand/README.md](brand/README.md).
+The player was called Cadence up to 0.10.2. The folder it is installed in and
+everything it saves keep that name, so that an update finds what is already
+there. See [brand/README.md](brand/README.md).
 
 Both also answer at `cadence.auva.dev`, where the site used to live, and always
 have to: every copy up to 0.10.2 asks for its updates there and nowhere else.
@@ -270,8 +270,8 @@ because of this; it must never again be a new build.
 
 The workflow uploads the installer three times: under the bundler's own name,
 `Terso_<version>_x64-setup.exe`, which is what the update manifest points at, as
-`Terso-Setup.exe`, and as `Cadence-Setup.exe`, which is what the redirect above
-resolves to and what the installer test upgrades from.
+`Terso-Setup.exe`, which is what the redirect above resolves to, and as
+`Cadence-Setup.exe`, which is what the installer test upgrades from.
 The fixed names exist because a link cannot name a filename that changes every
 release.
 

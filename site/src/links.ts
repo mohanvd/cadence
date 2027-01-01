@@ -11,8 +11,8 @@ export const LICENCE_URL = `${REPO}/blob/main/LICENSE`;
 export const CONTACT_EMAIL = 'me@mohanadtarek.com';
 export const CONTACT_URL = `mailto:${CONTACT_EMAIL}`;
 
-// The release keeps this alias for older installs. Match the redirect in vercel.json.
-const INSTALLER_ASSET = 'Cadence-Setup.exe';
+// Match the redirect in vercel.json.
+const INSTALLER_ASSET = 'Terso-Setup.exe';
 export const INSTALLER_URL = '/download';
 
 interface Release {

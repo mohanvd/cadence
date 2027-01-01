@@ -8,7 +8,7 @@
     },
     {
       "source": "/download",
-      "destination": "https://github.com/mohanvd/terso/releases/latest/download/Cadence-Setup.exe",
+      "destination": "https://github.com/mohanvd/terso/releases/latest/download/Terso-Setup.exe",
       "permanent": false
     },
     {
