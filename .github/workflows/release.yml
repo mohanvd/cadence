@@ -36,13 +36,13 @@ jobs:
     runs-on: ${{ matrix.platform }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # On a tag push this is already what is checked out; on a manual run
           # it is the tag that was asked for rather than the default branch.
           ref: ${{ inputs.tag || github.ref_name }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -65,7 +65,7 @@ jobs:
       # build name in the fetch script.
       - name: Cache FFmpeg
         id: ffmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: src-tauri/ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
@@ -75,7 +75,7 @@ jobs:
         run: npm run fetch:ffmpeg
 
       - id: tauri
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Without these the build still produces an installer, but an unsigned
@@ -99,12 +99,12 @@ jobs:
           # Generates and uploads `latest.json`, which is the file every
           # installed copy polls to discover this release.
           #
-          # `includeUpdaterJson`, not `uploadUpdaterJson`: the input was renamed
-          # upstream after the `v0` tag this workflow pins. An input this action
-          # does not recognise is ignored in silence rather than refused, so the
-          # wrong name here would look exactly like the right one until the day
-          # the default changed and the updater stopped being fed.
-          includeUpdaterJson: true
+          # `uploadUpdaterJson` from `v1` of this action on; it was
+          # `includeUpdaterJson` in `v0`. An input the action does not recognise
+          # is ignored in silence rather than refused, so the wrong name here
+          # would look exactly like the right one until the day the default
+          # changed and the updater stopped being fed.
+          uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
 
