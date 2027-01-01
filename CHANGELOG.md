@@ -92,8 +92,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Opening a panel in the player closes the one already open. Speed used to open
   over Subtitles and audio.
 - A paused film stays paused when it has to be opened again another way.
-- **Going back in a damaged film no longer ends it.** If it had already stopped
-  early once, stopping early again further back was taken for the end.
+- **Going back in a damaged film, or playing it again, no longer ends it.** If it
+  had already stopped early once, stopping early again further back was taken for
+  the end.
 - A sound track that is not in the file is never asked for. The first one plays.
 - Space presses the button that was reached with Tab, where it used to play or
   pause whatever had the focus.

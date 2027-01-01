@@ -723,6 +723,8 @@ export class StreamBackend extends BaseBackend {
        of the film is not, so it sat there waiting for data nobody was going to
        send. */
     if (!this.rebuilding && this._state.ended) {
+      // From the start, as after a seek: where it stopped before says nothing.
+      this.lastStopEnd = -1;
       void this.openAt(0);
       return;
     }

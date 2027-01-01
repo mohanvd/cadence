@@ -56,3 +56,18 @@ test('a film with no more to give still ends, whatever was seeked inside the buf
   // Once more from where it stopped, which brought nothing, and no more after that.
   assert.deepEqual(page.asked, [500, 510]);
 });
+
+test('a film played again after it ended is not ended early by where it stopped before', async (t) => {
+  page.stream = (start) => (start < 500 ? [start, start + 10] : [start, 510]);
+  const { backend, video, arrived } = await streaming(t, 500);
+  video.currentTime = 510;
+  await until('the film to end', () => page.finished > 0);
+  video.say('ended');
+  page.finished = 0;
+  void backend.play();
+  await arrived(10);
+  video.currentTime = 10;
+  await until('the stream to be picked up again', () => page.asked.length === 4 || page.finished > 0);
+  assert.deepEqual(page.asked, [500, 510, 0, 10]);
+  assert.equal(page.finished, 0);
+});
