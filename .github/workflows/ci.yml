@@ -72,7 +72,7 @@ jobs:
       - run: npm run build
 
       # tauri-build validates the `resources` glob at compile time, not at
-      # bundle time, so the shell does not build at all without FFmpeg present.
+      # bundle time, so the shell does not build at all without FFmpeg and libmpv.
       # Cached on the pinned build name in the fetch script: the download is
       # 68MB and changes only when that line does.
       - name: Cache FFmpeg
@@ -85,6 +85,17 @@ jobs:
       - name: Fetch FFmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: npm run fetch:ffmpeg
+
+      - name: Cache libmpv
+        id: libmpv
+        uses: actions/cache@v6
+        with:
+          path: src-tauri/libmpv
+          key: libmpv-${{ runner.os }}-${{ hashFiles('scripts/fetch-libmpv.mjs', 'src-tauri/notices/libmpv/**') }}
+
+      - name: Fetch libmpv
+        if: steps.libmpv.outputs.cache-hit != 'true'
+        run: npm run fetch:libmpv
 
       - name: Formatting
         run: cargo fmt --all --check

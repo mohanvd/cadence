@@ -89,6 +89,32 @@ function Run($file, [string[]] $arguments) {
   if ($process.ExitCode -ne 0) { throw "$file $arguments exited with $($process.ExitCode)" }
 }
 
+<# Opens the library and starts a player in it, which asks Windows for everything it
+   links to. In a process of its own: one that has a DLL open keeps the
+   uninstaller from deleting it. #>
+function Starts($library) {
+  $source = @'
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+Add-Type -Namespace Win32 -Name Library -MemberDefinition @"
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern System.IntPtr LoadLibrary(string path);
+[DllImport("libmpv-2.dll")] public static extern System.IntPtr mpv_create();
+[DllImport("libmpv-2.dll")] public static extern int mpv_initialize(System.IntPtr player);
+[DllImport("libmpv-2.dll")] public static extern void mpv_terminate_destroy(System.IntPtr player);
+"@
+if ([Win32.Library]::LoadLibrary($env:LIBRARY) -eq [IntPtr]::Zero) { exit 2 }
+$player = [Win32.Library]::mpv_create()
+if ($player -eq [IntPtr]::Zero) { exit 3 }
+if ([Win32.Library]::mpv_initialize($player) -ne 0) { exit 4 }
+[Win32.Library]::mpv_terminate_destroy($player)
+'@
+  $env:LIBRARY = $library
+  powershell -NoProfile -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($source))) | Out-Null
+  if ($LASTEXITCODE -ne 0) { Write-Host "  ..    starting it ended with $LASTEXITCODE" }
+  return $LASTEXITCODE -eq 0
+}
+
 if ($Old) {
   Write-Host "`nInstalling the old release"
   Run $Old @('/S')
@@ -161,6 +187,13 @@ Check 'and it says Terso' ((Entries)[0].DisplayName -eq 'Terso')
 Check 'by Mohanad Tarek' ((Entries)[0].Publisher -eq 'Mohanad Tarek')
 Check 'nothing is installed in a folder called Terso' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Terso')))
 Check 'FFmpeg is where the program looks for it' ((Test-Path "$dir\ffmpeg\ffmpeg.exe") -and (Test-Path "$dir\ffmpeg\ffprobe.exe"))
+Check 'libmpv is where the program looks for it' (Test-Path "$dir\libmpv\libmpv-2.dll")
+foreach ($text in 'libmpv-NOTICE.txt', 'LGPL-3.0.txt', 'GPL-3.0.txt', 'LGPL-2.1.txt') {
+  Check "libmpv's $text is beside it" (Test-Path "$dir\libmpv\$text")
+}
+$fetched = Join-Path $PSScriptRoot '..\src-tauri\libmpv\libmpv-2.dll'
+Check 'and it is the one that was pinned, byte for byte' ((Get-FileHash "$dir\libmpv\libmpv-2.dll").Hash -eq (Get-FileHash $fetched).Hash)
+Check 'libmpv loads and starts' (Starts "$dir\libmpv\libmpv-2.dll")
 Check 'the program says it is Terso' ((Get-Item $exe).VersionInfo.FileDescription -eq 'Terso')
 Same '"Open with" says Terso' (Asks $FRIENDLYAPPNAME 'Cadence.Video') 'Terso'
 Check 'Default apps says Terso' ((Value 'HKCU:\Software\Auva\Cadence\Capabilities' 'ApplicationName') -eq 'Terso')
@@ -238,7 +271,7 @@ Run (Join-Path $dir 'uninstall.exe') @('/S')
 for ($waited = 0; $waited -lt 60 -and ((Test-Path $dir) -or (Entries).Count -gt 0); $waited++) { Start-Sleep 1 }
 Start-Sleep 2
 
-Check 'its folder is gone' (-not (Test-Path $dir))
+Check 'its folder is gone, libmpv with it' (-not (Test-Path $dir))
 Check 'it is out of Installed apps' ((Entries).Count -eq 0)
 Check 'its registry key is gone' (-not (Test-Path 'HKCU:\Software\Auva\Cadence'))
 Check 'its shortcuts are gone' (-not (Test-Path "$desktop\Terso.lnk") -and -not (Test-Path "$startMenu\Terso.lnk"))

@@ -74,6 +74,17 @@ jobs:
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: npm run fetch:ffmpeg
 
+      - name: Cache libmpv
+        id: libmpv
+        uses: actions/cache@v6
+        with:
+          path: src-tauri/libmpv
+          key: libmpv-${{ runner.os }}-${{ hashFiles('scripts/fetch-libmpv.mjs', 'src-tauri/notices/libmpv/**') }}
+
+      - name: Fetch libmpv
+        if: steps.libmpv.outputs.cache-hit != 'true'
+        run: npm run fetch:libmpv
+
       - id: tauri
         uses: tauri-apps/tauri-action@v1
         env:
