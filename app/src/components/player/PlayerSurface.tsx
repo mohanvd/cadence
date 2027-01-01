@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
 import { Transport } from '@/components/frame/Transport';
+import { useExclusiveMenu } from '@/components/ui/popover';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/format';
@@ -25,6 +26,7 @@ import { useFilmFacts } from '@/features/useFilmFacts';
 import { useLesson } from '@/features/useLesson';
 import { useMedia } from '@/features/useMedia';
 import { pictureFacts } from '@/lib/facts';
+import { closeMenu, closeMenus } from '@/lib/menus';
 import { titleOf } from '@/lib/videos';
 import { enterCourse } from '@/store/speedStore';
 import { useSettings } from '@/store/settingsStore';
@@ -122,8 +124,9 @@ export function PlayerSurface({
     typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
-  const [tracksOpen, setTracksOpen] = React.useState(false);
-  const [notesOpen, setNotesOpen] = React.useState(false);
+  const { open: tracksOpen, onOpenChange: setTracksOpen } = useExclusiveMenu('tracks', { stays: true });
+  // Over the picture only in a narrow window, and then it is a panel like any other.
+  const { open: notesOpen, onOpenChange: setNotesOpen } = useExclusiveMenu('notes', { stays: true });
   const ambient = useSettings((s) => s.ambient);
   const feedbackRef = React.useRef<GestureFeedbackHandle>(null);
 
@@ -176,10 +179,19 @@ export function PlayerSurface({
     return () => enterCourse(null);
   }, [course]);
 
+  // Both belong to this file, and outlive this component unless told.
+  React.useEffect(
+    () => () => {
+      closeMenu('tracks');
+      closeMenu('notes');
+    },
+    [key, mini],
+  );
+
+  // The list of keys covers the whole player.
   React.useEffect(() => {
-    setTracksOpen(false);
-    setNotesOpen(false);
-  }, [key, mini]);
+    if (shortcutsOpen) closeMenus();
+  }, [shortcutsOpen]);
 
   // There is no room in it to say what went wrong, or for a list of keys.
   React.useEffect(() => {
@@ -526,7 +538,7 @@ export function PlayerSurface({
     fit,
     music: musicMode.forced,
     tracksOpen,
-    onTracks: () => setTracksOpen((open) => !open),
+    onTracks: () => setTracksOpen(!tracksOpen),
     onFullscreen: toggleFullscreen,
   };
 
@@ -586,7 +598,7 @@ export function PlayerSurface({
               panel={
                 roomForNotes
                   ? null
-                  : { open: notesOpen, toggle: () => setNotesOpen((open) => !open) }
+                  : { open: notesOpen, toggle: () => setNotesOpen(!notesOpen) }
               }
             />
           )}

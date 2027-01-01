@@ -13,7 +13,7 @@ import { showDialog } from '@/components/library/dialogs';
 import { showInExplorer } from '@/components/library/SongMenu';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Mark } from '@/components/ui/mark';
-import { closeMenus } from '@/components/ui/popover';
+import { closeMenus } from '@/lib/menus';
 import { Tooltip } from '@/components/ui/tooltip';
 import { addFolder } from '@/features/pick';
 import { useNarrow } from '@/features/useMedia';

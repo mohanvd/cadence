@@ -13,6 +13,7 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { formatSpeed, formatTime } from '@/lib/format';
+import { closeMenus } from '@/lib/menus';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
 import { usePlayerStore } from '@/store/playerStore';
 
@@ -50,7 +51,9 @@ export function PlayerContextMenu({
   const [snapshot, setSnapshot] = React.useState(() => usePlayerStore.getState());
 
   const onOpenChange = React.useCallback((open: boolean) => {
-    if (open) setSnapshot(usePlayerStore.getState());
+    if (!open) return;
+    closeMenus();
+    setSnapshot(usePlayerStore.getState());
   }, []);
 
   const copyTimestamp = React.useCallback(async () => {

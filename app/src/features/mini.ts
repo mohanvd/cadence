@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { closeMenus } from '@/components/ui/popover';
+import { closeMenus } from '@/lib/menus';
 import { isDesktop, setMiniWindow, setWindowFullscreen, startDragging } from '@/desktop';
 import { isMusic, useSession } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { closeMenus } from '@/components/ui/popover';
+import { closeMenus } from '@/lib/menus';
 import { pickMediaFile } from '@/desktop';
 import { leaveMini, toggleMini } from '@/features/mini';
 import { useSession } from '@/store/sessionStore';
