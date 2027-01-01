@@ -1,4 +1,4 @@
-import { isDesktop, probeMedia } from '@/desktop';
+import { isDesktop, mediaEndpoint, probeMedia } from '@/desktop';
 import {
   canPlayNatively,
   containerCodecString,
@@ -222,6 +222,7 @@ export async function probeSource(
       copyAudio: true,
       audioFallbacks: {},
       audioCopies: {},
+      unreadable: source.kind === 'path' && (await mediaEndpoint()) !== null,
     };
   }
 

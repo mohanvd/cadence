@@ -1,5 +1,5 @@
 import { streamUrl } from '@/desktop';
-import { BaseBackend } from '../BaseBackend';
+import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
 import { mseCodecString } from '../capabilities';
@@ -460,7 +460,7 @@ export class StreamBackend extends BaseBackend {
       audioId: chosenAudio,
     });
     if (!MediaSource.isTypeSupported(mime)) {
-      this.fail(`The browser will not accept ${mime}.`, true, undefined, true);
+      this.fail(CANNOT_PLAY, true, `Media Source will not accept ${mime}`, true);
       return null;
     }
 
@@ -468,7 +468,7 @@ export class StreamBackend extends BaseBackend {
     try {
       buffer = mediaSource.addSourceBuffer(mime);
     } catch (err) {
-      this.fail('The browser refused this stream.', true, err, true);
+      this.fail(CANNOT_PLAY, true, err, true);
       return null;
     }
 

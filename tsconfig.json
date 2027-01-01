@@ -33,5 +33,5 @@
     }
   },
   "include": ["app/src"],
-  "exclude": ["app/src/**/*.test.ts"]
+  "exclude": ["app/src/**/*.test.ts", "app/src/test"]
 }

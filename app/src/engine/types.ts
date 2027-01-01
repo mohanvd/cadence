@@ -103,6 +103,12 @@ export interface ProbeResult {
    * a codec with a different answer.
    */
   audioCopies: Record<string, boolean>;
+  /**
+   * FFmpeg looked and could make nothing of the file. Said only of a file on
+   * disk, and only when FFmpeg was there to look: a link that leads nowhere and
+   * a broken install fail the same way, and neither is a damaged file.
+   */
+  unreadable?: boolean;
 }
 
 export interface EngineState {

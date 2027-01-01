@@ -321,9 +321,8 @@ export function SettingsMenu({
           <PanelFrame title="Equalizer" onBack={() => setPanel('root')}>
             {!canProcessAudio && (
               <div className="px-2.5 py-2 text-[12px] leading-relaxed text-fg-subtle">
-                A video played straight from a link cannot be equalised. Reading
-                its audio back out is what its origin forbids, and the browser
-                answers by going silent rather than by refusing.
+                A video played straight from a link cannot be equalised. The
+                site it comes from does not let its sound be changed.
               </div>
             )}
             {canProcessAudio && !equalizer.isEnabled && (
