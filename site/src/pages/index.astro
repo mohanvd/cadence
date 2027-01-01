@@ -1,137 +1,121 @@
 ---
-import Hero from '../components/Hero';
-import AppPreview from '../components/AppPreview';
-import FeatureBento from '../components/FeatureBento';
-import MusicLibrary from '../components/MusicLibrary';
-import ShortcutStrip from '../components/ShortcutStrip';
-import CapabilityList from '../components/CapabilityList';
-import Assurances from '../components/Assurances';
-import Closing from '../components/Closing';
-import Footer from '../components/Footer';
-import Mark from '../components/Mark';
-import { REPO_URL, INSTALLER_URL, resolveInstallerSize } from '../links';
-
-// The tokens, the faces and the document; then everything this page draws.
+import Brand from '../components/Brand.astro';
+import Download from '../components/Download.astro';
+import GithubMark from '../components/GithubMark.astro';
+import Player from '../components/Player.astro';
+import Reference from '../components/Reference.astro';
+import Tools from '../components/Tools.astro';
+import {
+  BRAND_URL, CHANGELOG_URL, CONTACT_EMAIL, CONTACT_URL, ISSUES_URL,
+  LICENCE_URL, RELEASES_URL, REPO_URL, SECURITY_URL, resolveInstallerSize,
+} from '../links';
 import '../styles/base.css';
 import '../styles/landing.css';
 
-// Asked once, here, at build time. The hero states it, the closing repeats it,
-// and nothing else needs it.
-const installerSize = await resolveInstallerSize();
-
-// The brand's one-sentence description, which is also the line search results
-// and link previews show. See brand/README.md.
-const title = 'Cadence: everything plays';
-const description =
-  'A keyboard-first media player for Windows. Plays the MKV, HEVC and FLAC files other players hand back, and keeps your music library in the same quiet window. Free.';
-const site = 'https://terso.mohanadtarek.com';
+const size = await resolveInstallerSize();
+const title = 'Terso (ترسو) | Media player for Windows';
+const description = 'Play films, music and courses in one window. Terso is a free, keyboard-first media player for Windows with Arabic search and subtitles.';
+const site = Astro.site!.href;
+const preview = new URL('/og-image.png', site).href;
+const previewAlt = 'Terso (ترسو). A media player for Windows.';
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" id="top">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0B0A09" />
+    <meta name="theme-color" content="#0E0F11" />
     <meta name="color-scheme" content="dark" />
     <link rel="canonical" href={site} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-
-    <!--
-      Paints the ground before the stylesheet arrives, so the first frame is not
-      a white flash.
-    -->
-    <style>
-      html,
-      body {
-        background-color: #0b0a09;
-        margin: 0;
-        padding: 0;
-        min-height: 100vh;
-      }
-    </style>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Cadence" />
+    <meta property="og:site_name" content="Terso" />
     <meta property="og:url" content={site} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={`${site}/og-image.png`} />
+    <meta property="og:image" content={preview} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Cadence. Everything plays. A keyboard-first media player for Windows." />
+    <meta property="og:image:alt" content={previewAlt} />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={`${site}/og-image.png`} />
+    <meta name="twitter:image" content={preview} />
+    <meta name="twitter:image:alt" content={previewAlt} />
 
-    <script type="application/ld+json" set:html={JSON.stringify({
+    <script is:inline type="application/ld+json" set:html={JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'Cadence',
+      name: 'Terso',
+      alternateName: 'ترسو',
       operatingSystem: 'Windows 10, Windows 11',
       applicationCategory: 'MultimediaApplication',
       description,
       url: site,
-      softwareVersion: __APP_VERSION__,
+      image: preview,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       author: { '@type': 'Person', name: 'Mohanad Tarek', url: 'https://mohanadtarek.com' },
     })} />
   </head>
-
   <body>
-    <!--
-      No `client:` directive on any of these. They are rendered here, once, and
-      the page ships as HTML and CSS.
-    -->
     <a class="skip" href="#main">Skip to content</a>
+    <header class="masthead">
+      <nav class="wrap" aria-label="Main">
+        <Brand />
+        <a href="#player">Player</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="#faq">FAQ</a>
+        <a href={REPO_URL} class="github" aria-label="Terso on GitHub">
+          <GithubMark /> <span>GitHub</span>
+        </a>
+      </nav>
+    </header>
 
-    <nav class="nav" aria-label="Main">
-      <a class="lockup" href="#top" aria-label="Cadence">
-        <Mark size={22} cut="small" />
-        <span class="lockup__word">Cadence</span>
-      </a>
-
-      <!--
-        Hidden on narrow viewports rather than folded into a menu button: three
-        in-page anchors are not worth a drawer, and a drawer is not worth the
-        JavaScript this page does not otherwise ship.
-      -->
-      <div class="nav__links">
-        <a class="nav__link" href="#features">Features</a>
-        <a class="nav__link" href="#music">Music</a>
-        <a class="nav__link" href="#keyboard">Keyboard</a>
-      </div>
-
-      <div class="nav__actions">
-        <a class="nav__link nav__link--repo" href={REPO_URL}>GitHub</a>
-        <a class="button button--primary button--sm" href={INSTALLER_URL}>Download</a>
-      </div>
-    </nav>
-
-    <main class="page" id="main">
-      <!--
-        The hero's light, and the only coloured thing above the fold besides the
-        mark. Behind the column rather than inside it: it has to run wider than
-        the measure and under the window.
-      -->
-      <div class="aura" aria-hidden></div>
-
-      <div class="column" id="top">
-        <Hero installerSize={installerSize} />
-        <AppPreview />
-        <FeatureBento />
-        <MusicLibrary />
-        <ShortcutStrip />
-        <CapabilityList />
-        <Assurances />
-        <Closing installerSize={installerSize} />
-      </div>
-      <Footer />
+    <main class="wrap" id="main">
+      <section class="intro">
+        <h1>Everything plays.</h1>
+        <p>A keyboard-first media player for films, music and courses.</p>
+        <Download size={size} />
+      </section>
+      <Player />
+      <Tools />
+      <Reference />
+      <section class="closing">
+        <div>
+          <h2>Get Terso for Windows</h2>
+          <p>No account or administrator rights needed.</p>
+        </div>
+        <Download size={size} />
+      </section>
     </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="credits">
+          <Brand />
+          <p>Made by <a href="https://mohanadtarek.com">Mohanad Tarek</a></p>
+          <a href={CONTACT_URL}>{CONTACT_EMAIL}</a>
+        </div>
+        <nav aria-label="Footer">
+          <ul>
+            <li><a href={RELEASES_URL}>All releases</a></li>
+            <li><a href={CHANGELOG_URL}>Changelog</a></li>
+            <li><a href={ISSUES_URL}>Report a problem</a></li>
+          </ul>
+          <ul>
+            <li><a href={REPO_URL}>GitHub</a></li>
+            <li><a href={SECURITY_URL}>Security</a></li>
+            <li><a href={LICENCE_URL}>Licence</a></li>
+            <li><a href={BRAND_URL}>Brand</a></li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
   </body>
 </html>
