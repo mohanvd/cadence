@@ -4,6 +4,7 @@ on:
     branches: [installer/window-preview]
 permissions:
   contents: read
+  actions: read
 jobs:
   card:
     runs-on: windows-latest
@@ -14,6 +15,7 @@ jobs:
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN: '53227488335'
         run: .\media-card.ps1
       - uses: actions/upload-artifact@v7
         if: always()
