@@ -25,6 +25,8 @@
         "theme": "Dark",
         "backgroundColor": "#0E0F11",
         "dragDropEnabled": true,
+        "browserAcceleratorKeys": false,
+        "generalAutofillEnabled": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,MediaSessionService"
       }
     ],

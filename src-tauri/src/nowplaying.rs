@@ -30,6 +30,9 @@ use windows::Media::{
     SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs,
     SystemMediaTransportControlsTimelineProperties,
 };
+use windows::Storage::Streams::{
+    DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
+};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
 
@@ -61,14 +64,39 @@ pub struct Playing {
     pub has_previous: bool,
 }
 
+/// How wide a sleeve the panel is given. It draws it at about 80 points, on the
+/// lock screen at twice that, and either screen may have two pixels to a point.
+pub const SLEEVE: u32 = 320;
+
 /// The controls for this window, once taken.
-pub struct NowPlaying(Mutex<Option<SystemMediaTransportControls>>);
+pub struct NowPlaying {
+    controls: Mutex<Option<SystemMediaTransportControls>>,
+    /// The words on the card now. The clock is reported every second and the
+    /// card is not redrawn for it.
+    words: Mutex<Option<Words>>,
+    /// The file the sleeve is for, which is how one that took its time is known
+    /// to be late.
+    sleeve: Mutex<String>,
+}
+
+/// Everything on the card that is not the clock or a button.
+#[derive(Clone, PartialEq)]
+struct Words {
+    title: String,
+    subtitle: String,
+    album: String,
+    music: bool,
+}
 
 impl NowPlaying {
     /// Nothing taken yet. Taking needs a window, which does not exist when the
     /// state is registered.
     pub fn idle() -> Self {
-        Self(Mutex::new(None))
+        Self {
+            controls: Mutex::new(None),
+            words: Mutex::new(None),
+            sleeve: Mutex::new(String::new()),
+        }
     }
 
     /// Take the panel for a window, and forward its buttons to the page.
@@ -76,7 +104,7 @@ impl NowPlaying {
     /// Done once. The controls belong to the window and outlive every file
     /// played through it.
     pub fn attach(&self, app: &tauri::AppHandle) -> Result<(), String> {
-        let mut held = self.0.lock().map_err(|_| "controls are poisoned")?;
+        let mut held = self.controls.lock().map_err(|_| "controls are poisoned")?;
         if held.is_some() {
             return Ok(());
         }
@@ -134,7 +162,7 @@ impl NowPlaying {
 
     /// Say what is playing.
     pub fn update(&self, state: &Playing) -> Result<(), String> {
-        let held = self.0.lock().map_err(|_| "controls are poisoned")?;
+        let held = self.controls.lock().map_err(|_| "controls are poisoned")?;
         let Some(controls) = held.as_ref() else {
             return Ok(());
         };
@@ -159,25 +187,17 @@ impl NowPlaying {
         show(controls.SetIsNextEnabled(state.has_next))?;
         show(controls.SetIsPreviousEnabled(state.has_previous))?;
 
-        let updater = controls.DisplayUpdater().map_err(|e| e.to_string())?;
-
-        /* Two different cards, and which one Windows draws is decided here.
-        The properties are not interchangeable: setting the video ones while
-        the type says music leaves the panel with nothing to show, so the type
-        is set first and only the matching half is filled in. */
-        if state.music {
-            show(updater.SetType(MediaPlaybackType::Music))?;
-            let music = updater.MusicProperties().map_err(|e| e.to_string())?;
-            show(music.SetTitle(&HSTRING::from(&state.title)))?;
-            show(music.SetArtist(&HSTRING::from(&state.subtitle)))?;
-            show(music.SetAlbumTitle(&HSTRING::from(&state.album)))?;
-        } else {
-            show(updater.SetType(MediaPlaybackType::Video))?;
-            let video = updater.VideoProperties().map_err(|e| e.to_string())?;
-            show(video.SetTitle(&HSTRING::from(&state.title)))?;
-            show(video.SetSubtitle(&HSTRING::from(&state.subtitle)))?;
+        let words = Words {
+            title: state.title.clone(),
+            subtitle: state.subtitle.clone(),
+            album: state.album.clone(),
+            music: state.music,
+        };
+        let mut shown = self.words.lock().map_err(|_| "controls are poisoned")?;
+        if shown.as_ref() != Some(&words) {
+            show(write(controls, &words))?;
+            *shown = Some(words);
         }
-        show(updater.Update())?;
 
         // The scrubber. Only worth sending for something with a length: a live
         // stream has a position and no end, and a panel drawing that as a bar
@@ -196,6 +216,77 @@ impl NowPlaying {
 
         Ok(())
     }
+
+    /// Say whose sleeve is on its way. The last one stays up until it comes, or
+    /// two songs off one record would blink between them.
+    pub fn expect_sleeve(&self, path: &str) -> Result<(), String> {
+        let mut sleeve = self.sleeve.lock().map_err(|_| "controls are poisoned")?;
+        path.clone_into(&mut sleeve);
+        Ok(())
+    }
+
+    /// Put this song's sleeve on the card, or none if it has none, unless
+    /// another song has come since.
+    pub fn dress(&self, path: &str, picture: Option<&[u8]>) -> Result<(), String> {
+        let sleeve = self.sleeve.lock().map_err(|_| "controls are poisoned")?;
+        if *sleeve != path {
+            return Ok(());
+        }
+        let picture = picture
+            .map(stream_of)
+            .transpose()
+            .map_err(|err| err.to_string())?;
+        self.picture(picture.as_ref())
+    }
+
+    fn picture(&self, picture: Option<&RandomAccessStreamReference>) -> Result<(), String> {
+        let held = self.controls.lock().map_err(|_| "controls are poisoned")?;
+        let Some(controls) = held.as_ref() else {
+            return Ok(());
+        };
+        controls
+            .DisplayUpdater()
+            .and_then(|updater| {
+                updater.SetThumbnail(picture)?;
+                updater.Update()
+            })
+            .map_err(|err| err.to_string())
+    }
+}
+
+/// Put the words on the card.
+///
+/// Two different cards, and which one Windows draws is decided here. The
+/// properties are not interchangeable: setting the video ones while the type
+/// says music leaves the panel with nothing to show, so the type is set first
+/// and only the matching half is filled in.
+fn write(controls: &SystemMediaTransportControls, words: &Words) -> windows::core::Result<()> {
+    let updater = controls.DisplayUpdater()?;
+    if words.music {
+        updater.SetType(MediaPlaybackType::Music)?;
+        let music = updater.MusicProperties()?;
+        music.SetTitle(&HSTRING::from(&words.title))?;
+        music.SetArtist(&HSTRING::from(&words.subtitle))?;
+        music.SetAlbumTitle(&HSTRING::from(&words.album))?;
+    } else {
+        updater.SetType(MediaPlaybackType::Video)?;
+        let video = updater.VideoProperties()?;
+        video.SetTitle(&HSTRING::from(&words.title))?;
+        video.SetSubtitle(&HSTRING::from(&words.subtitle))?;
+    }
+    updater.Update()
+}
+
+/// A picture, as WinRT passes one around.
+fn stream_of(picture: &[u8]) -> windows::core::Result<RandomAccessStreamReference> {
+    let stream = InMemoryRandomAccessStream::new()?;
+    let writer = DataWriter::CreateDataWriter(&stream)?;
+    writer.WriteBytes(picture)?;
+    writer.StoreAsync()?.join()?;
+    // Or the stream is closed along with the writer.
+    writer.DetachStream()?;
+    stream.Seek(0)?;
+    RandomAccessStreamReference::CreateFromStream(&stream)
 }
 
 /// Seconds as WinRT counts time, in ten-millionths of one.

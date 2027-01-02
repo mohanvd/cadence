@@ -5,6 +5,7 @@ import { Queue } from '@/components/frame/Queue';
 import { Sidebar } from '@/components/frame/Sidebar';
 import { Strip } from '@/components/frame/Strip';
 import { Search } from '@/components/search/Search';
+import { FieldMenu } from '@/components/ui/field-menu';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile } from '@/desktop';
@@ -107,6 +108,7 @@ export default function App() {
         )}
         {searchOpen && <Search />}
         <Dialogs />
+        <FieldMenu />
         <Toaster toasts={notices} />
       </div>
     </TooltipProvider>

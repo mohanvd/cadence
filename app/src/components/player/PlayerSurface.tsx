@@ -211,6 +211,7 @@ export function PlayerSurface({
     { next: onNext, previous: onPrevious },
     song?.album ?? '',
     music,
+    music ? path : null,
   );
   // Stop the display dimming mid-lecture, but only while actually playing, and
   // never in music mode, where holding the screen awake for audio is the exact

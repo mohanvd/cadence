@@ -28,6 +28,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The sidebar lists Films, Series, Courses and Music from the first day, with a
   count beside each, zero too. An empty one says what goes in it and offers to add
   a folder.
+- The card Windows shows for what is playing, in Quick Settings (Win+A) and over
+  the lock screen, has the song's sleeve on it.
 
 ### Changed
 
@@ -42,6 +44,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - New albums on Home have a row of their own, with square sleeves. They used to be
   cut to the shape of a film, and their play button fell under the picture.
 - The scrollbar is a rounded bar with no arrows.
+- **Nothing gives away that a browser draws it.** Ctrl+A and a dragged mouse no
+  longer paint the words on the screen, and Edge's shortcuts for finding, printing,
+  reloading and zooming do nothing. Text fields have Terso's own menu for cut,
+  copy and paste, and no red lines under names.
 
 ### Removed
 

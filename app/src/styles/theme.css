@@ -162,6 +162,21 @@
     background-color: color-mix(in srgb, var(--color-fg) 62%, transparent);
   }
 
+  /* The words on the screen are part of it, as in any program, and only the ones
+     in a field can be picked. Nothing is dragged out of the window either. */
+  html {
+    cursor: default;
+    user-select: none;
+  }
+  input,
+  textarea {
+    user-select: text;
+  }
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+
   ::selection {
     background-color: var(--color-accent);
     color: var(--color-accent-fg);

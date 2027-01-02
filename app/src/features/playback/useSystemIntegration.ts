@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { usePlayerStore } from '@/store/playerStore';
-import { isDesktop, onNowPlaying, setNowPlaying } from '@/desktop';
+import { isDesktop, onNowPlaying, setNowPlaying, setNowPlayingSleeve } from '@/desktop';
 
 /**
  * Wires the player into the operating system.
@@ -23,8 +23,16 @@ export function useMediaSession(
   album = '',
   /** Whether Windows should file this under music rather than video. */
   music = false,
+  /** The song its sleeve is read from. Null for anything that has none. */
+  sleeve: string | null = null,
 ): void {
   useShellNowPlaying(title, subtitle, handlers, album, music);
+
+  React.useEffect(() => {
+    if (!isDesktop()) return undefined;
+    void setNowPlayingSleeve(sleeve);
+    return () => void setNowPlayingSleeve(null);
+  }, [sleeve]);
 
   const handlerRef = React.useRef(handlers);
   handlerRef.current = handlers;

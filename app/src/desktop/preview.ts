@@ -23,6 +23,8 @@ const ANSWERS: Record<string, unknown> = {
   file_fingerprint: null,
   file_is_gone: false,
   now_playing: null,
+  now_playing_sleeve: null,
+  clipboard_text: null,
 };
 
 export function answer(command: string, _args: Record<string, unknown>): unknown {

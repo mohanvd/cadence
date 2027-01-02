@@ -7,6 +7,8 @@ use std::sync::Mutex;
 
 use tauri::{Emitter, Manager};
 
+#[cfg(windows)]
+mod clipboard;
 mod commands;
 #[cfg(desktop)]
 mod facts;
@@ -120,6 +122,28 @@ fn now_playing(
     state.update(&playing)
 }
 
+/// The sleeve of the song that is playing, for the same panel. None for a film.
+///
+/// Apart from the rest because it is read out of the file, which can take
+/// longer than a second, and the title should not wait for it.
+#[cfg(windows)]
+#[tauri::command]
+async fn now_playing_sleeve(
+    state: tauri::State<'_, nowplaying::NowPlaying>,
+    media: tauri::State<'_, MediaState>,
+    path: Option<String>,
+) -> Result<(), String> {
+    let path = path.unwrap_or_default();
+    state.expect_sleeve(&path)?;
+    let mut picture = None;
+    if !path.is_empty() {
+        if let Some(media) = commands::media::pipeline(&media).await {
+            picture = media.artwork(&path, nowplaying::SLEEVE).await.ok();
+        }
+    }
+    state.dress(&path, picture.as_deref())
+}
+
 pub fn run() {
     #[cfg(windows)]
     name_this_program();
@@ -168,6 +192,8 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             take_launch_file,
+            #[cfg(windows)]
+            clipboard::clipboard_text,
             commands::media::media_endpoint,
             commands::media::media_probe,
             commands::media::media_facts,
@@ -208,6 +234,8 @@ pub fn run() {
             files::open_site,
             #[cfg(windows)]
             now_playing,
+            #[cfg(windows)]
+            now_playing_sleeve,
             #[cfg(windows)]
             snap::snap_layouts,
             #[cfg(windows)]
