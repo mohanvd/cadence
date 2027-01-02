@@ -33,6 +33,12 @@ const INITIAL_STATE: EngineState = {
  */
 export const CANNOT_PLAY = 'This file is in a format Terso cannot play.';
 
+/** And when it was playing, and then could not go on. */
+export const STOPPED = 'Playback stopped. The file may be damaged from here on.';
+
+/** And when nothing is wrong with it, and it stopped arriving. */
+export const LOST = 'It could not be read. Check the connection, or the disk it is on.';
+
 /**
  * Shared event emitter and state bookkeeping for every backend.
  *

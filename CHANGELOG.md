@@ -47,7 +47,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Nothing gives away that a browser draws it.** Ctrl+A and a dragged mouse no
   longer paint the words on the screen, and Edge's shortcuts for finding, printing,
   reloading and zooming do nothing. Text fields have Terso's own menu for cut,
-  copy and paste, and no red lines under names.
+  copy and paste, and no red lines under names. A file that will not play is
+  explained in a sentence and not in Chromium's own words.
 
 ### Removed
 

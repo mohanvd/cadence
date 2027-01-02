@@ -11,7 +11,7 @@ import {
   type FilmSaid,
   type FilmTrack,
 } from '@/desktop';
-import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
+import { BaseBackend, CANNOT_PLAY, STOPPED } from '../BaseBackend';
 import { Clock } from '../clock';
 import type {
   BackendKind,
@@ -166,7 +166,7 @@ export class MpvBackend extends BaseBackend {
 
   private readonly hear = ({ session, playing, failed }: FilmSaid): void => {
     if (session !== this.session || !this.opened || this.destroyed) return;
-    if (failed !== null) this.fail('Playback failed.', true, failed);
+    if (failed !== null) this.fail(STOPPED, true, failed);
     else if (playing) this.apply(playing);
   };
 
