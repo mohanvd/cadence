@@ -1,12 +1,4 @@
-import type { DiscordSettings } from '@/store/discordStore';
 import { ask, on } from './core';
-
-export type DiscordStatus = 'off' | 'idle' | 'waiting' | 'showing' | 'refused';
-
-export const setDiscordPresence = (settings: DiscordSettings): Promise<null> =>
-  ask('discord_presence', null, { settings });
-export const discordStatus = (): Promise<DiscordStatus> =>
-  ask<DiscordStatus>('discord_status', 'off');
 
 /** What Windows shows in the panel behind the volume keys. */
 export interface NowPlaying {
@@ -21,7 +13,6 @@ export interface NowPlaying {
   position: number;
   hasNext: boolean;
   hasPrevious: boolean;
-  artwork: string;
 }
 
 export const setNowPlaying = (playing: NowPlaying): Promise<null> =>

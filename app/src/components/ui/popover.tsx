@@ -98,7 +98,7 @@ export const PopoverContent = React.forwardRef<
       }}
       className={cn(
         'z-50 w-64 rounded-[var(--radius-panel)] border border-line bg-surface-1/95 p-1.5 text-fg shadow-[var(--shadow-panel)] backdrop-blur-xl',
-        'max-h-[min(70vh,440px)] overflow-x-hidden overflow-y-auto scroll-slim overscroll-contain',
+        'max-h-[min(70vh,440px)] overflow-x-hidden overflow-y-auto overscroll-contain',
         'animate-in fade-in-0 zoom-in-95 data-[side=top]:slide-in-from-bottom-2',
         'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
         className,

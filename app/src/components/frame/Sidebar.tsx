@@ -19,7 +19,7 @@ import { addFolder } from '@/features/pick';
 import { useNarrow } from '@/features/useMedia';
 import { shortFolder } from '@/lib/identity';
 import type { Kind } from '@/lib/kinds';
-import type { Section } from '@/lib/navigation';
+import { listOf, type Section } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useLibraryStore } from '@/store/libraryStore';
 import { notify, reasonOf } from '@/store/noticeStore';
@@ -35,7 +35,15 @@ const PAGES = [
 
 const MUSIC: Section[] = ['albums', 'artists', 'songs'];
 
-/** Everything there is, and the way to it. A group with nothing in it is not drawn. */
+const newPlaylist = () => showDialog({ kind: 'new-playlist', paths: [] });
+
+/**
+ * Everything there is, and the way to it.
+ *
+ * The same from the first day: a page with nothing in it yet is still a place,
+ * and says how to fill it. A sidebar that only drew what was there was nearly
+ * bare for whoever had just arrived.
+ */
 export function Sidebar() {
   const { page, settings } = useView();
   const { folders, sorted, songs, missing, scanning, progress } = useLibraryStore();
@@ -60,38 +68,36 @@ export function Sidebar() {
 
       {/* Settings stays where it is however long the list above it grows. The
           padding leaves room for a focus ring, which scrolling would clip. */}
-      <div className="scroll-slim max-[899px]:[scrollbar-width:none] max-[899px]:[&::-webkit-scrollbar]:hidden -mx-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1 py-0.5">
+      <div className="-mr-2.5 -ml-1 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto py-0.5 pl-1 [--cd-scrollbar:10px] [scrollbar-gutter:stable] max-[899px]:[scrollbar-width:none] max-[899px]:mr-0">
         <Row icon="home" label="Home" current={at('home')} onClick={go('home')} />
 
         <Group label="Library">
           {PAGES.map(({ section, label, icon }) => {
-            const count = sorted[section].length;
-            return count > 0 ? (
+            return (
               <Row
                 key={section}
                 icon={icon}
                 label={label}
-                count={count}
+                count={sorted[section].length}
                 current={!settings && page.section === section}
                 onClick={go(section)}
               />
-            ) : null;
+            );
           })}
-          {songs.length > 0 && (
-            <Row
-              icon="music"
-              label="Music"
-              count={songs.length}
-              current={!settings && (MUSIC.includes(page.section) || (page.section === 'playlists' && !page.id))}
-              onClick={go('albums')}
-            />
-          )}
+          <Row
+            icon="music"
+            label="Music"
+            count={songs.length}
+            current={!settings && (MUSIC.includes(page.section) || (page.section === 'playlists' && !page.id))}
+            onClick={go('albums')}
+          />
         </Group>
 
         <Group
           label="Playlists"
-          add={{ label: 'New playlist', run: () => showDialog({ kind: 'new-playlist', paths: [] }) }}
+          add={{ label: 'New playlist', run: newPlaylist }}
         >
+          {lists.length === 0 && <Row icon="add" label="New playlist" quiet current={false} onClick={newPlaylist} />}
           {lists.map((list) => (
             <PlaylistMenu key={list.id} list={list}>
               <Row
@@ -104,7 +110,10 @@ export function Sidebar() {
           ))}
         </Group>
 
-        <Group label="Folders" always add={{ label: 'Add a folder', run: () => void addFolder() }}>
+        <Group label="Folders" add={{ label: 'Add a folder', run: () => void addFolder() }}>
+          {folders.length === 0 && (
+            <Row icon="add" label="Add a folder" quiet current={false} onClick={() => void addFolder()} />
+          )}
           {folders.map((folder) => (
             <FolderMenu key={folder} folder={folder} kind={sorted.kinds[folder] ?? 'films'}>
               <Row
@@ -144,7 +153,7 @@ function PlaylistMenu({ list, children }: { list: Playlist; children: React.Reac
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem icon="play" onSelect={() => useSession.getState().playList(list.paths, 0, list.name)}>
+        <ContextMenuItem icon="play" onSelect={() => useSession.getState().playList(list.paths, 0, list.name, listOf('playlists', list.id))}>
           Play
         </ContextMenuItem>
         <ContextMenuSeparator />
@@ -195,15 +204,12 @@ function FolderMenu({ folder, kind, children }: { folder: string; kind: Kind; ch
   );
 }
 
-function Group({ label, add, always, children }: {
+function Group({ label, add, children }: {
   label: string;
   add?: { label: string; run: () => void };
-  /** Drawn with nothing in it, for the sake of its button. */
-  always?: boolean;
   children: React.ReactNode;
 }) {
   const narrow = useNarrow();
-  if (!always && React.Children.toArray(children).length === 0) return null;
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-px max-[899px]:mt-3">
       {!narrow && (
@@ -237,10 +243,12 @@ export interface RowProps extends Omit<React.ComponentPropsWithoutRef<'button'>,
   current: boolean;
   /** On a drive that is not connected. */
   away?: boolean;
+  /** An offer, among places. */
+  quiet?: boolean;
 }
 
 const Row = React.forwardRef<HTMLButtonElement, RowProps>(
-  ({ icon, label, hint, count, current, away = false, className, ...props }, ref) => {
+  ({ icon, label, hint, count, current, away = false, quiet = false, className, ...props }, ref) => {
     const narrow = useNarrow();
     const row = (
       <button
@@ -252,7 +260,7 @@ const Row = React.forwardRef<HTMLButtonElement, RowProps>(
           'flex h-8 w-full shrink-0 items-center gap-[11px] rounded-[6px] px-2.5 text-left text-[13px] transition-colors duration-[120ms]',
           'max-[899px]:justify-center max-[899px]:px-0',
           current ? 'bg-selected text-fg' : 'hover:bg-hover hover:text-fg',
-          !current && (away ? 'text-fg-subtle' : 'text-fg-soft'),
+          !current && (away || quiet ? 'text-fg-subtle' : 'text-fg-soft'),
           className,
         )}
         {...props}

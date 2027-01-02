@@ -37,12 +37,16 @@ export function Search() {
   const lists = usePlaylistStore((state) => state.lists);
   const entries = useHistoryStore((state) => state.entries);
   const music = useSession((state) => isMusic(state.source));
+  const listening = useViewStore((state) => state.view.player);
   const field = React.useRef<HTMLInputElement>(null);
   const list = React.useRef<HTMLDivElement>(null);
   const id = React.useId();
 
   // Full screen draws nothing outside the element that fills it.
-  const [container] = React.useState(() => document.fullscreenElement ?? document.body);
+  const [container] = React.useState(() => {
+    const filling = document.fullscreenElement;
+    return filling && filling !== document.documentElement ? filling : document.body;
+  });
 
   const shelves = React.useMemo(() => {
     const link = linkIn(query);
@@ -92,7 +96,7 @@ export function Search() {
       className={cn(
         'fixed inset-0 z-[250] bg-base/70 animate-in fade-in-0 duration-[120ms]',
         // What is playing can still be paused.
-        music && 'bottom-[var(--cd-transport-height)]',
+        music && !listening && 'bottom-[var(--cd-transport-height)]',
       )}
       onMouseDown={close}
     >
@@ -133,7 +137,7 @@ export function Search() {
             Esc
           </button>
         </div>
-        <div ref={list} id={`${id}-list`} role="listbox" aria-label="Results" className="scroll-slim min-h-0 overflow-y-auto p-2">
+        <div ref={list} id={`${id}-list`} role="listbox" aria-label="Results" className="min-h-0 overflow-y-auto p-2">
           {finds.length === 0 && (
             <p role="status" className="px-2.5 py-6 text-center text-fg-muted">
               Nothing by that name

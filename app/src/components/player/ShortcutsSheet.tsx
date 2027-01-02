@@ -57,7 +57,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
-        className="max-h-full w-full max-w-2xl overflow-y-auto rounded-[var(--radius-panel)] border border-line bg-surface-1 p-6 shadow-[var(--shadow-panel)] scroll-slim"
+        className="max-h-full w-full max-w-2xl overflow-y-auto rounded-[var(--radius-panel)] border border-line bg-surface-1 p-6 shadow-[var(--shadow-panel)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">

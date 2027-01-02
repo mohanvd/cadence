@@ -17,6 +17,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useSession } from '@/store/sessionStore';
 import { useSettings } from '@/store/settingsStore';
 import { readSaved, save } from '@/store/storage';
+import { Nothing } from './Nothing';
 import { PageHead } from './PageHead';
 
 const ORDER = 'cadence-films-order';
@@ -46,6 +47,9 @@ export function Films() {
           options={ORDERS}
         />
       </PageHead>
+      {films.length === 0 && (
+        <Nothing icon="film" title="No films yet" text="Add the folder your films are in. The files stay where they are." />
+      )}
       <CardGrid groups={groups} shape="wide" keyOf={(video) => video.path}>
         {(video) => <VideoCard video={video} />}
       </CardGrid>
@@ -54,8 +58,20 @@ export function Films() {
 }
 
 const WORDS = {
-  series: { title: 'Series', one: 'episode' },
-  courses: { title: 'Courses', one: 'lesson' },
+  series: {
+    title: 'Series',
+    one: 'episode',
+    icon: 'series',
+    none: 'No series yet',
+    how: 'Add the folder your series are in. Episodes are put in order by the numbers in their names.',
+  },
+  courses: {
+    title: 'Courses',
+    one: 'lesson',
+    icon: 'course',
+    none: 'No courses yet',
+    how: 'Add a folder of lessons. They play in order, and each course remembers its own speed.',
+  },
 } as const;
 
 /** Every series or every course, or one of them with what is in it. */
@@ -67,6 +83,9 @@ export function Shelves({ section, id }: { section: 'series' | 'courses'; id: st
   return (
     <>
       <PageHead title={WORDS[section].title} />
+      {shelves.length === 0 && (
+        <Nothing icon={WORDS[section].icon} title={WORDS[section].none} text={WORDS[section].how} />
+      )}
       <CardGrid groups={groups} shape="wide" keyOf={(shelf) => shelf.id}>
         {(shelf) => <ShelfCard shelf={shelf} section={section} />}
       </CardGrid>

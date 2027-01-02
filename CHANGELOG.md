@@ -21,6 +21,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   off.
 - Subtitles in `.sup` files, the pictures copied from a disc, can be opened and are
   found beside the film.
+- **Music can fill the window.** Press the song in the bar to open it: the whole
+  sleeve over its own colours, the shape of the song from edge to edge, and what
+  is next. F or a double click makes it the full screen, where the controls leave
+  after three seconds and the screen stays awake. Esc goes back to where you were.
+- The sidebar lists Films, Series, Courses and Music from the first day, with a
+  count beside each, zero too. An empty one says what goes in it and offers to add
+  a folder.
 
 ### Changed
 
@@ -28,6 +35,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The installer has a window of its own**, in Terso's black, with the name, a
   bar that moves and one line that says whether it is installing or updating.
   The header, the file names and the three buttons nobody could press are gone.
+- Shuffle is a way of playing and no longer a button that starts something. It is
+  turned on or off, on a page or in the bar, and has a dot while it is on.
+- The play button of an album, an artist, a playlist or a folder is a pause button
+  while that list plays. So is the one on an album's card.
+- New albums on Home have a row of their own, with square sleeves. They used to be
+  cut to the shape of a film, and their play button fell under the picture.
+- The scrollbar is a rounded bar with no arrows.
+
+### Removed
+
+- Discord. Terso no longer shows there what you play. The covers it looked up
+  online for that are gone with it, so nothing about your music leaves the
+  computer.
 
 ### Fixed
 

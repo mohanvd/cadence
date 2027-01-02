@@ -9,7 +9,7 @@ import { Albums, Artists, Playlists, Songs } from './Music';
 export function Library() {
   const { section, id } = usePage();
   return (
-    <Scroller place={`${section}:${id ?? ''}`} className="px-7 pt-1 pb-5">
+    <Scroller place={`${section}:${id ?? ''}`} className="pt-1 pr-4 pb-5 pl-7 [scrollbar-gutter:stable]">
       {section === 'albums' ? (
         <Albums id={id} />
       ) : section === 'artists' ? (

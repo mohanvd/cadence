@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Artwork } from '@/components/library/Artwork';
 import { AlbumCard, CardGrid, ArtistCard } from '@/components/library/Cards';
 import { showDialog } from '@/components/library/dialogs';
+import { PlayAll } from '@/components/library/PlayAll';
 import { SongMenu } from '@/components/library/SongMenu';
 import { TrackList, type Column } from '@/components/library/TrackList';
 import { Segmented } from '@/components/settings/controls';
@@ -20,19 +21,18 @@ import {
   type Song,
   type SongOrder,
 } from '@/lib/library';
-import { cn } from '@/lib/utils';
+import { listOf } from '@/lib/navigation';
 import { useLibraryStore } from '@/store/libraryStore';
 import { usePlaylistStore, usePlaylistTracks, type Playlist } from '@/store/playlistStore';
 import { useSession } from '@/store/sessionStore';
 import { readSaved, save } from '@/store/storage';
 import { useViewStore } from '@/store/viewStore';
+import { Nothing } from './Nothing';
 import { PageHead } from './PageHead';
 
 const pathsOf = (songs: readonly Song[]) => songs.map((song) => song.path);
-const play = (songs: readonly Song[], at: number, label: string) =>
-  useSession.getState().playList(pathsOf(songs), at, label);
-const shuffle = (songs: readonly Song[], label: string) =>
-  useSession.getState().shuffleList(pathsOf(songs), label);
+const play = (songs: readonly Song[], at: number, label: string, list: string) =>
+  useSession.getState().playList(pathsOf(songs), at, label, list);
 
 /* ── The lists, and the way between them ── */
 
@@ -91,6 +91,7 @@ export function Albums({ id }: { id: string | null }) {
           options={ALBUM_ORDERS}
         />
       </MusicHead>
+      {albums.length === 0 && <NoMusic />}
       <CardGrid groups={groups} shape="square" keyOf={(item) => item.id}>
         {(item) => <AlbumCard album={item} under={item.artist} />}
       </CardGrid>
@@ -106,6 +107,7 @@ export function Artists({ name }: { name: string | null }) {
     return (
       <>
         <MusicHead tab="artists" />
+        {artists.length === 0 && <NoMusic />}
         <CardGrid groups={groups} shape="square" keyOf={(item) => item.name}>
           {(item) => <ArtistCard artist={item} />}
         </CardGrid>
@@ -122,14 +124,14 @@ export function Artists({ name }: { name: string | null }) {
           formatLength(totalOf(artist.songs)),
         ]}
       >
-        <Both songs={artist.songs} label={artist.name} />
+        <PlayAll songs={artist.songs} label={artist.name} list={listOf('artists', artist.name)} />
       </PageHead>
       <div className="mb-6">
         <CardGrid groups={[{ items: artist.albums }]} shape="square" keyOf={(item) => item.id}>
           {(item) => <AlbumCard album={item} under={item.year} />}
         </CardGrid>
       </div>
-      <List songs={artist.songs} label={artist.name} columns={['sleeve', 'album', 'plays']} artist={artist.name} />
+      <List songs={artist.songs} label={artist.name} list={listOf('artists', artist.name)} columns={['sleeve', 'album', 'plays']} artist={artist.name} />
     </>
   );
 }
@@ -155,13 +157,13 @@ export function Songs() {
   return (
     <>
       <MusicHead tab="songs">
-        <div className="flex gap-2">
-          <Both songs={sorted} label="Songs" />
-        </div>
+        <PlayAll songs={sorted} label="Songs" list={listOf('songs')} />
       </MusicHead>
+      {songs.length === 0 && <NoMusic />}
       <List
         songs={sorted}
         label="Songs"
+        list={listOf('songs')}
         columns={['sleeve', 'album', 'added', 'plays']}
         sort={{ order, reverse, onSort }}
       />
@@ -169,24 +171,21 @@ export function Songs() {
   );
 }
 
-const List = ({ songs, label, ...rest }: {
+const List = ({ songs, label, list, ...rest }: {
   songs: readonly Song[];
   label: string;
+  list: string;
   columns: readonly Column[];
 } & Partial<React.ComponentProps<typeof TrackList>>) => (
-  <TrackList songs={songs} label={label} onPlay={(at) => play(songs, at, label)} {...rest} />
+  <TrackList songs={songs} label={label} onPlay={(at) => play(songs, at, label, list)} {...rest} />
 );
 
-const Both = ({ songs, label }: { songs: readonly Song[]; label: string }) => (
-  <>
-    <Button variant="accent" disabled={songs.length === 0} onClick={() => play(songs, 0, label)}>
-      <Icon name="play" size={16} />
-      Play
-    </Button>
-    <Button variant="secondary" disabled={songs.length === 0} onClick={() => shuffle(songs, label)}>
-      Shuffle
-    </Button>
-  </>
+const NoMusic = () => (
+  <Nothing
+    icon="music"
+    title="No music yet"
+    text="Add the folder your songs are in. They are sorted into albums and artists by what each file says it is."
+  />
 );
 
 /* ── One album ── */
@@ -212,7 +211,7 @@ function OneAlbum({ album }: { album: Album }) {
   const format = useFormatOf(songs);
   const cover = songs.find((song) => song.path === album.cover);
   const discs = new Set(songs.map((song) => song.disc ?? 1)).size > 1;
-  const round = 'h-10 rounded-full text-[14px] font-semibold';
+  const list = listOf('albums', album.id);
   return (
     <>
       <ContextMenu>
@@ -242,21 +241,15 @@ function OneAlbum({ album }: { album: Album }) {
                 {count(songs.length, 'song')}, {formatLength(album.duration)}
                 {format && `. ${format}`}
               </p>
-              <div className="mt-5 flex gap-2">
-                <Button variant="accent" className={cn(round, 'pr-5 pl-3.5')} onClick={() => play(songs, 0, title)}>
-                  <Icon name="play" size={18} />
-                  Play
-                </Button>
-                <Button variant="secondary" className={cn(round, 'px-[18px]')} onClick={() => shuffle(songs, title)}>
-                  Shuffle
-                </Button>
+              <div className="mt-5">
+                <PlayAll songs={songs} label={title} list={list} large />
               </div>
             </div>
           </header>
         </ContextMenuTrigger>
-        <SongMenu songs={songs} onPlay={() => play(songs, 0, title)} places={false} />
+        <SongMenu songs={songs} onPlay={() => play(songs, 0, title, list)} places={false} />
       </ContextMenu>
-      <List songs={songs} label={title} columns={['number', 'plays']} artist={album.artist} discs={discs} live />
+      <List songs={songs} label={title} list={list} columns={['number', 'plays']} artist={album.artist} discs={discs} live />
     </>
   );
 }
@@ -282,7 +275,17 @@ export function Playlists({ id }: { id: string | null }) {
           </Button>
         </div>
       </MusicHead>
-      {lists.length === 0 && <p className="text-fg-muted">No playlists yet</p>}
+      {lists.length === 0 && (
+        <Nothing
+          icon="playlist"
+          title="No playlists yet"
+          text="Put songs together in any order, or import an .m3u from a phone or another player."
+        >
+          <Button variant="secondary" onClick={() => showDialog({ kind: 'new-playlist', paths: [] })}>
+            New playlist
+          </Button>
+        </Nothing>
+      )}
       <ul className="-mx-2">
         {lists.map((item) => (
           <li key={item.id}>
@@ -322,7 +325,7 @@ function OnePlaylist({ list }: { list: Playlist }) {
         <Hit label="Rename" icon="edit" onClick={() => showDialog({ kind: 'rename-playlist', list })} />
         <Hit label="Export" icon="export" onClick={() => void exportFile(list)} />
         <Hit label="Delete" icon="remove" onClick={() => showDialog({ kind: 'delete-playlist', list })} />
-        <Both songs={songs} label={list.name} />
+        <PlayAll songs={songs} label={list.name} list={listOf('playlists', list.id)} />
       </PageHead>
       {songs.length === 0 ? (
         <p className="text-fg-muted">Add songs from their menu, under Add to playlist</p>
@@ -330,6 +333,7 @@ function OnePlaylist({ list }: { list: Playlist }) {
         <List
           songs={songs}
           label={list.name}
+          list={listOf('playlists', list.id)}
           columns={['sleeve', 'album', 'plays']}
           onRemove={(rows) => void removeAt(list.id, rows.map(place))}
           onMove={(from, to) => void move(list.id, place(from), place(to))}

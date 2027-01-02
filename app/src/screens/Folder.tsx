@@ -1,12 +1,12 @@
 import * as React from 'react';
 import { CardGrid, VideoCard } from '@/components/library/Cards';
+import { PlayAll } from '@/components/library/PlayAll';
 import { TrackList } from '@/components/library/TrackList';
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icons';
 import { count, formatLength } from '@/lib/format';
 import { shortFolder } from '@/lib/identity';
 import { finder } from '@/lib/kinds';
 import { sortSongs, totalOf } from '@/lib/library';
+import { listOf } from '@/lib/navigation';
 import { shelvesOf } from '@/lib/videos';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSession } from '@/store/sessionStore';
@@ -30,8 +30,9 @@ export function Folder({ folder }: { folder: string }) {
   );
   const films = shelves.reduce((total, shelf) => total + shelf.items.length, 0);
   const title = shortFolder(folder);
+  const list = listOf('folders', folder);
   const play = (at: number) =>
-    useSession.getState().playList(inside.map((song) => song.path), at, title);
+    useSession.getState().playList(inside.map((song) => song.path), at, title, list);
   return (
     <>
       <PageHead
@@ -48,10 +49,7 @@ export function Folder({ folder }: { folder: string }) {
         }
       >
         {inside.length > 0 && (
-          <Button variant="accent" onClick={() => play(0)}>
-            <Icon name="play" size={16} />
-            Play
-          </Button>
+          <PlayAll songs={inside} label={title} list={list} />
         )}
       </PageHead>
       {films > 0 && (

@@ -67,7 +67,7 @@ export function TracksPanel({
         else setPage(page === 'look' ? 'tracks' : 'look');
       }}
       className={cn(
-        'z-30 w-[332px] max-w-[calc(100%-24px)] overflow-y-auto rounded-[10px] bg-[var(--cd-veil)] p-4 text-white shadow-[var(--cd-lift-4)] outline-none scroll-slim backdrop-blur-[28px]',
+        'z-30 w-[332px] max-w-[calc(100%-24px)] overflow-y-auto rounded-[10px] bg-[var(--cd-veil)] p-4 text-white shadow-[var(--cd-lift-4)] outline-none backdrop-blur-[28px]',
         className,
       )}
     >

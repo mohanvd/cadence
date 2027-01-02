@@ -30,6 +30,9 @@ export function Home() {
     () => addedThisWeek(sorted, albums, Date.now() / 1000),
     [sorted, albums],
   );
+  // A sleeve is square and a film is not, so they do not share a row.
+  const records = fresh.flatMap((item) => (item.kind === 'album' ? item.album : []));
+  const films = fresh.filter((item) => item.kind !== 'album');
   const lately = React.useMemo(() => playedLately(entries, albums), [entries, albums]);
 
   if (!loaded) return null;
@@ -52,11 +55,19 @@ export function Home() {
     <div className="flex flex-col gap-[22px]">
       <h1 className="sr-only">Home</h1>
       {going.length > 0 && <Continue going={going} />}
-      <CardRow title="Added this week" items={fresh} shape="wide" keyOf={(item) => item.key}>
+      <CardRow title="Added this week" items={films} shape="wide" keyOf={(item) => item.key}>
         {(item) => <FreshCard item={item} />}
       </CardRow>
+      <CardRow
+        title={films.length > 0 ? 'New music' : 'Added this week'}
+        items={records}
+        shape="square"
+        keyOf={(album) => album.id}
+      >
+        {(album) => <AlbumCard album={album} under={album.artist} />}
+      </CardRow>
       <CardRow title="Recently played" items={lately} shape="square" keyOf={(album) => album.id}>
-        {(album) => <AlbumCard album={album} />}
+        {(album) => <AlbumCard album={album} under={album.artist} />}
       </CardRow>
       {folders.length === 0 && <NoFolders />}
     </div>
@@ -211,9 +222,8 @@ function Small({ going }: { going: Going }) {
   );
 }
 
-function FreshCard({ item }: { item: Fresh }) {
+function FreshCard({ item }: { item: Exclude<Fresh, { kind: 'album' }> }) {
   if (item.kind === 'film') return <VideoCard video={item.video} />;
-  if (item.kind === 'album') return <AlbumCard album={item.album} wide under={item.album.artist} />;
   const { shelf, fresh } = item;
   const all = fresh.length === shelf.videos.length;
   const course = item.kind === 'course';
