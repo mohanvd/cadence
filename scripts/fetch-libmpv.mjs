@@ -7,8 +7,9 @@
  * runs inside Terso's own process.
  *
  * The LGPL build only. Terso is proprietary, and a GPL libmpv may not ship with
- * it. To move to another version, change `BUILD` and both sums, read what its
- * recipe links in, and bring `src-tauri/notices/libmpv/` up to date.
+ * it. To move to another version, publish a copy of it as `ADDRESS` says, change
+ * that, `BUILD` and both sums, read what its recipe links in, and bring
+ * `src-tauri/notices/libmpv/` up to date.
  */
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -24,9 +25,10 @@ const notices = join(root, 'src-tauri', 'notices', 'libmpv');
 const scratch = join(root, 'src-tauri', '.libmpv-download');
 
 const BUILD = 'mpv-dev-lgpl-x86_64-20270101-git-d24e7fb002';
-/* Upstream keeps the last thirty days of builds and deletes the rest, so this
-   address stops working. The sums are what make another one as good. */
-const ADDRESS = `https://github.com/zhongfly/mpv-winbuild/releases/download/2027-01-01-d24e7fb002/${BUILD}.7z`;
+/* Our own copy of zhongfly/mpv-winbuild's archive: upstream keeps the last thirty
+   days of builds and deletes the rest. The sums say it is the same file. Its tag
+   must not start with `v`, which is what starts the release workflow. */
+const ADDRESS = `https://github.com/mohanvd/terso/releases/download/libmpv-20270101/${BUILD}.7z`;
 const ARCHIVE_SHA256 = '58a6f4fb631abf597938e474f34cfc600cbe34547b3467ab92e974dd95a2f65c';
 const LIBRARY = 'libmpv-2.dll';
 const LIBRARY_SHA256 = '1bb4a37e98e8b38618fca9c9d2ad6ea4758a830ea551e5ea32980c7fca89ab04';
