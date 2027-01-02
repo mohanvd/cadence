@@ -1,27 +1,82 @@
 ---
-import Brand from '../components/Brand.astro';
-import Download from '../components/Download.astro';
-import GithubMark from '../components/GithubMark.astro';
-import Player from '../components/Player.astro';
-import Reference from '../components/Reference.astro';
-import Tools from '../components/Tools.astro';
+import Screenshot from '../components/Screenshot.astro';
 import {
-  BRAND_URL, CHANGELOG_URL, CONTACT_EMAIL, CONTACT_URL, ISSUES_URL,
-  LICENCE_URL, RELEASES_URL, REPO_URL, SECURITY_URL, resolveInstallerSize,
+  CHANGELOG_URL, CONTACT_EMAIL, INSTALLER_URL, ISSUES_URL,
+  LICENCE_URL, RELEASES_URL, REPO_URL, SECURITY_URL,
 } from '../links';
+import home from '../screens/home.png';
+import film from '../screens/film-player.png';
+import album from '../screens/album.png';
+import lecture from '../screens/lecture.png';
 import '../styles/base.css';
-import '../styles/landing.css';
 
-const size = await resolveInstallerSize();
-const title = 'Terso (ترسو) | Media player for Windows';
-const description = 'Play films, music and courses in one window. Terso is a free, keyboard-first media player for Windows with Arabic search and subtitles.';
+const title = 'Terso: media player for Windows';
+const description = 'Terso is a free media player for Windows 10 and 11. It plays the films, series, courses and music on your PC, offline and without an account.';
 const site = Astro.site!.href;
 const preview = new URL('/og-image.png', site).href;
-const previewAlt = 'Terso (ترسو). A media player for Windows.';
+const previewAlt = 'Terso, a media player for Windows.';
+
+const features = [
+  {
+    name: 'Films and series',
+    text: [
+      'Terso plays MKV, MP4, AVI, MOV and other common formats. 4K, HDR and AV1 films play without being converted.',
+      'Choose from the subtitle and audio tracks in the file, or load your own subtitles. Films resume where you stopped.',
+    ],
+    src: film,
+    alt: 'A film in Terso with the subtitle and audio track menu open.',
+  },
+  {
+    name: 'Music',
+    text: [
+      'Terso plays FLAC, MP3, M4A, WAV, Opus and more, and sorts them by the tags in your files.',
+      'Browse by album, artist, song or playlist, and add songs to the queue.',
+    ],
+    src: album,
+    alt: 'An album in Terso with its track list and the queue beside it.',
+  },
+  {
+    name: 'Courses',
+    text: [
+      'Take notes while a lesson plays. Each note is saved with its time in the video, so you can select it to go back.',
+      'Every course remembers its own playback speed.',
+    ],
+    src: lecture,
+    alt: 'A physics lesson in Terso with timed notes beside the video.',
+  },
+];
+
+const shortcuts = [
+  ['Search', 'Ctrl', 'K'],
+  ['Mini player', 'Ctrl', 'M'],
+  ['Play or pause', 'Space'],
+  ['Full screen', 'F'],
+  ['Back or forward 10 seconds', '←', '→'],
+  ['Back or forward 30 seconds', 'J', 'L'],
+  ['Previous or next frame', ',', '.'],
+  ['Previous or next file', 'P', 'N'],
+  ['Subtitles', 'C'],
+  ['Save the frame as PNG', 'S'],
+];
+
+const questions = [
+  {
+    question: 'Do my files stay on my PC?',
+    answer: 'Yes. Terso plays them from your disk and collects no usage data. It goes online to check for updates and to play links you open.',
+  },
+  {
+    question: 'Which subtitle files can I use?',
+    answer: 'SRT, VTT, ASS, SSA and SUP. Drop one onto the window, or keep it beside the film under the same name and Terso will find it.',
+  },
+  {
+    question: 'How do I make Terso my default player?',
+    answer: 'Right-click a file in Windows, choose “Open with”, then “Choose another app”. Pick Terso and select “Always”. Repeat for each file type.',
+  },
+];
 ---
 
 <!doctype html>
-<html lang="en" id="top">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,18 +97,12 @@ const previewAlt = 'Terso (ترسو). A media player for Windows.';
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={previewAlt} />
-
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={preview} />
-    <meta name="twitter:image:alt" content={previewAlt} />
 
     <script is:inline type="application/ld+json" set:html={JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       name: 'Terso',
-      alternateName: 'ترسو',
       operatingSystem: 'Windows 10, Windows 11',
       applicationCategory: 'MultimediaApplication',
       description,
@@ -65,55 +114,92 @@ const previewAlt = 'Terso (ترسو). A media player for Windows.';
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="masthead">
-      <nav class="wrap" aria-label="Main">
-        <Brand />
-        <a href="#player">Player</a>
+
+    <header class="wrap">
+      <a class="logo" href="/"><img src="/terso.svg" alt="Terso" width="116" height="32" /></a>
+      <nav aria-label="Main">
+        <a href="#install">Install</a>
         <a href="#shortcuts">Shortcuts</a>
-        <a href="#faq">FAQ</a>
-        <a href={REPO_URL} class="github" aria-label="Terso on GitHub">
-          <GithubMark /> <span>GitHub</span>
-        </a>
+        <a href={REPO_URL}>GitHub</a>
       </nav>
     </header>
 
     <main class="wrap" id="main">
       <section class="intro">
-        <h1>Everything plays.</h1>
-        <p>A keyboard-first media player for films, music and courses.</p>
-        <Download size={size} />
+        <h1>A media player for Windows</h1>
+        <p>Terso plays the films, series, courses and music on your PC. It is free, works offline and needs no account.</p>
+        <a class="button" href={INSTALLER_URL}>Download for Windows</a>
+        <p class="note">Windows 10 and 11, 64-bit. <a href="#install">How to install</a></p>
       </section>
-      <Player />
-      <Tools />
-      <Reference />
-      <section class="closing">
+
+      <Screenshot
+        src={home}
+        alt="Terso’s Home page with a film to resume, recently added files and recently played albums."
+        sizes="(min-width: 1220px) 1120px, 92vw"
+        first
+      />
+
+      {features.map(({ name, text, src, alt }) => (
+        <section class="feature">
+          <div>
+            <h2>{name}</h2>
+            {text.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
+          <Screenshot src={src} alt={alt} sizes="(min-width: 1220px) 736px, (min-width: 881px) 62vw, 92vw" />
+        </section>
+      ))}
+
+      <section class="split" id="install">
+        <h2>Install</h2>
         <div>
-          <h2>Get Terso for Windows</h2>
-          <p>No account or administrator rights needed.</p>
+          <ol>
+            <li><a href={INSTALLER_URL}>Download the installer</a>. If your browser holds it back, choose “Keep”.</li>
+            <li>Open it. Windows will warn you because the installer is not signed. Choose “More info”, then “Run anyway”.</li>
+            <li>Terso opens when the installation is done. You don’t need administrator rights.</li>
+          </ol>
+          <p>If Smart App Control is on in Windows Security, it blocks the installer.</p>
+          <p>Terso downloads updates in the background and applies them the next time you restart it.</p>
         </div>
-        <Download size={size} />
+      </section>
+
+      <section class="split" id="shortcuts">
+        <div>
+          <h2>Keyboard shortcuts</h2>
+          <p>Press <kbd>?</kbd> in Terso to see them all. You can change the playback keys in Settings.</p>
+        </div>
+        <dl class="keys">
+          {shortcuts.map(([action, ...keys]) => (
+            <div>
+              <dt>{action}</dt>
+              <dd>{keys.map((key) => <kbd>{key}</kbd>)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section class="split" id="faq">
+        <h2>Questions</h2>
+        <dl>
+          {questions.map(({ question, answer }) => (
+            <div>
+              <dt>{question}</dt>
+              <dd>{answer}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
     </main>
 
     <footer>
       <div class="wrap">
-        <div class="credits">
-          <Brand />
-          <p>Made by <a href="https://mohanadtarek.com">Mohanad Tarek</a></p>
-          <a href={CONTACT_URL}>{CONTACT_EMAIL}</a>
-        </div>
+        <p>Made by <a href="https://mohanadtarek.com">Mohanad Tarek</a></p>
         <nav aria-label="Footer">
-          <ul>
-            <li><a href={RELEASES_URL}>All releases</a></li>
-            <li><a href={CHANGELOG_URL}>Changelog</a></li>
-            <li><a href={ISSUES_URL}>Report a problem</a></li>
-          </ul>
-          <ul>
-            <li><a href={REPO_URL}>GitHub</a></li>
-            <li><a href={SECURITY_URL}>Security</a></li>
-            <li><a href={LICENCE_URL}>Licence</a></li>
-            <li><a href={BRAND_URL}>Brand</a></li>
-          </ul>
+          <a href={RELEASES_URL}>Releases</a>
+          <a href={CHANGELOG_URL}>Changelog</a>
+          <a href={ISSUES_URL}>Report a problem</a>
+          <a href={SECURITY_URL}>Security</a>
+          <a href={LICENCE_URL}>Licence</a>
+          <a href={`mailto:${CONTACT_EMAIL}`}>Email</a>
         </nav>
       </div>
     </footer>

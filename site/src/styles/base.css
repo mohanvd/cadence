@@ -1,84 +1,236 @@
-@import './fonts.css';
-@import './brand-tokens.css';
+/* The colours and sizes are copied from brand/tokens/tokens.css. The site is
+   deployed from this folder alone and cannot read that file. */
+
+@font-face {
+  font-family: 'Alexandria';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./fonts/alexandria-latin.woff2) format('woff2');
+}
 
 :root {
-  --section: clamp(64px, 8vw, 96px);
-  --gutter: clamp(16px, 4vw, 48px);
+  --bg: #0E0F11;
+  --surface: #1A1B1F;
+  --line: #26282D;
+  --line-strong: #34363C;
+  --text: #ECEDEF;
+  --text-muted: #A0A3AA;
+  --accent: #F0EFEA;
+  --accent-hover: #FFFFFF;
+  --accent-pressed: #D9D8D2;
+  --accent-ink: #0E0F11;
+  --radius: 6px;
+  --section: clamp(56px, 7vw, 88px);
+
   color-scheme: dark;
-  background: var(--cd-bg);
-  color: var(--cd-text);
-  font: 16px/1.55 var(--cd-font-text);
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 }
 
 *, *::before, *::after {
   box-sizing: border-box;
-  padding: 0;
   margin: 0;
+  padding: 0;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.wrap {
+  width: min(1120px, 92vw);
+  margin-inline: auto;
 }
 
-a:hover {
-  color: var(--cd-accent-hover);
-}
-
-:focus-visible {
-  outline: 2px solid var(--cd-accent-ring);
-  outline-offset: 4px;
-  border-radius: var(--cd-radius-xs);
-}
-
-.visually-hidden, .skip:not(:focus) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.skip:focus {
-  position: absolute;
-  z-index: 1;
-  inset: 12px auto auto 12px;
-  padding: 8px 12px;
-  background: var(--cd-bone);
-  color: var(--cd-accent-ink);
-}
+/* Text */
 
 h1, h2 {
-  font-family: var(--cd-font-display);
+  font-family: 'Alexandria', 'Segoe UI', sans-serif;
   font-weight: 600;
-  line-height: var(--cd-leading-heading);
-  letter-spacing: var(--cd-tracking-display);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
-h2 {
-  font-size: clamp(28px, 2.4vw, 36px);
+h1 { font-size: clamp(32px, 5vw, 52px); }
+h2 { font-size: 26px; }
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+a:hover { color: var(--accent-hover); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 
 kbd {
   display: inline-grid;
   place-content: center;
-  vertical-align: middle;
   min-width: 28px;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--cd-line-strong);
-  border-bottom-width: 2px;
-  border-radius: var(--cd-radius-sm);
-  color: var(--cd-text);
-  background: var(--cd-surface-2);
-  font: 600 var(--cd-text-sm)/1 var(--cd-font-text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: 600 13px/1 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  a, label, summary {
-    transition: color var(--cd-duration-1) var(--cd-ease),
-                background-color var(--cd-duration-1) var(--cd-ease);
-  }
+.skip {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.skip:hover { color: var(--accent-ink); }
+.skip:not(:focus) { clip-path: inset(50%); }
+
+/* Header and footer */
+
+header, nav, footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+header {
+  justify-content: space-between;
+  min-height: 72px;
+}
+
+nav { gap: 4px 24px; }
+
+nav a {
+  padding-block: 10px;
+  color: var(--text-muted);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.logo img { display: block; }
+
+footer {
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+footer .wrap {
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-block: 32px;
+}
+
+/* Top of the page */
+
+.intro {
+  display: grid;
+  justify-items: center;
+  padding-block: 56px 48px;
+  text-align: center;
+}
+
+.intro p {
+  max-width: 54ch;
+  margin-top: 16px;
+  color: var(--text-muted);
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.intro .note { font-size: 14px; }
+
+.button {
+  margin-top: 28px;
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.button:active { background: var(--accent-pressed); }
+
+/* Sections */
+
+.screenshot { display: block; }
+
+.screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.feature, .split {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px 48px;
+}
+
+.feature {
+  align-items: center;
+  margin-top: var(--section);
+}
+
+.feature p, .split p { color: var(--text-muted); }
+h2 + p, p + p, ol + p { margin-top: 12px; }
+
+.split {
+  margin-top: var(--section);
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+
+.split:last-child { margin-bottom: var(--section); }
+
+ol { padding-left: 20px; }
+li { padding-left: 4px; }
+li + li { margin-top: 12px; }
+#install div, #faq dl { max-width: 65ch; }
+
+#faq div + div { margin-top: 24px; }
+#faq dt { font-weight: 600; }
+#faq dd { margin-top: 4px; color: var(--text-muted); }
+
+.keys {
+  columns: 2;
+  column-gap: 48px;
+}
+
+.keys div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  break-inside: avoid;
+}
+
+.keys dd {
+  display: flex;
+  gap: 4px;
+}
+
+@media (max-width: 880px) {
+  .feature, .split { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  header { padding-block: 12px; }
+  nav { column-gap: 20px; }
+  .intro { padding-block: 40px 36px; }
+  .intro p { font-size: 17px; }
+  .keys { columns: 1; }
 }
