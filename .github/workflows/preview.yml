@@ -1,21 +1,22 @@
-name: Window preview
-on: { push: { branches: [installer/window-preview] } }
-permissions: { contents: read }
+name: preview
+on:
+  push:
+    branches: [installer/window-preview]
+permissions:
+  contents: read
 jobs:
-  shoot:
+  card:
     runs-on: windows-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - shell: pwsh
-        run: |
-          $m = "C:\Program Files (x86)\NSIS\makensis.exe"
-          if (-not (Test-Path $m)) { choco install nsis -y --no-progress | Out-Null }
-          & $m /VERSION
-          foreach ($v in @('ok',''), @('fail','/DFAIL'), @('dpi150','/DWINDOW_TEST_DPI=144'), @('dpi200','/DWINDOW_TEST_DPI=192')) {
-            $a = @('/V2', "/DOUT=$PWD\$($v[0]).exe", "/DROOT=$PWD"); if ($v[1]) { $a += $v[1] }
-            & $m @a preview\preview.nsi; if ($LASTEXITCODE) { throw 'makensis' }
-          }
-          ./preview/shoot.ps1 ok fail dpi150 dpi200
+      - name: What Windows is told
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\media-card.ps1
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: shots, path: shots }
+        with:
+          name: card
+          path: shots/
