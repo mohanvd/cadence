@@ -101,19 +101,10 @@ export function useZoomPan() {
     if (zoom === 1) setPan({ x: 0, y: 0 });
   }, [zoom]);
 
-  const videoStyle = zoom > 1
-    ? {
-        transform: `scale(${zoom}) translate(${pan.x}%, ${pan.y}%)`,
-        transformOrigin: 'center center',
-        cursor: isPanning.current ? 'grabbing' : 'grab',
-      }
-    : undefined;
-
   return {
     zoom,
     pan,
     isZoomed,
-    videoStyle,
     zoomIn,
     zoomOut,
     resetZoom,

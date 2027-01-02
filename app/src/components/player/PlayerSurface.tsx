@@ -31,7 +31,7 @@ import { titleOf } from '@/lib/videos';
 import { enterCourse } from '@/store/speedStore';
 import { useSettings } from '@/store/settingsStore';
 import { settingsOpen, useViewStore } from '@/store/viewStore';
-import { setWindowFullscreen, toPlayableUrl } from '@/desktop';
+import { setWindowFullscreen } from '@/desktop';
 import { MusicStage } from './MusicStage';
 import { Toaster, useToaster } from '@/components/ui/toaster';
 import { PortalContainerProvider } from '@/components/ui/portal-container';
@@ -50,11 +50,11 @@ import {
   useIsPaused,
   usePlayerActions,
   usePlayerError,
-  useVideoEl,
+  useEngine,
 } from '@/store/playerStore';
 import { notify } from '@/store/noticeStore';
 import { isMusic, useQueueControls, useSession } from '@/store/sessionStore';
-import { fileKey, nameOf } from '@/lib/identity';
+import { fileKey } from '@/lib/identity';
 import { FilmControls, FilmHead } from './FilmControls';
 import { LectureControls, LectureHead } from './LectureControls';
 import { LecturePanel } from './LecturePanel';
@@ -214,36 +214,29 @@ export function PlayerSurface({
   // never in music mode, where holding the screen awake for audio is the exact
   // waste the mode exists to avoid.
   useWakeLock(!paused && !musicMode.enabled);
-  // Subscribed to by identity, not just read through the ref: a file switch
-  // builds a brand-new element, and anything styled here has to be re-applied
-  // to it or the adjustment silently stops applying.
-  const videoEl = useVideoEl();
-
   /**
-   * Apply colour adjustments and zoom to the engine's element.
-   *
-   * These are presentation-only CSS transforms, so they belong on whatever
-   * element the backend produced rather than inside the engine itself, which
-   * keeps the engine free of anything the compositor can do for us.
+   * How the picture is to look. The engine does it, whichever it is, and a new
+   * one is told all of it again.
    */
+  const engine = useEngine();
+  const { brightness, contrast, saturation, hue } = features.filters.filters;
+  const { zoom, pan } = features.zoomPan;
   React.useEffect(() => {
-    if (!videoEl) return;
-    const filter = features.filters.filterStyle?.filter ?? '';
-    const zoom = features.zoomPan.videoStyle ?? {};
-    videoEl.style.filter = filter;
-    videoEl.style.transform = zoom.transform ?? '';
-    videoEl.style.transformOrigin = 'center center';
-    videoEl.style.cursor = features.zoomPan.isZoomed ? 'grab' : '';
-    // Overrides the `object-contain` the element is built with. Set as an
-    // inline style so it survives the class list, and re-applied here because a
-    // backend swap hands back an element that has never seen this setting.
-    videoEl.style.objectFit = fit.mode;
+    engine?.setLook({
+      fit: fit.mode,
+      zoom,
+      x: pan.x,
+      y: pan.y,
+      brightness,
+      contrast,
+      saturation,
+      hue,
+      glow: ambient && !musicMode.enabled,
+      hidden: musicMode.enabled,
+    });
   }, [
-    videoEl,
-    fit.mode,
-    features.filters.filterStyle,
-    features.zoomPan.videoStyle,
-    features.zoomPan.isZoomed,
+    engine, fit.mode, zoom, pan.x, pan.y, brightness, contrast, saturation, hue, ambient,
+    musicMode.enabled,
   ]);
 
   /** Subtitles dropped on the window belong to this film. */
@@ -252,13 +245,8 @@ export function PlayerSurface({
   loadSubtitles.current = loadSubtitleFile;
   React.useEffect(() => {
     if (music) return undefined;
-    return takeSubtitles((dropped) => {
-      void fetch(toPlayableUrl(dropped))
-        .then((response) => response.blob())
-        .then((blob) => loadSubtitles.current(new File([blob], nameOf(dropped))))
-        .catch(() => show('That file could not be read'));
-    });
-  }, [music, show]);
+    return takeSubtitles((dropped) => void loadSubtitles.current(dropped));
+  }, [music]);
 
   // Load whenever the source changes; tear down on unmount.
   React.useEffect(() => {
@@ -609,8 +597,7 @@ export function PlayerSurface({
               lecture ? 'relative min-h-0 flex-1' : 'absolute inset-0',
             )}
           >
-        {/* The glow samples video frames, so once the picture is off it has
-            nothing to sample and nothing to justify its cost. */}
+        {/* The glow is the picture's own light, so it goes when the picture does. */}
         <AmbientGlow enabled={ambient && !musicMode.enabled} />
 
         {musicMode.enabled && (
@@ -630,6 +617,7 @@ export function PlayerSurface({
             ref={mountRef}
             className={cn(
               'absolute inset-0 flex items-center justify-center',
+              isZoomed && 'cursor-grab',
               // `invisible`, not `opacity-0`: a hidden element is not painted
               // at all, whereas a transparent one is still composited every
               // frame, which is the cost music mode exists to stop paying.
@@ -647,14 +635,14 @@ export function PlayerSurface({
         {/* Over the picture, under the chrome. Placed outside the mount so a
             backend swapping its own element out cannot take the text with it. */}
         <SubtitleOverlay
-          track={features.subtitles.textTrack}
+          cues={features.subtitles.cues}
           pictures={features.subtitles.pictures}
           script={features.subtitles.script}
           style={features.subtitles.style}
           visible={features.subtitles.enabled && !musicMode.enabled}
           lifted={!lecture && chromeVisible}
           aside={tracksOpen}
-          video={videoEl}
+          engine={engine}
           offset={features.subtitles.offset}
         />
 

@@ -51,7 +51,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "resources": ["ffmpeg/*"],
+    "resources": ["ffmpeg/*", "libmpv/*"],
     "createUpdaterArtifacts": true,
     "publisher": "Mohanad Tarek",
     "copyright": "Copyright © 2026 Mohanad Tarek",

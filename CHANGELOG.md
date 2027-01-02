@@ -8,8 +8,23 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **A new video engine.** Films on the computer are played by libmpv, so a 4K, HDR
+  or AV1 film is read as it is and never converted on the way. Ordinary films are
+  drawn by the built-in graphics chip, so the strong one stays asleep. 4K and HDR
+  go to the strong one while plugged in, and are drawn more simply on battery.
+  Music and links play as they did. Subtitles, sound tracks, the equalizer, volume
+  boost, zoom, colours, the glow and screenshots all work with it.
+- If the new engine cannot play a film, the one before it does, from the same
+  place, and `films.log` says why. Settings, under Video, can turn the new engine
+  off.
+- Subtitles in `.sup` files, the pictures copied from a disc, can be opened and are
+  found beside the film.
+
 ### Changed
 
+- The installer is 88 MB, up from 56.5 MB, because the new engine comes with it.
 - **The installer has a window of its own**, in Terso's black, with the name, a
   bar that moves and one line that says whether it is installing or updating.
   The header, the file names and the three buttons nobody could press are gone.

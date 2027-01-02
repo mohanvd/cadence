@@ -14,7 +14,7 @@ export const FILTER_PRESETS = [
 ];
 
 /**
- * Hook for video CSS filters: brightness, contrast, saturation, hue-rotate.
+ * The picture's colours: brightness, contrast, saturation and hue.
  *
  * The values live in the settings store, so the player and the Settings screen
  * are looking at one set of them: a slider moved in Settings changes the film
@@ -51,25 +51,10 @@ export function useVideoFilters() {
     );
   }, [filters]);
 
-  const filterStyle = useMemo(() => {
-    if (isDefault) return undefined;
-    return {
-      filter: [
-        filters.brightness !== 100 && `brightness(${filters.brightness}%)`,
-        filters.contrast !== 100 && `contrast(${filters.contrast}%)`,
-        filters.saturation !== 100 && `saturate(${filters.saturation}%)`,
-        filters.hue !== 0 && `hue-rotate(${filters.hue}deg)`,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    };
-  }, [filters, isDefault]);
-
   return {
     filters,
     activePreset,
     isDefault,
-    filterStyle,
     updateFilter,
     applyPreset,
     resetFilters,

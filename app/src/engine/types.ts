@@ -15,8 +15,11 @@
  * there is nothing left to refuse: a codec the browser cannot take is converted
  * to one it can, which is a slower way to play a file rather than a reason not
  * to.
+ *
+ * `mpv` is the one that films on disk are given to first. The other two play
+ * music and links, and any film it cannot.
  */
-export type BackendKind = 'native' | 'stream';
+export type BackendKind = 'native' | 'stream' | 'mpv';
 
 export type MediaSourceInput =
   /** A file the shell named, which is every file opened on the desktop. */
@@ -66,6 +69,8 @@ export interface MediaTrack {
   sampleRate?: number;
   width?: number;
   height?: number;
+  /** The curve its brightness is stored with, as FFmpeg names it: `smpte2084` is HDR. */
+  transfer?: string;
 }
 
 /** Result of inspecting a file before choosing a backend. */
@@ -111,6 +116,46 @@ export interface ProbeResult {
   unreadable?: boolean;
 }
 
+/** How the picture is shown. The sliders' own numbers, whichever engine draws it. */
+export interface PictureLook {
+  /** All of it, with bars, or enough of it to fill the window. */
+  fit: 'contain' | 'cover';
+  zoom: number;
+  /** How far a zoomed picture is dragged, in hundredths of its own size. */
+  x: number;
+  y: number;
+  /** Percent, where 100 changes nothing. */
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  /** Degrees. */
+  hue: number;
+  /** Fill the bars with the picture's own colours. */
+  glow: boolean;
+  /** Only the sound is wanted, and the picture need not be made at all. */
+  hidden: boolean;
+}
+
+/** Subtitles the engine is to draw: a stream in the film, or a file of their own. */
+export type DrawnSubtitle = { stream: string } | { path: string; encoding: string };
+
+/** How the ones it draws are shown. */
+export interface SubtitleView {
+  shown: boolean;
+  /** Seconds later than the file says. */
+  delay: number;
+  /** How much of the window's height they step up by, clear of the controls. */
+  lift: number;
+}
+
+/** What is left of the window on each side of the picture, in CSS pixels. */
+export interface Bars {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface EngineState {
   paused: boolean;
   /** Seconds. Authoritative clock, whichever backend is active. */
@@ -125,6 +170,8 @@ export interface EngineState {
   volume: number;
   muted: boolean;
   rate: number;
+  /** Where the engine fills the bars itself, or null where the page can. */
+  bars: Bars | null;
 }
 
 export interface EngineEvents {
@@ -181,17 +228,39 @@ export interface PlaybackEngine {
   setMuted(muted: boolean): void;
   setRate(rate: number): void;
 
-  /** Select an audio or subtitle track by `MediaTrack.id`. */
-  selectTrack(type: 'audio' | 'subtitle', id: string | null): void;
+  /** Select an audio track by `MediaTrack.id`. */
+  selectAudio(id: string): void;
+
+  /** The time in the file at this moment, for what has to be exactly in step. */
+  now(): number;
+
+  setLook(look: PictureLook): void;
+  /** Begin again at the end, without ending. */
+  setLoop(on: boolean): void;
+  /**
+   * One gain for each of `EQ_BANDS`, in decibels, or null for off.
+   * Resolves to whether this source can take it.
+   */
+  setEqualizer(bands: readonly number[] | null): Promise<boolean>;
+  /**
+   * Save the picture that is showing. Resolves to false when there is none, and
+   * rejects with what to tell the viewer when it could not be saved.
+   */
+  capture(): Promise<boolean>;
 
   /**
-   * The element to use for features that need a real video element
-   * (Picture-in-Picture, `captureStream`, screenshots). Null when the backend
-   * renders to a canvas and no such element exists.
+   * Whether the engine draws scripts and a disc's pictures with the film. Where
+   * it does not, the page lays them over it. Words are always the page's.
+   */
+  readonly drawsSubtitles: boolean;
+  showSubtitle(subtitle: DrawnSubtitle | null): void;
+  setSubtitleView(view: SubtitleView): void;
+
+  /**
+   * The element that is playing, for what the page lays over it and samples
+   * from it. Null where the picture is not in the page at all.
    */
   getVideoElement(): HTMLVideoElement | null;
-  /** Surface actually showing pixels: video element or canvas. */
-  getRenderSurface(): HTMLVideoElement | HTMLCanvasElement | null;
 
   on<K extends EngineEventName>(event: K, listener: EngineListener<K>): () => void;
   destroy(): void;

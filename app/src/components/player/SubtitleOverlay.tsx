@@ -1,5 +1,8 @@
 import * as React from 'react';
+import type { PlaybackEngine } from '@/engine/types';
+import { cuesAt, nextChange } from '@/lib/cues';
 import { cn } from '@/lib/utils';
+import { usePlayerStore } from '@/store/playerStore';
 import type JASSUB from 'jassub';
 // The renderer's own pieces, named rather than left to be found. A worker and
 // two builds of the same WebAssembly, one using SIMD instructions and one for
@@ -24,28 +27,27 @@ import type { PictureCue, PictureTrack, SubtitleScript, SubtitleStyle } from '@/
  * instead of a separate box behind every fragment the cue happens to be split
  * into, and a right-to-left line that is laid out as one.
  *
- * So the track is left `hidden`, which parses it and keeps `activeCues`
- * current without painting, and the cues are rendered here as ordinary
- * elements.
+ * So the browser only reads the file. When each line is due is worked out here,
+ * from the engine's own clock, and the lines are ordinary elements.
  *
  * Two kinds of track go elsewhere. A Blu-ray's subtitles are not words but
- * pictures, drawn by `PictureLayer`; a script carries its own drawing and is
- * given to libass in `ScriptLayer`. Only one track shows at a time, and it is
- * made of one of the three things.
+ * pictures, and a script carries its own drawing. An engine that draws those with
+ * the film is only told how; for one that does not, `PictureLayer` and
+ * `ScriptLayer` lay them over it. One track shows at a time.
  */
 export function SubtitleOverlay({
-  track,
+  cues,
   pictures,
   script,
   style,
   visible,
   lifted,
   aside,
-  video,
+  engine,
   offset,
 }: {
-  /** The parsed track, held `hidden` so it maintains cues without drawing. */
-  track: TextTrack | null;
+  /** The showing track's lines, when it is words. */
+  cues: VTTCue[] | null;
   /** The showing track, when it is pictures rather than words. */
   pictures: PictureTrack | null;
   /** The showing track, when it is a script that draws itself. */
@@ -56,42 +58,31 @@ export function SubtitleOverlay({
   lifted: boolean;
   /** True while the subtitle panel is open at the right, which the text moves clear of. */
   aside: boolean;
-  /** The element being played, for a clock the pictures can be timed against. */
-  video: HTMLVideoElement | null;
+  engine: PlaybackEngine | null;
   /** Seconds the viewer has nudged the cues by. */
   offset: number;
 }) {
-  const [cues, setCues] = React.useState<VTTCue[]>([]);
+  const lines = useDue(visible ? cues : null, engine, offset);
 
   React.useEffect(() => {
-    if (!track) {
-      setCues([]);
-      return;
-    }
-
-    const read = () => {
-      const active = track.activeCues;
-      setCues(active ? (Array.from(active) as VTTCue[]) : []);
-    };
-
-    read();
-    track.addEventListener('cuechange', read);
-    return () => {
-      track.removeEventListener('cuechange', read);
-    };
-  }, [track]);
+    engine?.setSubtitleView({
+      shown: visible,
+      delay: offset,
+      lift: lifted ? controlShare() : 0,
+    });
+  }, [engine, visible, offset, lifted]);
 
   if (!visible) return null;
 
   if (script) {
-    return <ScriptLayer script={script} video={video} offset={offset} />;
+    return <ScriptLayer script={script} video={engine?.getVideoElement() ?? null} offset={offset} />;
   }
 
   if (pictures) {
-    return <PictureLayer track={pictures} video={video} lifted={lifted} offset={offset} />;
+    return <PictureLayer track={pictures} engine={engine} lifted={lifted} offset={offset} />;
   }
 
-  if (cues.length === 0) return null;
+  if (lines.length === 0) return null;
 
   return (
     <div
@@ -107,11 +98,62 @@ export function SubtitleOverlay({
         aside && 'right-[392px] left-6 px-0',
       )}
     >
-      {cues.map((cue, index) => (
+      {lines.map((cue, index) => (
         <Line key={cue.id || `${cue.startTime}-${index}`} cue={cue} style={style} />
       ))}
     </div>
   );
+}
+
+/** How much of the window the controls take, for what steps clear of them. */
+function controlShare(): number {
+  const height = getComputedStyle(document.documentElement).getPropertyValue('--control-height');
+  return (parseFloat(height) || 0) / window.innerHeight;
+}
+
+/**
+ * The lines due now.
+ *
+ * Looked at when the next one is due rather than when the store next says what
+ * time it is, which is a few times a second and would put a line up late. The
+ * store is still listened to, because a seek, a pause or a change of speed moves
+ * what is due.
+ */
+function useDue(cues: VTTCue[] | null, engine: PlaybackEngine | null, offset: number): VTTCue[] {
+  const [due, setDue] = React.useState<VTTCue[]>([]);
+
+  React.useEffect(() => {
+    if (!cues || !engine) {
+      setDue([]);
+      return undefined;
+    }
+
+    let timer = 0;
+    const look = () => {
+      window.clearTimeout(timer);
+      const at = engine.now() - offset;
+      const next = cuesAt(cues, at);
+      setDue((now) =>
+        now.length === next.length && now.every((cue, index) => cue === next[index]) ? now : next,
+      );
+
+      const { paused, rate } = usePlayerStore.getState();
+      const change = nextChange(cues, at);
+      // Not at once: a timer may come a hair early, and a stalled film stays there.
+      if (!paused && change !== null) {
+        timer = window.setTimeout(look, Math.max(4, ((change - at) / rate) * 1000));
+      }
+    };
+
+    look();
+    const stop = usePlayerStore.subscribe(look);
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, [cues, engine, offset]);
+
+  return due;
 }
 
 /**
@@ -225,21 +267,21 @@ function ScriptLayer({
  */
 function PictureLayer({
   track,
-  video,
+  engine,
   lifted,
   offset,
 }: {
   track: PictureTrack;
-  video: HTMLVideoElement | null;
+  engine: PlaybackEngine | null;
   lifted: boolean;
   offset: number;
 }) {
   const [showing, setShowing] = React.useState<PictureCue | null>(null);
 
   React.useEffect(() => {
-    if (!video) return undefined;
+    if (!engine) return undefined;
 
-    /* Read from the element on every frame rather than from the store. The
+    /* Read from the engine on every frame rather than from the store. The
        store publishes the clock a few times a second, which is fine for a
        readout and is not fine here: a subtitle that arrives a quarter second
        after the line is spoken is a subtitle that is late, and a quarter
@@ -249,7 +291,7 @@ function PictureLayer({
 
     const tick = () => {
       frame = requestAnimationFrame(tick);
-      const at = video.currentTime - offset;
+      const at = engine.now() - offset;
       const found = cueAt(track.cues, at);
       if (found !== shown) {
         shown = found;
@@ -259,7 +301,7 @@ function PictureLayer({
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [track, video, offset]);
+  }, [track, engine, offset]);
 
   /* The picture for a cue is fetched when the cue arrives, which would show it
      a moment late the first time through. Asking for the next few in advance

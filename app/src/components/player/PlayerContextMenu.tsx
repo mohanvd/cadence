@@ -153,7 +153,7 @@ export function PlayerContextMenu({
           <ContextMenuSubTrigger>Media info</ContextMenuSubTrigger>
           <ContextMenuSubContent className="min-w-56">
             <InfoRow label="Playback">
-              {backend === 'native' ? 'Direct' : 'Through FFmpeg'}
+              {backend === 'stream' ? 'Through FFmpeg' : 'Direct'}
             </InfoRow>
             {probe?.container && <InfoRow label="Container">{probe.container}</InfoRow>}
             {video && (

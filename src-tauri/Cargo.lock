@@ -338,6 +338,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "libloading",
  "lofty",
  "percent-encoding",
  "png",

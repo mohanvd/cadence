@@ -176,6 +176,7 @@ installs; without it the Rust linker has no `kernel32.lib` to link against.
 ```bash
 npm install
 npm run fetch:ffmpeg  # once, before the first desktop build
+npm run fetch:libmpv  # and this
 npm run app:dev       # run the player
 npm run app:build     # produce an installer
 npm run site:dev      # run the website
@@ -186,7 +187,7 @@ loop for work that does not touch the desktop shell. Playback there is limited
 to what the browser opens by itself, because the pipeline below lives in the
 shell.
 
-Six things are worth knowing, because none of them has anywhere to say so:
+Seven things are worth knowing, because none of them has anywhere to say so:
 
 - Terso plays what it plays because FFmpeg is bundled with it. The binaries
   are not in the repository: they are 138MB of somebody else's build output and
@@ -195,7 +196,14 @@ Six things are worth knowing, because none of them has anywhere to say so:
   that directory as a resource, and a build without it produces an installer
   that runs and cannot open a Matroska file.
 
-- Subtitle scripts, ASS and SSA, are drawn by libass, compiled to
+- Films on the computer are played by libmpv, in a window under the page, which is
+  see-through while one shows. `npm run fetch:libmpv` downloads one LGPL build of
+  it, by name and SHA-256, into `src-tauri/libmpv/`. Music, links and anything
+  libmpv cannot open play through the page's own `<video>`, as does everything
+  when the DLL is missing. The page sends the shell typed orders and never a name
+  or an option of libmpv's.
+
+- In that `<video>`, subtitle scripts, ASS and SSA, are drawn by libass, compiled to
   WebAssembly and shipped as `jassub`. It is the library mpv and VLC draw them
   with, and it is here for the same reason FFmpeg is: the format has no
   specification worth the name, so a second implementation would only be a

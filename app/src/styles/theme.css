@@ -225,10 +225,17 @@
   }
 }
 
-/* The four layers behind a film: see `--picture-ground`. */
+/* The film is being drawn underneath the page. */
+:root[data-picture='under'] {
+  --picture-ground: transparent;
+}
+
+/* The layers behind a film: see `--picture-ground`. The last is the one the
+   browser puts behind an element in full screen, which is black. */
 html:has(.player-overlay:not([hidden])),
 html:has(.player-overlay:not([hidden])) :is(body, #root),
 .app:has(.player-overlay:not([hidden])),
-.player-overlay {
+.player-overlay,
+.player-overlay::backdrop {
   background: var(--picture-ground);
 }

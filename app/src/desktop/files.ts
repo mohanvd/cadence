@@ -1,5 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { AUDIO, VIDEO } from '@/lib/media';
+import { AUDIO, SUBTITLES, VIDEO } from '@/lib/media';
 import { ask, call, isDesktop } from './core';
 
 const single = (picked: string | string[] | null): string | null =>
@@ -17,6 +17,11 @@ export const pickMediaFile = async (): Promise<string | null> =>
           ],
         }),
       )
+    : null;
+
+export const pickSubtitleFile = async (): Promise<string | null> =>
+  isDesktop()
+    ? single(await open({ filters: [{ name: 'Subtitles', extensions: [...SUBTITLES] }] }))
     : null;
 
 export const pickFolder = async (): Promise<string | null> =>

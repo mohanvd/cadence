@@ -18,6 +18,8 @@ on:
       - 'src-tauri/installer/**'
       - 'src-tauri/tauri.conf.json'
       - 'src-tauri/icons/**'
+      - 'src-tauri/notices/**'
+      - 'scripts/fetch-*.mjs'
       - 'scripts/test-installer.ps1'
       - '.github/workflows/installer.yml'
   workflow_dispatch:
@@ -57,6 +59,17 @@ jobs:
       - name: Fetch FFmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: npm run fetch:ffmpeg
+
+      - name: Cache libmpv
+        id: libmpv
+        uses: actions/cache@v6
+        with:
+          path: src-tauri/libmpv
+          key: libmpv-${{ runner.os }}-${{ hashFiles('scripts/fetch-libmpv.mjs', 'src-tauri/notices/libmpv/**') }}
+
+      - name: Fetch libmpv
+        if: steps.libmpv.outputs.cache-hit != 'true'
+        run: npm run fetch:libmpv
 
       - name: Build the installer
         shell: bash

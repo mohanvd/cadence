@@ -1,35 +1,19 @@
 import * as React from 'react';
-import { useVideoEl, usePlayerStore } from '@/store/playerStore';
+import { useEngine, usePlayerStore } from '@/store/playerStore';
 import { subtitlesBeside } from '@/desktop';
 import { describeBeside, type SubtitleBeside } from '@/lib/beside';
 import { describeTrack } from '@/lib/format';
+import { nameOf } from '@/lib/identity';
 import { isSoundOnly } from '@/lib/media';
+import { reasonOf } from '@/store/noticeStore';
 import type { MediaTrack } from '@/engine/types';
 
-// The feature hooks predate the engine and are written against a React ref.
-// They are sound, well-tested behaviour; rewriting them wholesale would risk
-// regressions for no user-visible gain, so they are reused as-is and fed a ref
-// that tracks whichever element the active backend created.
 import { useBookmarks } from '@/hooks/useBookmarks';
 import { useEqualizer, EQ_PRESETS } from '@/hooks/useEqualizer';
 import { useSleepTimer } from '@/hooks/useSleepTimer';
 import { useSubtitles } from '@/hooks/useSubtitles';
 import { useVideoFilters, FILTER_PRESETS } from '@/hooks/useVideoFilters';
 import { useZoomPan } from '@/hooks/useZoomPan';
-
-/**
- * A stable ref object that always points at the engine's current video element.
- *
- * The engine replaces the element whenever the backend changes, so a plain
- * `useRef` captured once would go stale. Keeping identity stable matters
- * because several hooks list the ref in dependency arrays.
- */
-export function useVideoRef(): React.RefObject<HTMLVideoElement | null> {
-  const videoEl = useVideoEl();
-  const ref = React.useRef<HTMLVideoElement | null>(null);
-  ref.current = videoEl;
-  return ref;
-}
 
 export interface PlayerFeatureOptions {
   /** From `fileKey`, for what is kept about this file. */
@@ -46,18 +30,12 @@ export interface PlayerFeatureOptions {
  * behaviour that used to live inline in the old `Player` component.
  */
 export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatureOptions) {
-  const videoRef = useVideoRef();
-  // The element itself, for effects that must re-run when a backend swap or a
-  // file switch replaces it. The ref alone is stable by design and so would
-  // never re-trigger them.
-  const videoEl = useVideoEl();
+  // A new one for every file, and for a file that another engine takes over.
+  const engine = useEngine();
 
   const bookmarks = useBookmarks(fileKey, name, path);
-  // The element is passed as well as the ref: the subtitle track is a real DOM
-  // child of it, so it has to be re-attached whenever a backend swap or a file
-  // switch builds a new one.
-  const subtitles = useSubtitles(videoRef, videoEl);
-  const equalizer = useEqualizer(videoRef);
+  const subtitles = useSubtitles(engine);
+  const equalizer = useEqualizer(engine);
   const filters = useVideoFilters();
   const zoomPan = useZoomPan();
 
@@ -71,8 +49,8 @@ export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatur
   const [loop, setLoop] = React.useState(false);
 
   React.useEffect(() => {
-    if (videoEl) videoEl.loop = loop;
-  }, [loop, videoEl]);
+    engine?.setLoop(loop);
+  }, [loop, engine]);
 
   /** Clear file-scoped state when the source changes. */
   React.useEffect(() => {
@@ -98,33 +76,33 @@ export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatur
 
   const selectSubtitleBeside = React.useCallback(
     async (file: SubtitleBeside) => {
-      const { ok, error } = await subtitles.loadBeside(file.path, file.name);
+      const { ok, error } = await subtitles.loadFile(file.path, file.name);
       if (!ok && error) onToast(error);
     },
     [subtitles, onToast],
   );
 
   const addBookmarkAtPlayhead = React.useCallback(async () => {
-    const time = videoRef.current?.currentTime;
-    if (time === undefined) return;
-    await bookmarks.add(time);
+    if (!engine) return;
+    await bookmarks.add(engine.now());
     onToast('Bookmark added');
-  }, [bookmarks, onToast, videoRef]);
+  }, [bookmarks, onToast, engine]);
 
   const takeScreenshot = React.useCallback(async () => {
-    const video = videoRef.current;
-    if (!video?.videoWidth) return;
-    const { captureScreenshot } = await import('@/utils/screenshot');
-    const saved = captureScreenshot(video);
-    onToast(saved ? 'Screenshot saved' : 'A video played from a link cannot be captured');
-  }, [onToast, videoRef]);
+    try {
+      if (await engine?.capture()) onToast('Screenshot saved');
+    } catch (err) {
+      onToast(reasonOf(err));
+    }
+  }, [onToast, engine]);
 
-  /** Load a dragged-in subtitle file. */
+  /** Show a subtitle file the viewer chose, or dropped on the film. */
   const loadSubtitleFile = React.useCallback(
-    async (file: File) => {
-      const ok = await subtitles.loadFile(file);
-      onToast(ok ? `Subtitles loaded, ${file.name}` : 'Subtitles come as .srt, .vtt, .ass or .ssa');
-      return ok;
+    async (path: string) => {
+      const name = nameOf(path);
+      const { ok, error } = await subtitles.loadFile(path, name, 'file');
+      if (ok) onToast(`Subtitles loaded, ${name}`);
+      else if (error) onToast(error);
     },
     [subtitles, onToast],
   );
@@ -144,23 +122,17 @@ export function usePlayerFeatures({ fileKey, name, path, onToast }: PlayerFeatur
         return;
       }
       const name = describeTrack(track);
-      /* Three kinds come out of a file by three routes: words are converted
-         to WebVTT and parsed, a script goes to libass as it stands, and
-         pictures are decoded into images this player positions itself. Which
-         one this is was settled by the probe. */
-      const load = track.pictures
-        ? subtitles.loadPictures
-        : track.script
-          ? subtitles.loadScript
-          : subtitles.loadEmbedded;
-      const { ok, error } = await load(source.path, Number(track.id), name);
+      const index = Number(track.id);
+      const { ok, error } =
+        track.pictures || track.script
+          ? await subtitles.loadDrawn(source.path, index, name, track.script ? 'script' : 'pictures')
+          : await subtitles.loadEmbedded(source.path, index, name);
       if (!ok && error) onToast(error);
     },
     [subtitles, onToast],
   );
 
   return {
-    videoRef,
     bookmarks,
     subtitles,
     // The preset lists are module constants in the original hooks; attaching

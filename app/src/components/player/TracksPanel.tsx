@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/icons';
 import type { MediaTrack } from '@/engine/types';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
 import type { SubtitleStyle } from '@/hooks';
+import { pickSubtitleFile } from '@/desktop';
 import { SUBTITLE_OPTIONS } from '@/hooks/useSubtitles';
 import { soundFacts } from '@/lib/facts';
 import { describeTrack } from '@/lib/format';
@@ -149,7 +150,6 @@ function Tracks({ features, onLook }: { features: PlayerFeatures; onLook: () => 
   const { subtitles, loadSubtitleFile, selectSubtitleTrack, subtitlesBeside, selectSubtitleBeside } = features;
   const { tracks, selectedAudioId } = useTrackState();
   const { selectAudioTrack } = usePlayerActions();
-  const input = React.useRef<HTMLInputElement>(null);
   const showing = subtitles.enabled && subtitles.hasSubtitles;
   const sounds = tracks.filter((track) => track.type === 'audio');
 
@@ -208,23 +208,19 @@ function Tracks({ features, onLook }: { features: PlayerFeatures; onLook: () => 
           {subtitles.label}
         </Row>
       )}
-      <Row onClick={() => input.current?.click()}>Load a file</Row>
-      <input
-        ref={input}
-        type="file"
-        accept=".srt,.vtt,.ass,.ssa"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void loadSubtitleFile(file);
-          // Or picking the same file twice would do nothing the second time.
-          event.target.value = '';
-        }}
-      />
+      <Row
+        onClick={() =>
+          void pickSubtitleFile().then((path) => {
+            if (path) void loadSubtitleFile(path);
+          })
+        }
+      >
+        Load a file
+      </Row>
       {showing && (
         <>
           {/* A disc's pictures and a script say themselves how they look. */}
-          {!subtitles.pictures && !subtitles.script && (
+          {!subtitles.drawnAlready && (
             <Row onClick={onLook} aside={<Icon name="submenu" size={14} />}>
               How they look
             </Row>

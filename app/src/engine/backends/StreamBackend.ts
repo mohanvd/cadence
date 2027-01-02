@@ -1,7 +1,8 @@
 import { streamUrl } from '@/desktop';
-import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
+import { CANNOT_PLAY } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
+import { ElementBackend } from '../ElementBackend';
 import { mseCodecString } from '../capabilities';
 import { fallbackFor } from '../probe';
 import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../types';
@@ -55,10 +56,9 @@ const RETRY_RESET_SECONDS = 60;
 
 class AppendRejected extends Error {}
 
-export class StreamBackend extends BaseBackend {
+export class StreamBackend extends ElementBackend {
   readonly kind: BackendKind = 'stream';
 
-  private video: HTMLVideoElement | null = null;
   private mediaSource: MediaSource | null = null;
   private sourceBuffer: SourceBuffer | null = null;
   private objectUrl: string | null = null;
@@ -142,6 +142,11 @@ export class StreamBackend extends BaseBackend {
     this.audioStreamIndex = audio ? Number(audio.id) : null;
 
     await this.openAt(this.clamp(startAt));
+  }
+
+  /** Mid-rebuild the element's clock is at nothing, and the film is not. */
+  override now(): number {
+    return this.rebuilding ? this._state.currentTime : super.now();
   }
 
   /** Whether the track being played is copied, which depends on the track. */
@@ -817,23 +822,13 @@ export class StreamBackend extends BaseBackend {
    * the browser choose, which means carrying five languages of audio across the
    * socket in order to play one.
    */
-  selectTrack(type: 'audio' | 'subtitle', id: string | null): void {
-    if (type !== 'audio' || id === null) return;
-
+  selectAudio(id: string): void {
     const index = Number(id);
     if (!Number.isFinite(index) || index === this.audioStreamIndex) return;
 
     this.audioStreamIndex = index;
     // The state's clock, not the element's: mid-rebuild the element's is zero.
     void this.openAt(this._state.currentTime);
-  }
-
-  getVideoElement(): HTMLVideoElement | null {
-    return this.video;
-  }
-
-  getRenderSurface(): HTMLVideoElement | HTMLCanvasElement | null {
-    return this.video;
   }
 
   protected onDestroy(): void {

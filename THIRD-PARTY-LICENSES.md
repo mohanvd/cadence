@@ -6,9 +6,8 @@ Terso's licence, theirs prevail for their own code.
 
 ## FFmpeg
 
-Terso decodes with FFmpeg. It is the only bundled component whose licence
-places obligations on how Terso is built and shipped, so it is written out in
-full here.
+Terso reads files with FFmpeg. Its licence places obligations on how Terso is
+built and shipped, so it is written out in full here.
 
 | | |
 |---|---|
@@ -57,10 +56,33 @@ protecting. Two ways out, both fine:
 
 This is a decision to make before writing the mobile player, not after.
 
+## libmpv
+
+Films are played by libmpv, the library of the mpv player.
+
+| | |
+|---|---|
+| Licence | **LGPL-3.0-or-later** |
+| Build | `mpv-dev-lgpl-x86_64-20270101-git-d24e7fb002` from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) |
+| Version | `v0.42.0-325-gd24e7fb002`, with FFmpeg `N-131250-g70efb289e` inside |
+| Source | [mpv](https://github.com/mpv-player/mpv/tree/d24e7fb002), [FFmpeg](https://github.com/FFmpeg/FFmpeg/tree/70efb289e), and the [build recipes](https://github.com/shinchiro/mpv-winbuild-cmake) for the rest |
+| Shipped as | `libmpv-2.dll` in `resources/libmpv/` |
+
+mpv is built with `-Dgpl=false` and its FFmpeg without `--enable-gpl`, which leaves
+out x264, x265, Rubber Band and the DVD libraries. Nothing GPL is present, and
+nothing may be added.
+
+What the LGPL asks is met as it is for FFmpeg. It is a separate DLL, opened at run
+time, and a user can put their own in its place. It is shipped byte for byte, which
+`scripts/fetch-libmpv.mjs` checks by SHA-256. The notice, which also lists the
+libraries linked into it, and the licence texts are in
+[`src-tauri/notices/libmpv/`](src-tauri/notices/libmpv/libmpv-NOTICE.txt) and are
+installed beside the DLL.
+
 ## JASSUB
 
-The other LGPL component, and the other one to be careful with. ASS and SSA
-subtitles are drawn by libass compiled to WebAssembly and shipped as
+The other LGPL component. When libmpv is not the one playing, ASS and SSA subtitles
+are drawn by libass compiled to WebAssembly and shipped as
 [`jassub`](https://github.com/ThaUnknown/jassub), pinned to `2.5.14`.
 
 Its SPDX declaration is
@@ -84,7 +106,7 @@ small asset, would turn a loaded library into a linked one.
 |-----------|---------|-------|
 | [Tauri](https://tauri.app) | MIT / Apache-2.0 | The desktop shell. |
 | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Microsoft proprietary | Ships with Windows; Terso does not redistribute it. |
-| [libass](https://github.com/libass/libass) | ISC | Inside FFmpeg, and inside JASSUB. |
+| [libass](https://github.com/libass/libass) | ISC | Inside FFmpeg, libmpv and JASSUB. |
 | [dav1d](https://code.videolan.org/videolan/dav1d), [libvpx](https://www.webmproject.org/code/), [libopus](https://opus-codec.org) | BSD-style | Inside FFmpeg. |
 | [Material Symbols](https://github.com/google/material-design-icons) | Apache-2.0 | The rarer icons in the player, and every icon on the site: the Rounded style, copied as SVG paths into `brand/icons/glyphs.mjs`. |
 | [Alexandria](https://fonts.google.com/specimen/Alexandria), [Inter](https://rsms.me/inter/) | OFL-1.1 | The faces titles are set in, and the stand-in for Segoe UI. |

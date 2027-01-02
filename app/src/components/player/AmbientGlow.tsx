@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useIsPaused, useVideoEl } from '@/store/playerStore';
+import { useIsPaused, usePlayerStore, useVideoEl } from '@/store/playerStore';
 
 /**
  * Bias-lighting glow sampled from the video.
@@ -16,6 +16,7 @@ import { useIsPaused, useVideoEl } from '@/store/playerStore';
 export function AmbientGlow({ enabled }: { enabled: boolean }) {
   const videoEl = useVideoEl();
   const paused = useIsPaused();
+  const bars = usePlayerStore((s) => s.bars);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
 
   React.useEffect(() => {
@@ -83,6 +84,21 @@ export function AmbientGlow({ enabled }: { enabled: boolean }) {
   }, [enabled, videoEl, paused]);
 
   if (!enabled) return null;
+
+  /* An engine that draws under the page fills the bars itself, at full strength.
+     A glow is less than that, so what is left of the page over them is a veil that
+     lets through as much as the canvas below is drawn with. */
+  if (bars) {
+    const { left, top, right, bottom } = bars;
+    return (
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-0 *:absolute *:bg-black/55">
+        <div style={{ left: 0, top: 0, bottom: 0, width: left }} />
+        <div style={{ right: 0, top: 0, bottom: 0, width: right }} />
+        <div style={{ left, right, top: 0, height: top }} />
+        <div style={{ left, right, bottom: 0, height: bottom }} />
+      </div>
+    );
+  }
 
   /*
    * Deliberately *not* a negative z-index. The shell behind this canvas paints

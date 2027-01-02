@@ -16,6 +16,7 @@
     "site:dev": "npm --prefix site run dev",
     "site:build": "npm --prefix site run build",
     "fetch:ffmpeg": "node scripts/fetch-ffmpeg.mjs",
+    "fetch:libmpv": "node scripts/fetch-libmpv.mjs",
     "brand": "node scripts/brand.mjs"
   },
   "devDependencies": {

@@ -1,17 +1,18 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { createEngine } from '@/engine/createEngine';
+import { createEngine, type EngineOptions } from '@/engine/createEngine';
 import { decodes, markUndecodable } from '@/engine/decoding';
 import { MAX_BOOST } from '@/engine/audioChain';
 import { fileIsThere } from '@/desktop';
-import type { ProbeOptions } from '@/engine/probe';
 import type {
   BackendKind,
+  Bars,
   MediaSourceInput,
   MediaTrack,
   PlaybackEngine,
   ProbeResult,
 } from '@/engine/types';
+import { settings } from '@/store/settingsStore';
 
 /**
  * Single source of truth for playback.
@@ -37,17 +38,18 @@ export interface PlayerSnapshot {
   /** Amplification past full volume. 1 is untouched. */
   boost: number;
   rate: number;
+  /** What the engine leaves round the picture, where it fills that itself. */
+  bars: Bars | null;
 }
 
 interface PlayerStore extends PlayerSnapshot {
-  /** Not reactive. Read through `getEngine()`, never rendered directly. */
+  /** Changes only when a file is opened. What it is doing is in the rest of this. */
   engine: PlaybackEngine | null;
   /**
    * The live `<video>` element, republished whenever a backend swaps.
    *
-   * Feature hooks (equalizer, subtitles, PiP, gestures) need the real element,
-   * not the engine abstraction. Exposing it here keeps them independent of
-   * which backend produced it, and null when a backend renders to canvas.
+   * For what the page lays over the element or samples from it. Null when the
+   * picture is not in the page, and then the engine does those things itself.
    */
   videoEl: HTMLVideoElement | null;
   source: MediaSourceInput | null;
@@ -65,7 +67,6 @@ interface PlayerStore extends PlayerSnapshot {
   backend: BackendKind | null;
   tracks: MediaTrack[];
   selectedAudioId: string | null;
-  selectedSubtitleId: string | null;
   error: string | null;
 
   openSource: (source: MediaSourceInput, container: HTMLElement) => Promise<void>;
@@ -81,7 +82,6 @@ interface PlayerStore extends PlayerSnapshot {
   toggleMute: () => void;
   setRate: (rate: number) => void;
   selectAudioTrack: (id: string) => void;
-  selectSubtitleTrack: (id: string | null) => void;
   clearError: () => void;
 }
 
@@ -97,6 +97,7 @@ const INITIAL: PlayerSnapshot = {
   muted: false,
   boost: 1,
   rate: 1,
+  bars: null,
 };
 
 /**
@@ -116,6 +117,7 @@ const PLAYBACK_INITIAL = {
   seeking: INITIAL.seeking,
   loading: INITIAL.loading,
   ended: INITIAL.ended,
+  bars: INITIAL.bars,
 } satisfies Partial<PlayerSnapshot>;
 
 /**
@@ -156,7 +158,7 @@ const MAX_RECOVERIES = 2;
 const MAX_RETRIES = 2;
 
 interface Attempt {
-  options: ProbeOptions;
+  options: EngineOptions;
   recoveries: number;
   retries: number;
   /** Where to pick the file up, for an attempt replacing one that failed. */
@@ -239,7 +241,6 @@ async function attempt(
     canProcessAudio: true,
     tracks: [],
     selectedAudioId: null,
-    selectedSubtitleId: null,
     error: null,
   });
 
@@ -273,6 +274,7 @@ async function attempt(
       seeking: state.seeking,
       loading: state.loading,
       ended: state.ended,
+      bars: state.bars,
       /* Volume is not mirrored back. The store is the only thing that sets it,
          and what the backend holds is the gain, which is the slider times the
          boost; writing that into the slider's own value would move it.
@@ -334,6 +336,30 @@ async function attempt(
     const at = get().currentTime;
     const playing = !get().paused || at === 0;
 
+    /* Libmpv never got as far as a picture: it is not there, would not start, or
+       cannot read this one. Or it did, and has stopped in the same film as often
+       as it is allowed to. The other engine has the film, from the same place and
+       with tries of its own. The shell has written down why. */
+    if (fatal && probe.backend === 'mpv' && (decode || retries >= MAX_RETRIES)) {
+      void stillOnDisk(source).then(async (there) => {
+        if (token !== loadToken) return;
+        if (there) {
+          void attempt(source, container, token, {
+            options: { ...options, classic: true },
+            recoveries,
+            retries: 0,
+            resumeAt: at,
+            // Refused before it played, so the state cannot say whether it was to.
+            autoplay: decode ? autoplay : playing,
+          });
+          return;
+        }
+        const reason = await whyItFailed(source, message);
+        if (token === loadToken) set({ error: reason, loading: false });
+      });
+      return;
+    }
+
     /* Something that had been playing went wrong: a dropped stream, a disk
        that slept, a bad patch of file. Nothing about the codec was learned, so
        nothing is: the same file is opened the same way, where it stopped. */
@@ -374,7 +400,7 @@ async function attempt(
         const next = there ? learn(source, probe, options.forceStream ?? false) : null;
         if (next) {
           void attempt(source, container, token, {
-            options: next,
+            options: { ...options, ...next },
             recoveries: recoveries + 1,
             retries,
             resumeAt: at,
@@ -490,14 +516,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   canProcessAudio: true,
   tracks: [],
   selectedAudioId: null,
-  selectedSubtitleId: null,
   error: null,
 
   openSource: async (source, container) => {
     const token = ++loadToken;
     mount = container;
     await attempt(source, container, token, {
-      options: {},
+      options: { classic: !settings().newEngine },
       recoveries: 0,
       retries: 0,
       resumeAt: 0,
@@ -603,13 +628,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       });
       return;
     }
-    get().engine?.selectTrack('audio', id);
+    get().engine?.selectAudio(id);
     set({ selectedAudioId: id });
-  },
-
-  selectSubtitleTrack: (id) => {
-    get().engine?.selectTrack('subtitle', id);
-    set({ selectedSubtitleId: id });
   },
 
   clearError: () => set({ error: null }),
@@ -629,6 +649,7 @@ export const useIsLoading = () => usePlayerStore((s) => s.loading);
 export const usePlayerError = () => usePlayerStore((s) => s.error);
 export const useBackendKind = () => usePlayerStore((s) => s.backend);
 
+export const useEngine = () => usePlayerStore((s) => s.engine);
 export const useVideoEl = () => usePlayerStore((s) => s.videoEl);
 export const usePlaybackRate = () => usePlayerStore((s) => s.rate);
 
@@ -652,7 +673,6 @@ export const useTrackState = () =>
     useShallow((s) => ({
       tracks: s.tracks,
       selectedAudioId: s.selectedAudioId,
-      selectedSubtitleId: s.selectedSubtitleId,
     })),
   );
 
@@ -673,7 +693,6 @@ export const usePlayerActions = () =>
       toggleMute: s.toggleMute,
       setRate: s.setRate,
       selectAudioTrack: s.selectAudioTrack,
-      selectSubtitleTrack: s.selectSubtitleTrack,
       openSource: s.openSource,
       closeSource: s.closeSource,
       clearError: s.clearError,

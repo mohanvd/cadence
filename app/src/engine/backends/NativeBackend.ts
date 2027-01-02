@@ -1,7 +1,8 @@
 import { toPlayableUrl } from '@/desktop';
-import { BaseBackend, CANNOT_PLAY } from '../BaseBackend';
+import { CANNOT_PLAY } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
+import { ElementBackend } from '../ElementBackend';
 import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../types';
 
 /**
@@ -10,10 +11,9 @@ import type { BackendKind, MediaSourceInput, MediaTrack, ProbeResult } from '../
  * Zero overhead and full hardware decode. Used whenever the browser can demux
  * the container itself, which covers the majority of MP4 and WebM content.
  */
-export class NativeBackend extends BaseBackend {
+export class NativeBackend extends ElementBackend {
   readonly kind: BackendKind = 'native';
 
-  private video: HTMLVideoElement | null = null;
   private objectUrl: string | null = null;
   private detachListeners: (() => void) | null = null;
   private readonly chain = audioChain;
@@ -64,6 +64,7 @@ export class NativeBackend extends BaseBackend {
 
   private bindEvents(video: HTMLVideoElement): void {
     const onLoadedMetadata = () => {
+      this.hideOwnSubtitles();
       this._tracks = this.readNativeTracks(video);
       this.setState({ duration: video.duration || 0, loading: false }, true);
       this.emit('loadedmetadata', {
@@ -337,37 +338,16 @@ export class NativeBackend extends BaseBackend {
     this.setState({ rate: this.rate });
   }
 
-  selectTrack(type: 'audio' | 'subtitle', id: string | null): void {
-    const video = this.video;
-    if (!video) return;
-
-    if (type === 'audio') {
-      const audioTracks = (video as unknown as { audioTracks?: ArrayLike<{
-        id: string;
-        enabled: boolean;
-      }> }).audioTracks;
-      if (!audioTracks) return;
-      for (let i = 0; i < audioTracks.length; i += 1) {
-        const track = audioTracks[i]!;
-        track.enabled = track.id === id || String(i) === id;
-      }
-      return;
+  selectAudio(id: string): void {
+    const audioTracks = (this.video as { audioTracks?: ArrayLike<{
+      id: string;
+      enabled: boolean;
+    }> } | null)?.audioTracks;
+    if (!audioTracks) return;
+    for (let i = 0; i < audioTracks.length; i += 1) {
+      const track = audioTracks[i]!;
+      track.enabled = track.id === id || String(i) === id;
     }
-
-    for (let i = 0; i < video.textTracks.length; i += 1) {
-      const track = video.textTracks[i]!;
-      track.mode = id !== null && (track.id === id || String(i) === id)
-        ? 'showing'
-        : 'disabled';
-    }
-  }
-
-  getVideoElement(): HTMLVideoElement | null {
-    return this.video;
-  }
-
-  getRenderSurface(): HTMLVideoElement | null {
-    return this.video;
   }
 
   protected onDestroy(): void {
