@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-02
+
 ### Added
 
 - **A new video engine.** Films on the computer are played by libmpv, so a 4K, HDR
@@ -1091,7 +1093,8 @@ Choices made before this version are carried over the first time it runs.
   installed program, which is no longer a problem worth solving.
 - A router, for an application with one screen.
 
-[Unreleased]: https://github.com/mohanvd/terso/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/mohanvd/terso/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/mohanvd/terso/releases/tag/v0.12.0
 [0.11.0]: https://github.com/mohanvd/terso/releases/tag/v0.11.0
 [0.10.2]: https://github.com/mohanvd/cadence/releases/tag/v0.10.2
 [0.10.1]: https://github.com/mohanvd/cadence/releases/tag/v0.10.1
