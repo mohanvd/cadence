@@ -613,7 +613,9 @@ export function PlayerSurface({
         }}
         onPointerLeave={() => !paused && !tracksOpen && setChromeVisible(false)}
       >
-        <div className={lecture ? 'flex min-w-0 flex-[999_1_640px] flex-col bg-base' : 'contents'}>
+        {/* No ground of its own: the film may be drawn under the page, and this is
+            between the two. The head and the controls each bring theirs. */}
+        <div className={lecture ? 'flex min-w-0 flex-[999_1_640px] flex-col' : 'contents'}>
           {lecture && (
             <LectureHead
               lesson={lecture}

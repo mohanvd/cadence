@@ -31,7 +31,7 @@ export function LectureHead({
   panel: { open: boolean; toggle: () => void } | null;
 }) {
   return (
-    <header data-tauri-drag-region className="flex h-12 shrink-0 items-center pl-3">
+    <header data-tauri-drag-region className="flex h-12 shrink-0 items-center bg-base pl-3">
       <Hit label="Back" icon="back" onClick={onBack} />
       <div data-tauri-drag-region className="flex min-w-0 flex-1 items-baseline gap-2.5 pr-3 pl-1.5">
         <h1 className="pointer-events-none min-w-0 truncate text-[14px] font-semibold text-fg">
@@ -174,7 +174,7 @@ export function LectureControls({
     <footer
       ref={footer}
       data-player-chrome
-      className="shrink-0 px-5 pt-3 pb-4"
+      className="shrink-0 bg-base px-5 pt-3 pb-4"
       style={{ zoom: 'var(--control-scale)' }}
     >
       <Voice path={path} section={section} />
