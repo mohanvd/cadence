@@ -8,7 +8,10 @@ Start-Process $setup.FullName -ArgumentList '/S' -Wait
 $exe = Get-ChildItem "$env:LOCALAPPDATA", "$env:ProgramFiles" -Filter cadence.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
 Write-Host "installed at $($exe.FullName)"
 $ff = Get-ChildItem $exe.Directory -Filter ffmpeg.exe -Recurse | Select-Object -First 1
-& $ff.FullName -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=330:duration=120" -f lavfi -i "gradients=s=1400x1400:c0=0x14104a:c1=0xb98ed4:n=2:duration=1,format=rgb24" -map 0:a -map 1:v -frames:v 1 -c:v png -disposition:v attached_pic -metadata title="Low Tide" -metadata artist="Harbour Static" -metadata album="Slack Water" "$env:USERPROFILE\Music\low-tide.flac"
+$song = "$env:USERPROFILE\Music\low-tide.flac"
+& $ff.FullName -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=330:duration=120" tone.flac
+& $ff.FullName -hide_banner -loglevel error -y -f lavfi -i "gradients=s=1400x1400:c0=0x14104a:c1=0xb98ed4:n=2:duration=1,format=rgb24" -frames:v 1 sleeve.png
+& $ff.FullName -hide_banner -loglevel error -y -i tone.flac -i sleeve.png -map 0:a -map 1:v -c copy -disposition:v attached_pic -metadata title="Low Tide" -metadata artist="Harbour Static" -metadata album="Slack Water" $song
 Get-Item "$env:USERPROFILE\Music\low-tide.flac" | Select-Object Name, Length | Format-Table
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime, System.Windows.Forms, System.Drawing
@@ -24,7 +27,7 @@ function Look($when) {
     foreach ($s in $all) {
       $p = $s.GetPlaybackInfo(); $l = $s.GetTimelineProperties()
       $i = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-      if ($i.Thumbnail) { $r = Await ($i.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]); Write-Host "  picture: $($r.Size) bytes, $($r.ContentType)" }
+      if ($i.Thumbnail) { $r = Await ($i.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]); Write-Host "  picture: $([Windows.Storage.Streams.IRandomAccessStream].GetProperty('Size').GetValue($r)) bytes, $($r.ContentType)" }
       Write-Host "  app=$($s.SourceAppUserModelId) status=$($p.PlaybackStatus) type=$($p.PlaybackType) title='$($i.Title)' artist='$($i.Artist)' album='$($i.AlbumTitle)' picture=$([bool]$i.Thumbnail) at=$($l.Position) of=$($l.EndTime)"
     }
   } catch { Write-Host "could not ask: $_" }
@@ -48,9 +51,12 @@ Press '^f' 'find'
 Press '^p' 'print'
 [System.Windows.Forms.Clipboard]::SetText("low $([char]0x062A)$([char]0x0631)$([char]0x0633)$([char]0x0648)")
 Press '^k'
-Press '+{F10}' 'menu'
-Press '{DOWN}'
-Press '{ENTER}' 'pasted'
+Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,int e);'
+function Mouse($x, $y, $down, $name) { [W.M]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300; [W.M]::mouse_event($down, 0, 0, 0, 0); Start-Sleep -Milliseconds 60; [W.M]::mouse_event($down * 2, 0, 0, 0, 0); Start-Sleep 1; Shot $name }
+Mouse 400 102 8 'menu'
+Mouse 440 161 2 'pasted'
+Press '{ESC}'
+Mouse 640 560 8 'right-press-on-the-page'
 Get-Process cadence, msedgewebview2 -ErrorAction SilentlyContinue | Group-Object Name | Format-Table Name, Count
 Get-Service | Where-Object { $_.Name -match 'Media|cbdhsvc|WpnUser|BcastDVR|NPSMSvc' } | Format-Table Name, Status
 Stop-Process -Name cadence -Force -ErrorAction SilentlyContinue
