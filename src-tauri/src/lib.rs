@@ -7,9 +7,10 @@ use std::sync::Mutex;
 
 use tauri::{Emitter, Manager};
 
+#[cfg(windows)]
+mod clipboard;
 mod commands;
 #[cfg(desktop)]
-mod discord;
 mod facts;
 mod files;
 #[cfg(windows)]
@@ -116,50 +117,31 @@ fn name_this_program() {
 #[tauri::command]
 fn now_playing(
     state: tauri::State<'_, nowplaying::NowPlaying>,
-    #[cfg(desktop)] presence: tauri::State<'_, discord::Presence>,
     playing: nowplaying::Playing,
 ) -> Result<(), String> {
-    /* Discord hears the same report, because it is the same question asked by
-    somebody else. What it does with the ones in between is its own business:
-    the page sends this every second, and the thread behind `show` keeps only
-    the last one and speaks when there is something worth saying. */
-    #[cfg(desktop)]
-    presence.show(discord::Snapshot {
-        title: playing.title.clone(),
-        subtitle: playing.subtitle.clone(),
-        album: playing.album.clone(),
-        music: playing.music,
-        playing: playing.playing,
-        duration: playing.duration,
-        position: playing.position,
-        artwork: playing.artwork.clone(),
-    });
-
     state.update(&playing)
 }
 
-/// How much of what is playing may be shown on Discord.
+/// The sleeve of the song that is playing, for the same panel. None for a film.
 ///
-/// Pushed from the page, which owns the settings, rather than read from a file
-/// here. Called once when the player starts and again whenever either switch
-/// moves.
-#[cfg(desktop)]
+/// Apart from the rest because it is read out of the file, which can take
+/// longer than a second, and the title should not wait for it.
+#[cfg(windows)]
 #[tauri::command]
-fn discord_presence(state: tauri::State<'_, discord::Presence>, settings: discord::Settings) {
-    state.configure(settings);
-}
-
-/// What the presence is doing, so the settings panel can say.
-///
-/// The module fails quietly on purpose, because a player must not stop for
-/// Discord. That leaves a switch that is on, a Discord that is closed and a
-/// card that was refused looking identical from the outside, which is fine
-/// during a film and useless to somebody working out why their profile is
-/// blank.
-#[cfg(desktop)]
-#[tauri::command]
-fn discord_status(state: tauri::State<'_, discord::Presence>) -> discord::Status {
-    state.status()
+async fn now_playing_sleeve(
+    state: tauri::State<'_, nowplaying::NowPlaying>,
+    media: tauri::State<'_, MediaState>,
+    path: Option<String>,
+) -> Result<(), String> {
+    let path = path.unwrap_or_default();
+    state.expect_sleeve(&path)?;
+    let mut picture = None;
+    if !path.is_empty() {
+        if let Some(media) = commands::media::pipeline(&media).await {
+            picture = media.artwork(&path, nowplaying::SLEEVE).await.ok();
+        }
+    }
+    state.dress(&path, picture.as_deref())
 }
 
 pub fn run() {
@@ -205,13 +187,13 @@ pub fn run() {
     let builder = builder.manage(nowplaying::NowPlaying::idle());
 
     #[cfg(desktop)]
-    let builder = builder
-        .manage(discord::Presence::start())
-        .manage(mini::Mini::default());
+    let builder = builder.manage(mini::Mini::default());
 
     builder
         .invoke_handler(tauri::generate_handler![
             take_launch_file,
+            #[cfg(windows)]
+            clipboard::clipboard_text,
             commands::media::media_endpoint,
             commands::media::media_probe,
             commands::media::media_facts,
@@ -253,6 +235,8 @@ pub fn run() {
             #[cfg(windows)]
             now_playing,
             #[cfg(windows)]
+            now_playing_sleeve,
+            #[cfg(windows)]
             snap::snap_layouts,
             #[cfg(windows)]
             film::film_open,
@@ -265,11 +249,7 @@ pub fn run() {
             #[cfg(windows)]
             film::film_close,
             #[cfg(desktop)]
-            mini::mini_player,
-            #[cfg(desktop)]
-            discord_presence,
-            #[cfg(desktop)]
-            discord_status
+            mini::mini_player
         ])
         .setup(|app| {
             /* The library, read back from where it was last written. Managed

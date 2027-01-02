@@ -87,7 +87,7 @@ export const useTrail = () =>
 /**
  * Whether Settings is open, for listeners bound once.
  *
- * A key pressed in Settings belongs to Settings: a Space that works a switch
- * must not also pause the film behind it.
+ * A key pressed in Settings belongs to Settings. Space is the exception, and is
+ * play and pause there too.
  */
 export const settingsOpen = (): boolean => useViewStore.getState().view.settings;

@@ -11,8 +11,8 @@ import { adoptSubtitleStyle, DEFAULT_SUBTITLE_STYLE, sanitizeSubtitleStyle, type
  * it, or an album playing under it, would keep its own copy and ignore the
  * change. One store means one copy, and whatever is on screen reads it.
  *
- * Appearance and Discord are not here, because they were stores already and
- * the Settings screen reads them directly. Volume, speed and the like are not
+ * Appearance is not here, because it was a store already and the Settings
+ * screen reads it directly. Volume, speed and the like are not
  * either: they are where playback was left, not a choice about how it should
  * be, and they belong to the player.
  *

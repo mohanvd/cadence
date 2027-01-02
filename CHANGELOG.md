@@ -21,6 +21,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   off.
 - Subtitles in `.sup` files, the pictures copied from a disc, can be opened and are
   found beside the film.
+- **Music can fill the window.** Press the song in the bar to open it: the whole
+  sleeve over its own colours, the shape of the song from edge to edge, and what
+  is next. F or a double click makes it the full screen, where the controls leave
+  after three seconds and the screen stays awake. Esc goes back to where you were.
+- The sidebar lists Films, Series, Courses and Music from the first day, with a
+  count beside each, zero too. An empty one says what goes in it and offers to add
+  a folder.
+- The card Windows shows for what is playing, in Quick Settings (Win+A) and over
+  the lock screen, has the song's sleeve on it.
 
 ### Changed
 
@@ -28,6 +37,30 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The installer has a window of its own**, in Terso's black, with the name, a
   bar that moves and one line that says whether it is installing or updating.
   The header, the file names and the three buttons nobody could press are gone.
+- Shuffle is a way of playing and no longer a button that starts something. It is
+  turned on or off, on a page or in the bar, and has a dot while it is on.
+- The play button of an album, an artist, a playlist or a folder is a pause button
+  while that list plays. So is the one on an album's card.
+- New albums on Home have a row of their own, with square sleeves. They used to be
+  cut to the shape of a film, and their play button fell under the picture.
+- The scrollbar is a rounded bar with no arrows.
+- **Space is always play and pause**, whatever button has the focus, in menus and
+  in Settings too. Enter presses the button. Text fields still get their spaces.
+- A film goes on from where it was left without a message about it. To start it
+  over, press 0, or right-click it and choose Play from the start.
+- The film to go on with on Home is a clean picture with its name, its progress
+  and the play button under it, and no picture has a bar drawn across it.
+- **Nothing gives away that a browser draws it.** Ctrl+A and a dragged mouse no
+  longer paint the words on the screen, and Edge's shortcuts for finding, printing,
+  reloading and zooming do nothing. Text fields have Terso's own menu for cut,
+  copy and paste, and no red lines under names. A file that will not play is
+  explained in a sentence and not in Chromium's own words.
+
+### Removed
+
+- Discord. Terso no longer shows there what you play. The covers it looked up
+  online for that are gone with it, so nothing about your music leaves the
+  computer.
 
 ### Fixed
 

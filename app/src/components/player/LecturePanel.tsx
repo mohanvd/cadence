@@ -84,7 +84,7 @@ export function LecturePanel({
         role="tabpanel"
         id={`${id}panel`}
         aria-labelledby={`${id}${tab}`}
-        className="min-h-0 flex-1 overflow-y-auto p-3 scroll-slim"
+        className="min-h-0 flex-1 overflow-y-auto p-3"
       >
         {/* Notes stay where they are behind the other tab, with whatever is half written. */}
         <div hidden={tab !== 'Notes'}>

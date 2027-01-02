@@ -120,8 +120,7 @@ installer is not allowed to make it.
   almost anything for what you can do with it
 - Settings for all of it in one place, Ctrl+comma from anywhere, with a search
   to find any one of them
-- The Windows media keys and Now Playing panel, and Discord, if you switch it
-  on
+- The Windows media keys and the Now Playing panel
 - Drag a file anywhere onto the window, open one from the dialog, or
   double-click it in Explorer
 

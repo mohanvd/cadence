@@ -65,3 +65,12 @@ export const fileIsThere = async () => shell.there;
 export const toPlayableUrl = (path: string): string => path;
 /** The address is the place asked for, which is all `fetch` needs to know. */
 export const streamUrl = async (_path: string, { start = 0 } = {}): Promise<string> => String(start);
+
+/* What the session asks for besides. No folder has anything else in it. */
+export const folderPlaylist = async (): Promise<string[]> => [];
+export const fileFingerprint = async (): Promise<null> => null;
+export const fileIsGone = async (): Promise<boolean> => false;
+export const playsAll = async (): Promise<Record<string, number>> => ({});
+export const playsAdd = async (): Promise<void> => {};
+export const playsMove = async (): Promise<void> => {};
+export const playsClear = async (): Promise<void> => {};

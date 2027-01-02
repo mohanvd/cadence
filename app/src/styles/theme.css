@@ -68,6 +68,9 @@
        has a sane value on the very first paint, before any script runs. */
     --control-scale: 1;
 
+    /* The gutter a scrollbar takes. The thumb is 4px narrower. */
+    --cd-scrollbar: 12px;
+
     /* Everything that lies between the window and the player's controls is this
        colour, and nothing else. An engine that draws underneath the page needs
        only this to be `transparent`. Black, because a film letterboxed on grey
@@ -127,6 +130,53 @@
     font-family: var(--font-sans);
   }
 
+  /* One scrollbar everywhere: a rounded thumb over whatever it scrolls, with no
+     track and no arrows.
+
+     Only ever through these selectors. `scrollbar-width` or `scrollbar-color`
+     on an element makes the browser ignore all of this and draw Windows' thin
+     scrollbar, which is where the arrows came from. */
+  ::-webkit-scrollbar {
+    width: var(--cd-scrollbar);
+    height: var(--cd-scrollbar);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    min-width: 40px;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--color-fg) 24%, transparent);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--color-fg) 46%, transparent);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background-color: color-mix(in srgb, var(--color-fg) 62%, transparent);
+  }
+
+  /* The words on the screen are part of it, as in any program, and only the ones
+     in a field can be picked. Nothing is dragged out of the window either. */
+  html {
+    cursor: default;
+    user-select: none;
+  }
+  input,
+  textarea {
+    user-select: text;
+  }
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+
   ::selection {
     background-color: var(--color-accent);
     color: var(--color-accent-fg);
@@ -144,6 +194,17 @@
   50% {
     transform: scale(1.04);
     opacity: 1;
+  }
+}
+
+/* The colour behind a song on the full screen, wandering slowly enough that it is
+   noticed and never watched. */
+@keyframes room-drift {
+  from {
+    transform: translate(-6%, -4%) scale(1.05) rotate(-6deg);
+  }
+  to {
+    transform: translate(6%, 5%) scale(1.3) rotate(10deg);
   }
 }
 
@@ -176,23 +237,6 @@
     :root:not([data-motion='full']) .playing-bars > * {
       animation: none;
     }
-  }
-
-  /* Scrollbars styled to disappear into the surface they sit on. */
-  .scroll-slim {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line-strong) transparent;
-  }
-  .scroll-slim::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .scroll-slim::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .scroll-slim::-webkit-scrollbar-thumb {
-    background: var(--color-line-strong);
-    border-radius: 9999px;
   }
 
   /* Gradient scrim behind the control bar so white text stays legible over a

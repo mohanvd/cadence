@@ -7,7 +7,7 @@ import { toggleQueue } from '@/features/useMedia';
 import { shortFolder } from '@/lib/identity';
 import { lessonTitle } from '@/lib/kinds';
 import type { Album, Artist, Song } from '@/lib/library';
-import type { Section } from '@/lib/navigation';
+import { listOf, type Section } from '@/lib/navigation';
 import * as queue from '@/lib/queue';
 import { indexOf, type Index, type Shelf as Found } from '@/lib/search';
 import { titleOf, type Shelf, type Video } from '@/lib/videos';
@@ -132,8 +132,8 @@ export function commands(): Find[] {
 
   const library = useLibraryStore.getState();
   const session = useSession.getState();
-  const { visit, setSettings, view } = useViewStore.getState();
-  const { sorted, songs, folders } = library;
+  const { visit, setSettings, setPlayer, view } = useViewStore.getState();
+  const { folders } = library;
 
   if (session.source) {
     const { paused, togglePlay } = usePlayerStore.getState();
@@ -141,6 +141,7 @@ export function commands(): Find[] {
     if (queue.hasNext(session.queue)) offer('Next', 'next', session.next, 'skip');
     if (queue.hasPrevious(session.queue)) offer('Previous', 'previous', session.previous);
     if (isMusic(session.source)) {
+      if (!view.player) offer('Now playing', 'up', () => setPlayer(true), 'full view listening large sleeve', 'F');
       offer(session.queue.shuffle ? 'Turn shuffle off' : 'Shuffle', 'shuffle', session.toggleShuffle, 'random');
       offer('Show or hide the queue', 'queue', toggleQueue, 'up next');
     }
@@ -164,19 +165,8 @@ export function commands(): Find[] {
   if (!view.settings) {
     offer('Settings', 'settings', () => setSettings(true), 'preferences options theme accent shortcuts about', 'Ctrl ,');
   }
-
-  const filled: Partial<Record<Section, boolean>> = {
-    home: true,
-    films: sorted.films.length > 0,
-    series: sorted.series.length > 0,
-    courses: sorted.courses.length > 0,
-    albums: songs.length > 0,
-    artists: songs.length > 0,
-    songs: songs.length > 0,
-    playlists: songs.length > 0,
-  };
   for (const { section, label, icon } of PLACES) {
-    if (filled[section]) offer(`Go to ${label}`, icon, () => visit(section), label);
+    offer(`Go to ${label}`, icon, () => visit(section), label);
   }
   for (const folder of folders) {
     offer(`Go to ${shortFolder(folder)}`, 'folder', () => visit('folders', folder), folder);
@@ -211,7 +201,7 @@ export function choose(find: Find): void {
       return visit('courses', find.shelf.id);
     case 'song':
       // The rest of the album plays after it.
-      return playList(find.album.songs.map((song) => song.path), find.at, find.album.title);
+      return playList(find.album.songs.map((song) => song.path), find.at, find.album.title, listOf('albums', find.album.id));
     case 'album':
       return visit('albums', find.album.id);
     case 'artist':

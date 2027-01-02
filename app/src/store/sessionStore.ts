@@ -8,7 +8,7 @@ import * as queue from '@/lib/queue';
 import type { Queue, Repeat } from '@/lib/queue';
 import { useHistoryStore } from './historyStore';
 import { notify } from './noticeStore';
-import { usePlayerStore } from './playerStore';
+import { useIsPaused, usePlayerStore } from './playerStore';
 import { settings } from './settingsStore';
 import { readSaved, save } from './storage';
 import { useViewStore } from './viewStore';
@@ -28,13 +28,16 @@ interface SessionState {
   from: 'folder' | 'list';
   /** What the queue was made from: an album, a playlist, a folder. */
   label: string;
+  /** Which album, artist or playlist that was, as the page that shows it names it. */
+  list: string | null;
 
   openPath: (path: string) => void;
   openUrl: (url: string) => void;
   openFile: (file: File) => void;
   /** Play a list from the library, starting at one of its tracks. */
-  playList: (paths: readonly string[], at: number, label: string) => void;
-  shuffleList: (paths: readonly string[], label: string) => void;
+  playList: (paths: readonly string[], at: number, label: string, list?: string) => void;
+  /** The button of a whole list: start it, or pause and go on when it is the one playing. */
+  playAll: (paths: readonly string[], label: string, list: string) => void;
 
   next: () => void;
   previous: () => void;
@@ -88,17 +91,20 @@ export const useSession = create<SessionState>((set, get) => {
   };
 
   const open = (source: MediaSourceInput, next: Queue, rest: Partial<SessionState> = {}) => {
-    // Before the source, so nothing sees a film playing with nowhere to show it.
-    useViewStore.getState().setPlayer(!isMusic(source));
+    /* Before the source, so nothing sees a film playing with nowhere to show it.
+       A song plays along the bottom, or fills the window if the last one did. */
+    const { view, setPlayer } = useViewStore.getState();
+    setPlayer(view.player || !isMusic(source));
     set({ source, queue: next, ...rest });
     useHistoryStore.getState().open(source);
   };
 
-  /* The modes belong to lists. A film's folder is played straight through, and
+  /* The modes belong to music. A film's folder is played straight through, and
      turning repeat on for an album must not make a season go round. */
   const setModes = (next: Queue) => {
     set({ queue: next });
-    if (get().from === 'list') save(MODES, { shuffle: next.shuffle, repeat: next.repeat });
+    const { from, source } = get();
+    if (from === 'list' || isMusic(source)) save(MODES, { shuffle: next.shuffle, repeat: next.repeat });
   };
 
   const alone = (path: string[] = []): Queue => queue.start(queue.EMPTY, path, 0);
@@ -108,10 +114,11 @@ export const useSession = create<SessionState>((set, get) => {
     queue: { ...queue.EMPTY, ...savedModes() },
     from: 'list',
     label: '',
+    list: null,
 
     openPath: (path) => {
       failures = 0;
-      play(alone([path]), { from: 'folder', label: '' });
+      play(alone([path]), { from: 'folder', label: '', list: null });
       // The folder follows once it has been read. The film does not wait for it.
       void folderPlaylist(path).then((beside) => {
         if (get().from === 'folder') set((state) => ({ queue: queue.adopt(state.queue, beside) }));
@@ -121,24 +128,28 @@ export const useSession = create<SessionState>((set, get) => {
     openUrl: (url) => {
       failures = 0;
       const name = decodeName(url);
-      open({ kind: 'url', url, name }, alone(), { from: 'folder', label: '' });
+      open({ kind: 'url', url, name }, alone(), { from: 'folder', label: '', list: null });
     },
 
     openFile: (file) => {
       failures = 0;
-      open({ kind: 'file', file, name: file.name }, alone(), { from: 'folder', label: '' });
+      open({ kind: 'file', file, name: file.name }, alone(), { from: 'folder', label: '', list: null });
     },
 
-    playList: (paths, at, label) => {
+    playList: (paths, at, label, list) => {
       if (paths.length === 0) return;
       failures = 0;
-      play(queue.start({ ...queue.EMPTY, ...savedModes() }, paths, at), { from: 'list', label });
+      play(queue.start({ ...queue.EMPTY, ...savedModes() }, paths, at), { from: 'list', label, list: list ?? null });
     },
 
-    shuffleList: (paths, label) => {
-      if (paths.length === 0) return;
-      save(MODES, { ...savedModes(), shuffle: true });
-      get().playList(paths, Math.floor(Math.random() * paths.length), label);
+    playAll: (paths, label, list) => {
+      if (get().source && get().list === list) {
+        usePlayerStore.getState().togglePlay();
+        return;
+      }
+      // Shuffled, the first is as much a matter of chance as the rest.
+      const first = savedModes().shuffle ? Math.floor(Math.random() * paths.length) : 0;
+      get().playList(paths, first, label, list);
     },
 
     next: () => {
@@ -205,7 +216,7 @@ export const useSession = create<SessionState>((set, get) => {
     },
 
     close: () => {
-      set({ source: null, queue: { ...queue.EMPTY, ...savedModes() }, from: 'list', label: '' });
+      set({ source: null, queue: { ...queue.EMPTY, ...savedModes() }, from: 'list', label: '', list: null });
       useViewStore.getState().forgetPlayer();
     },
   };
@@ -236,6 +247,13 @@ export const useQueueControls = () =>
       cycleRepeat: state.cycleRepeat,
     })),
   );
+
+/** Whether this is the list that is playing, and not only the one that was. */
+export const useIsListPlaying = (list: string): boolean => {
+  const chosen = useSession((state) => state.source !== null && state.list === list);
+  const paused = useIsPaused();
+  return chosen && !paused;
+};
 
 /** The path that is playing, or null. */
 export const usePlayingPath = (): string | null =>

@@ -5,6 +5,7 @@ import { Queue } from '@/components/frame/Queue';
 import { Sidebar } from '@/components/frame/Sidebar';
 import { Strip } from '@/components/frame/Strip';
 import { Search } from '@/components/search/Search';
+import { FieldMenu } from '@/components/ui/field-menu';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { onFileDrop, onOpenFile } from '@/desktop';
@@ -17,7 +18,6 @@ import { useWindowHabits } from '@/features/useWindowHabits';
 import { Library } from '@/screens/Library';
 import SettingsScreen from '@/screens/Settings';
 import { cn } from '@/lib/utils';
-import { useDiscordStore } from '@/store/discordStore';
 import { followLibrary } from '@/store/libraryStore';
 import { useNotices } from '@/store/noticeStore';
 import { usePlaysStore } from '@/store/playsStore';
@@ -34,7 +34,7 @@ export default function App() {
   const [dragging, setDragging] = React.useState(false);
   const playingMusic = isMusic(source);
   const room = useRoomForQueue();
-  const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver)) && playingMusic;
+  const queueOpen = useViewStore((state) => (room ? state.queueOpen : state.queueOver)) && playingMusic && !player;
   const mini = useViewStore((state) => state.mini);
   const searchOpen = useViewStore((state) => state.searchOpen);
   const onAlbum = !settings && page.section === 'albums' && page.id !== null;
@@ -46,8 +46,6 @@ export default function App() {
   useLiveColour(playingMusic && source?.kind === 'path' ? source.path : null);
 
   React.useEffect(() => {
-    // The shell cannot read the page's storage, so it is told the setting once.
-    useDiscordStore.getState().sync();
     void useUpdates.getState().check();
     void usePlaylistStore.getState().load();
     void usePlaysStore.getState().load();
@@ -77,7 +75,7 @@ export default function App() {
     <TooltipProvider delayDuration={400}>
       <div className="app fixed inset-0 flex flex-col bg-base text-fg">
         {/* Not drawn behind a film, and nothing in it can be reached with Tab. */}
-        <div className={cn('relative flex min-h-0 flex-1', ((source && !playingMusic && !settings) || mini) && 'invisible')}>
+        <div className={cn('relative flex min-h-0 flex-1', ((source && player && !settings) || mini) && 'invisible')}>
           <Sidebar />
           <div
             className={cn(
@@ -94,9 +92,9 @@ export default function App() {
               )}
             </main>
           </div>
-          {queueOpen && <Queue docked={room} />}
+          {queueOpen && <Queue docked={room} onClose={() => useViewStore.getState().setQueueOver(false)} />}
         </div>
-        {/* A film covers the frame. Music adds the transport under it. */}
+        {/* A film covers the frame. Music adds the transport under it, or covers it too. */}
         {source && (
           <PlayerSurface
             source={source}
@@ -110,6 +108,7 @@ export default function App() {
         )}
         {searchOpen && <Search />}
         <Dialogs />
+        <FieldMenu />
         <Toaster toasts={notices} />
       </div>
     </TooltipProvider>

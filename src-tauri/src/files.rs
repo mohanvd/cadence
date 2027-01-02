@@ -242,8 +242,8 @@ pub fn reveal(path: String) -> Result<(), String> {
     Err("only Windows knows how to do this".into())
 }
 
-/// Where the player lives on the web, and where its Discord button goes.
-pub const SITE: &str = "https://terso.mohanadtarek.com";
+/// Where the player lives on the web.
+const SITE: &str = "https://terso.mohanadtarek.com";
 
 /// Open the site in the person's own browser.
 ///

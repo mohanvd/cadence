@@ -1,7 +1,6 @@
 import * as React from 'react';
-import { useCoverArt } from './useCoverArt';
 import { usePlayerStore } from '@/store/playerStore';
-import { isDesktop, onNowPlaying, setNowPlaying } from '@/desktop';
+import { isDesktop, onNowPlaying, setNowPlaying, setNowPlayingSleeve } from '@/desktop';
 
 /**
  * Wires the player into the operating system.
@@ -24,8 +23,16 @@ export function useMediaSession(
   album = '',
   /** Whether Windows should file this under music rather than video. */
   music = false,
+  /** The song its sleeve is read from. Null for anything that has none. */
+  sleeve: string | null = null,
 ): void {
   useShellNowPlaying(title, subtitle, handlers, album, music);
+
+  React.useEffect(() => {
+    if (!isDesktop()) return undefined;
+    void setNowPlayingSleeve(sleeve);
+    return () => void setNowPlayingSleeve(null);
+  }, [sleeve]);
 
   const handlerRef = React.useRef(handlers);
   handlerRef.current = handlers;
@@ -139,11 +146,6 @@ function useShellNowPlaying(
   const next = !!handlers.next;
   const previous = !!handlers.previous;
 
-  /* Empty until a cover has been found, and empty forever unless the setting
-     asking for one is on. The card goes up either way; a picture that arrives
-     late replaces the logo rather than delaying the card. */
-  const artwork = useCoverArt(subtitle, album, music);
-
   React.useEffect(() => {
     if (!isDesktop()) return undefined;
 
@@ -169,7 +171,6 @@ function useShellNowPlaying(
         position: state.currentTime,
         hasNext: next,
         hasPrevious: previous,
-        artwork,
       });
     };
 
@@ -195,10 +196,9 @@ function useShellNowPlaying(
         position: 0,
         hasNext: false,
         hasPrevious: false,
-        artwork: '',
       });
     };
-  }, [title, subtitle, album, music, next, previous, artwork]);
+  }, [title, subtitle, album, music, next, previous]);
 }
 
 type WakeLock = { release: () => Promise<void>; released: boolean };

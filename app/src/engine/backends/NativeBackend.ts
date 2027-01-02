@@ -1,5 +1,5 @@
 import { toPlayableUrl } from '@/desktop';
-import { CANNOT_PLAY } from '../BaseBackend';
+import { CANNOT_PLAY, LOST, STOPPED } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
 import { ElementBackend } from '../ElementBackend';
@@ -132,11 +132,13 @@ export class NativeBackend extends ElementBackend {
       const refused =
         code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || code === MediaError.MEDIA_ERR_DECODE;
       this.fail(
-        code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-          ? this.unreadable
-            ? 'This file is damaged or incomplete.'
-            : CANNOT_PLAY
-          : (video.error?.message ?? 'Playback failed.'),
+        !refused
+          ? LOST
+          : this.presented
+            ? STOPPED
+            : this.unreadable
+              ? 'This file is damaged or incomplete.'
+              : CANNOT_PLAY,
         true,
         video.error,
         refused && !this.presented,

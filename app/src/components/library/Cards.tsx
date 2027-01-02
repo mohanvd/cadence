@@ -12,10 +12,11 @@ import { count, formatLength } from '@/lib/format';
 import { progressOf, type Entry } from '@/lib/history';
 import { pathKey } from '@/lib/identity';
 import type { Album, Artist } from '@/lib/library';
+import { listOf } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { titleOf, type Shelf, type Video } from '@/lib/videos';
 import { useHistoryStore } from '@/store/historyStore';
-import { useSession } from '@/store/sessionStore';
+import { useIsListPlaying, useSession } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';
 import { Artwork, Still } from './Artwork';
 import { showInExplorer, SongMenu } from './SongMenu';
@@ -108,15 +109,16 @@ export function CardGrid<T>({
   );
 }
 
-/** How much has been watched, along the bottom of a picture. */
-export function Progress({ value, height = 3 }: { value: number; height?: number }) {
-  if (value <= 0) return null;
-  return (
-    <span className="absolute inset-x-0 bottom-0 block bg-white/25" style={{ height }}>
-      <span className="block h-full bg-accent" style={{ width: `${value * 100}%` }} />
+/**
+ * How much has been watched, beside the words that say how long it is. Never on
+ * the picture: a bar along the bottom of one is the player of a web page.
+ */
+export const Meter = ({ value }: { value: number }) =>
+  value > 0 ? (
+    <span aria-hidden className="block h-1 w-14 shrink-0 overflow-hidden rounded-full bg-fg/15">
+      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(value * 100, 7)}%` }} />
     </span>
-  );
-}
+  ) : null;
 
 /** Move the focus from card to card. */
 export function walk(event: React.KeyboardEvent<HTMLElement>, columns: number) {
@@ -187,6 +189,11 @@ function FilledRow<T>({
   );
 }
 
+const SHAPE: Record<Shape, string> = {
+  wide: 'aspect-video rounded-[6px]',
+  square: 'aspect-square rounded-[4px]',
+};
+
 /** A picture with a name under it. Opening and playing are two different buttons. */
 function Card({
   name,
@@ -196,6 +203,7 @@ function Card({
   progress = 0,
   onOpen,
   onPlay,
+  playing = false,
 }: {
   name: string;
   under?: React.ReactNode;
@@ -205,6 +213,8 @@ function Card({
   onOpen: () => void;
   /** Left out where opening is playing. */
   onPlay?: () => void;
+  /** It is what is playing, and the button pauses it. */
+  playing?: boolean;
 }) {
   return (
     <div className="group/card relative min-w-0">
@@ -217,41 +227,49 @@ function Card({
         <span
           className={cn(
             'relative block overflow-hidden transition-[filter] duration-[120ms] group-hover/card:brightness-110',
-            shape === 'wide' ? 'aspect-video rounded-[6px]' : 'aspect-square rounded-[4px]',
+            SHAPE[shape],
           )}
         >
           {picture}
-          <Progress value={progress} />
         </span>
         <bdi className="mt-2 block truncate font-semibold text-fg">{name}</bdi>
-        {under && <span className="block truncate text-fg-muted tabular-nums"><bdi>{under}</bdi></span>}
-      </button>
-      {onPlay && (
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={onPlay}
-          aria-label={`Play ${name}`}
-          className="absolute top-0 right-0 flex aspect-square w-full items-end justify-end p-2 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 pointer-events-none"
-        >
-          <span className="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-fg text-[color:var(--color-base)] shadow-[var(--shadow-control)] hover:bg-white">
-            <Icon name="play" size={22} />
+        {under && (
+          <span className="flex items-center gap-2.5 text-fg-muted tabular-nums">
+            <Meter value={progress} />
+            <bdi className="min-w-0 truncate">{under}</bdi>
           </span>
-        </button>
+        )}
+      </button>
+      {/* Over the picture and the same shape as it, so the button is in its
+          corner whether the card is a sleeve or as wide as a film. Beside the
+          card's own button and not in it: a button cannot hold another. */}
+      {onPlay && (
+        <span className={cn('pointer-events-none absolute inset-x-0 top-0', SHAPE[shape])}>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={onPlay}
+            aria-label={`${playing ? 'Pause' : 'Play'} ${name}`}
+            className={cn(
+              'pointer-events-auto absolute right-2.5 bottom-2.5 grid size-10 place-items-center rounded-full bg-accent text-accent-fg shadow-[0_8px_20px_rgb(0_0_0/.45)]',
+              'transition-[opacity,translate,background-color] duration-200 ease-[var(--ease-out-quint)] hover:bg-accent-hover',
+              // While it is playing it stays, because then it also says so.
+              !playing && 'translate-y-2 opacity-0 group-hover/card:translate-y-0 group-hover/card:opacity-100',
+            )}
+          >
+            <Icon name={playing ? 'pause' : 'play'} size={20} />
+          </button>
+        </span>
       )}
     </div>
   );
 }
 
-export function AlbumCard({ album, under, wide = false }: {
-  album: Album;
-  under?: React.ReactNode;
-  /** Among films, where every picture has their shape. */
-  wide?: boolean;
-}) {
+export function AlbumCard({ album, under }: { album: Album; under?: React.ReactNode }) {
   const visit = useViewStore((state) => state.visit);
-  const play = () =>
-    useSession.getState().playList(album.songs.map((song) => song.path), 0, album.title);
+  const list = listOf('albums', album.id);
+  const playing = useIsListPlaying(list);
+  const paths = () => album.songs.map((song) => song.path);
   const cover = album.songs.find((song) => song.path === album.cover);
   return (
     <ContextMenu>
@@ -260,21 +278,19 @@ export function AlbumCard({ album, under, wide = false }: {
           <Card
             name={album.title}
             under={under}
-            shape={wide ? 'wide' : 'square'}
-            picture={
-              <Artwork
-                path={album.cover}
-                version={cover?.modified}
-                width={400}
-                className="size-full"
-              />
-            }
+            shape="square"
+            picture={<Artwork path={album.cover} version={cover?.modified} width={400} className="size-full" />}
             onOpen={() => visit('albums', album.id)}
-            onPlay={play}
+            onPlay={() => useSession.getState().playAll(paths(), album.title, list)}
+            playing={playing}
           />
         </div>
       </ContextMenuTrigger>
-      <SongMenu songs={album.songs} onPlay={play} places={false} />
+      <SongMenu
+        songs={album.songs}
+        onPlay={() => useSession.getState().playList(paths(), 0, album.title, list)}
+        places={false}
+      />
     </ContextMenu>
   );
 }
@@ -282,8 +298,9 @@ export function AlbumCard({ album, under, wide = false }: {
 /** An artist, by the sleeve of their newest album. */
 export function ArtistCard({ artist }: { artist: Artist }) {
   const cover = artist.albums[0]!.cover;
-  const play = () =>
-    useSession.getState().playList(artist.songs.map((song) => song.path), 0, artist.name);
+  const list = listOf('artists', artist.name);
+  const playing = useIsListPlaying(list);
+  const paths = () => artist.songs.map((song) => song.path);
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -294,11 +311,16 @@ export function ArtistCard({ artist }: { artist: Artist }) {
             shape="square"
             picture={<Artwork path={cover} width={400} className="size-full" />}
             onOpen={() => useViewStore.getState().visit('artists', artist.name)}
-            onPlay={play}
+            onPlay={() => useSession.getState().playAll(paths(), artist.name, list)}
+            playing={playing}
           />
         </div>
       </ContextMenuTrigger>
-      <SongMenu songs={artist.songs} onPlay={play} places={false} />
+      <SongMenu
+        songs={artist.songs}
+        onPlay={() => useSession.getState().playList(paths(), 0, artist.name, list)}
+        places={false}
+      />
     </ContextMenu>
   );
 }

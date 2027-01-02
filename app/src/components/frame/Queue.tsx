@@ -15,7 +15,6 @@ import { upcoming } from '@/lib/queue';
 import { cn } from '@/lib/utils';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSession } from '@/store/sessionStore';
-import { useViewStore } from '@/store/viewStore';
 import { WindowButtons } from './WindowButtons';
 
 const ROW = 52;
@@ -27,11 +26,16 @@ const LABEL = 40;
  * Beside the page where there is room, and then it reaches the top corner and
  * holds the window's buttons. In a narrow window it lies over the page.
  */
-export function Queue({ docked }: { docked: boolean }) {
+export function Queue({ docked, buttons = docked, onClose, className }: {
+  docked: boolean;
+  /** The window's buttons. Full screen has none. */
+  buttons?: boolean;
+  onClose: () => void;
+  className?: string;
+}) {
   const queue = useSession((state) => state.queue);
   const { clearUpcoming } = useSession.getState();
   const next = upcoming(queue);
-  const close = () => useViewStore.getState().setQueueOver(false);
 
   return (
     <aside
@@ -39,11 +43,12 @@ export function Queue({ docked }: { docked: boolean }) {
       onKeyDown={(event) => {
         if (docked || event.key !== 'Escape') return;
         event.stopPropagation();
-        close();
+        onClose();
       }}
       className={cn(
         'flex w-[var(--cd-queue)] shrink-0 flex-col bg-live-panel transition-colors duration-[360ms] select-none',
         !docked && 'absolute top-[var(--cd-titlebar)] right-2 bottom-2 z-30 max-w-[calc(100%-16px)] rounded-[10px] shadow-[var(--cd-lift-4)]',
+        className,
       )}
     >
       <div className="flex h-[var(--cd-titlebar)] shrink-0 items-center" data-tauri-drag-region={docked || undefined}>
@@ -57,13 +62,13 @@ export function Queue({ docked }: { docked: boolean }) {
             Clear
           </button>
         )}
-        {docked && <WindowButtons className="ml-auto" />}
+        {docked && buttons && <WindowButtons className="ml-auto" />}
       </div>
       {next.length === 0 ? (
         <p className="px-5 text-fg-muted">Nothing after this</p>
       ) : (
         <div className="min-h-0 flex-1">
-          <Scroller place="queue" className="px-3 pb-3">
+          <Scroller place="queue" className="pb-3 pl-3 [scrollbar-gutter:stable]">
             <Upcoming />
           </Scroller>
         </div>

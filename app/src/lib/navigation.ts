@@ -24,6 +24,9 @@ export interface Page {
   id: string | null;
 }
 
+/** The name of a list that plays, by the page that shows it. */
+export const listOf = (section: Section, id = ''): string => `${section}:${id}`;
+
 export interface View {
   page: Page;
   player: boolean;

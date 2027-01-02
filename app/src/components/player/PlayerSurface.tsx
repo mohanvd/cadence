@@ -58,6 +58,7 @@ import { fileKey } from '@/lib/identity';
 import { FilmControls, FilmHead } from './FilmControls';
 import { LectureControls, LectureHead } from './LectureControls';
 import { LecturePanel } from './LecturePanel';
+import { Listening } from './Listening';
 import { MiniFilm, MiniMusic } from './MiniPlayer';
 import { SettingsMenu } from './SettingsMenu';
 import { SubtitleOverlay } from './SubtitleOverlay';
@@ -135,6 +136,7 @@ export function PlayerSurface({
   const music = isMusic(source);
   const { toasts, show } = useToaster();
   const showToast = music ? notify : show;
+  const listening = useViewStore((state) => state.view.player) && music && !covered;
   const features = usePlayerFeatures({
     fileKey: key,
     path: source.kind === 'path' ? source.path : null,
@@ -209,11 +211,13 @@ export function PlayerSurface({
     { next: onNext, previous: onPrevious },
     song?.album ?? '',
     music,
+    music ? path : null,
   );
   // Stop the display dimming mid-lecture, but only while actually playing, and
   // never in music mode, where holding the screen awake for audio is the exact
   // waste the mode exists to avoid.
-  useWakeLock(!paused && !musicMode.enabled);
+  // A record filling the screen is being looked at, and is the exception.
+  useWakeLock(!paused && (!musicMode.enabled || (music && isFullscreen)));
   /**
    * How the picture is to look. The engine does it, whichever it is, and a new
    * one is told all of it again.
@@ -334,10 +338,12 @@ export function PlayerSurface({
   const toggleFullscreen = React.useCallback(() => {
     if (performance.now() < fullscreenBusyUntil.current) return;
     leaveMini();
-    const shell = shellRef.current;
+    // Music has no element of its own to fill the screen with, so the page does.
+    if (music) useViewStore.getState().setPlayer(true);
+    const filling = music ? document.documentElement : shellRef.current;
     const change = document.fullscreenElement
       ? document.exitFullscreen()
-      : shell?.requestFullscreen({ navigationUI: 'hide' });
+      : filling?.requestFullscreen({ navigationUI: 'hide' });
     if (!change) return;
     fullscreenBusyUntil.current = performance.now() + 1000;
     void change
@@ -345,7 +351,28 @@ export function PlayerSurface({
       .finally(() => {
         fullscreenBusyUntil.current = 0;
       });
-  }, []);
+  }, [music]);
+
+  /* Out of the listening view. The browser takes the first Escape itself when it
+     is filling the screen, and this is the second. */
+  const closeListening = React.useCallback(() => useViewStore.getState().setPlayer(false), []);
+  React.useEffect(() => {
+    if (!listening || shortcutsOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeListening();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [listening, shortcutsOpen, closeListening]);
+  /* Left some other way, by Back or a command, it must not leave the screen
+     filled. Nor may a film that had the screen hand it to a song: what fills it
+     then is the film's own element, which music hides. */
+  React.useEffect(() => {
+    const filling = document.fullscreenElement;
+    if (music && filling && !(listening && filling === document.documentElement)) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  }, [music, listening]);
 
   const toggleAmbient = React.useCallback(() => {
     const { ambient: on, set } = useSettings.getState();
@@ -530,29 +557,37 @@ export function PlayerSurface({
     onFullscreen: toggleFullscreen,
   };
 
+  const musicMenu = (
+    <SettingsMenu
+      features={features}
+      ambient={{ enabled: ambient, toggle: toggleAmbient }}
+      musicMode={musicMode}
+      fit={fit}
+      music
+    />
+  );
+
   return (
     <TooltipProvider delayDuration={400}>
       {/* With music the overlay is hidden, and a menu mounted in it would open
           where nobody can see it. */}
       <PortalContainerProvider container={music ? null : shellEl}>
         {music && mini && <MiniMusic path={path} title={title} song={song} />}
-        {music && !mini && (
-          <Transport
+        {music && !mini && !listening && (
+          <Transport path={path} title={title} song={song} extra={musicMenu} />
+        )}
+        {listening && !mini && (
+          <Listening
             path={path}
             title={title}
             song={song}
-            extra={
-              <SettingsMenu
-                features={features}
-                ambient={{ enabled: ambient, toggle: toggleAmbient }}
-                musicMode={musicMode}
-                fit={fit}
-                music
-              />
-            }
+            fullscreen={isFullscreen}
+            onFullscreen={toggleFullscreen}
+            onClose={closeListening}
+            extra={musicMenu}
           />
         )}
-        {music && !mini && resume && <ResumeNotice resume={resume} className="fixed bottom-[88px] left-3.5" />}
+        {music && !mini && resume && <ResumeNotice resume={resume} className={cn('fixed left-3.5', listening ? 'top-14' : 'bottom-[88px]')} />}
         {music && shortcutsOpen && (
           <div className="fixed inset-0 z-[210]">
             <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />
@@ -740,26 +775,21 @@ function ResumeNotice({ resume, className }: { resume: ResumeInfo; className: st
         className,
       )}
     >
-      {/* A film says what it did and offers to undo it. A song started at the
-          beginning, as a song should, and offers to go there instead. */}
       <span className="text-fg-muted">
-        {resume.taken ? 'Resumed from' : 'You stopped at'}{' '}
+        You stopped at{' '}
         <span className="text-fg tabular-nums">{formatTime(resume.from)}</span>
       </span>
-      <Button variant="secondary" size="sm" onClick={resume.taken ? resume.startOver : resume.resume}>
-        {resume.taken ? 'Start over' : 'Go there'}
+      <Button variant="secondary" size="sm" onClick={resume.resume}>
+        Go there
       </Button>
-      {/* The offer waits, so it needs a way out. The explanation leaves by itself. */}
-      {!resume.taken && (
-        <button
-          type="button"
-          onClick={resume.startOver}
-          aria-label="Dismiss"
-          className="flex size-7 items-center justify-center rounded-[6px] text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
-        >
-          <Icon name="close" size={13} />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={resume.dismiss}
+        aria-label="Dismiss"
+        className="flex size-7 items-center justify-center rounded-[6px] text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
+      >
+        <Icon name="close" size={13} />
+      </button>
     </div>
   );
 }

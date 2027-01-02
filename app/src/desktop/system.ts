@@ -1,12 +1,4 @@
-import type { DiscordSettings } from '@/store/discordStore';
 import { ask, on } from './core';
-
-export type DiscordStatus = 'off' | 'idle' | 'waiting' | 'showing' | 'refused';
-
-export const setDiscordPresence = (settings: DiscordSettings): Promise<null> =>
-  ask('discord_presence', null, { settings });
-export const discordStatus = (): Promise<DiscordStatus> =>
-  ask<DiscordStatus>('discord_status', 'off');
 
 /** What Windows shows in the panel behind the volume keys. */
 export interface NowPlaying {
@@ -21,11 +13,17 @@ export interface NowPlaying {
   position: number;
   hasNext: boolean;
   hasPrevious: boolean;
-  artwork: string;
 }
 
 export const setNowPlaying = (playing: NowPlaying): Promise<null> =>
   ask('now_playing', null, { playing });
+
+/** The sleeve on that panel, read from this song. Null for a film, which has none. */
+export const setNowPlayingSleeve = (path: string | null): Promise<null> =>
+  ask('now_playing_sleeve', null, { path });
+
+/** The words on the clipboard, which a page may not read without asking in a bubble. */
+export const clipboardText = (): Promise<string> => ask('clipboard_text', '');
 
 /** The panel's own buttons, and the media keys. */
 export const onNowPlaying = (handler: (action: string) => void): (() => void) =>

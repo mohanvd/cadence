@@ -50,7 +50,7 @@ export const ContextMenuContent = React.forwardRef<
           enterExit,
           // Last resort when even the flipped side has no room: scroll inside
           // the menu instead of overflowing the screen.
-          'max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto scroll-slim',
+          'max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto',
           className,
         )}
         {...props}
@@ -170,7 +170,7 @@ export const ContextMenuSubContent = React.forwardRef<
         className={cn(
           surface,
           enterExit,
-          'min-w-40 max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto scroll-slim',
+          'min-w-40 max-h-[var(--radix-context-menu-content-available-height)] overflow-y-auto',
           className,
         )}
         {...props}

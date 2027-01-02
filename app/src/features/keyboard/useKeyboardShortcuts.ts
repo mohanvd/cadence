@@ -367,11 +367,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
-const isButtonByKeyboard = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  target.matches(':focus-visible') &&
-  target.closest('button, a, [role="option"], [role="tab"], [role="switch"], input') === target;
-
 export function useKeyboardShortcuts(context: BindingContext, enabled = true): void {
   // Kept in a ref so the listener is bound once and still sees fresh callbacks.
   const contextRef = React.useRef(context);
@@ -386,9 +381,6 @@ export function useKeyboardShortcuts(context: BindingContext, enabled = true): v
          slider in a menu, a menu's own navigation. Acting on it again here
          was every arrow on a focused timeline seeking twice. */
       if (event.defaultPrevented) return;
-      /* Somebody who tabbed to a button and presses Space means the button.
-         Somebody who clicked one a while ago and presses Space means the film. */
-      if (event.key === ' ' && isButtonByKeyboard(event.target)) return;
       // Leave browser and OS chords alone.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
@@ -413,7 +405,26 @@ export function useKeyboardShortcuts(context: BindingContext, enabled = true): v
       binding.run(contextRef.current);
     };
 
+    /* Space means the film or the song and never the button, the switch or the
+       menu line that happens to have the focus: Enter presses those. So it is
+       taken on its way down, before any of them sees it. On the document and
+       not the window, where Settings listens first for a key being rebound. */
+    const onSpace = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || event.defaultPrevented || isTypingTarget(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const { keys } = useSettings.getState();
+      const binding = BINDINGS.find((b) => chordsOf(b, keys).includes(chordOf(event)));
+      if (!binding) return;
+      event.preventDefault();
+      // Held down it would start and stop it many times a second.
+      if (!event.repeat) binding.run(contextRef.current);
+    };
+
+    document.addEventListener('keydown', onSpace, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onSpace, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [enabled]);
 }

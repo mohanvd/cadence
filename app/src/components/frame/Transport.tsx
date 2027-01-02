@@ -1,5 +1,6 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { Artwork } from '@/components/library/Artwork';
+import { ShuffleToggle } from '@/components/library/PlayAll';
 import { Hit } from '@/components/ui/hit';
 import { Icon } from '@/components/ui/icons';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -7,7 +8,6 @@ import { toggleQueue, useRoomForQueue } from '@/features/useMedia';
 import { toggleMini } from '@/features/mini';
 import type { Song } from '@/lib/library';
 import { stemOf } from '@/lib/identity';
-import { useLibraryStore } from '@/store/libraryStore';
 import { useIsPaused, usePlayerActions } from '@/store/playerStore';
 import { useQueueControls } from '@/store/sessionStore';
 import { useViewStore } from '@/store/viewStore';
@@ -64,17 +64,12 @@ export function Transport({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        <Hit
-          label={queue.shuffle ? 'Shuffle is on' : 'Shuffle'}
-          icon="shuffle"
-          pressed={queue.shuffle}
-          onClick={queue.toggleShuffle}
-          className="max-[759px]:hidden"
-        />
+        <ShuffleToggle className="max-[759px]:hidden" />
         <Hit
           label={REPEAT[queue.repeat]}
           icon={queue.repeat === 'one' ? 'repeatOne' : 'repeat'}
           pressed={queue.repeat !== 'off'}
+          dot
           onClick={queue.cycleRepeat}
           className="max-[759px]:hidden"
         />
@@ -82,6 +77,7 @@ export function Transport({
           label={queueOpen ? 'Hide the queue' : 'Show the queue'}
           icon="queue"
           pressed={queueOpen}
+          dot
           onClick={toggleQueue}
         />
         {extra}
@@ -92,28 +88,25 @@ export function Transport({
   );
 }
 
-/** The song, and the way to its album when the library has one. */
+/** The song. Pressed, it fills the window. */
 function Playing({ path, name, by }: { path: string | null; name: string; by: string }) {
-  const albums = useLibraryStore((state) => state.albums);
-  const album = React.useMemo(
-    () => (path ? albums.find((entry) => entry.songs.some((song) => song.path === path)) : undefined),
-    [albums, path],
-  );
-  const inside = (
-    <>
+  return (
+    <button
+      type="button"
+      aria-label={`Now playing: ${[name, by].filter(Boolean).join(', ')}`}
+      onClick={() => useViewStore.getState().setPlayer(true)}
+      className="group -ml-1.5 flex w-[256px] min-w-0 shrink items-center gap-3 rounded-[6px] p-1.5 text-left transition-colors duration-[120ms] hover:bg-hover max-[899px]:w-[186px] max-[759px]:w-[138px]"
+    >
       <Artwork path={path} width={128} className="size-[50px] rounded-[4px]" />
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <bdi className="block truncate font-semibold text-fg">{name}</bdi>
         {by && <bdi className="block truncate text-fg-muted">{by}</bdi>}
       </span>
-    </>
-  );
-  const box = 'flex w-[250px] min-w-0 shrink items-center gap-3 rounded-[6px] text-left max-[899px]:w-[180px] max-[759px]:w-[132px]';
-  return album ? (
-    <button type="button" className={box} onClick={() => useViewStore.getState().visit('albums', album.id)}>
-      {inside}
+      <Icon
+        name="up"
+        size={18}
+        className="mr-1 shrink-0 text-fg-subtle transition-colors duration-[120ms] group-hover:text-fg max-[759px]:hidden"
+      />
     </button>
-  ) : (
-    <div className={box}>{inside}</div>
   );
 }

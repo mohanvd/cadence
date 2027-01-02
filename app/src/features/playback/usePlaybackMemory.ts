@@ -14,9 +14,6 @@ const BARELY_BEGUN = 10;
 /* Seconds. A mix or a recorded talk is worth going back into. A song is started again. */
 const LONG_TRACK = 900;
 
-/** The notice explains something that already happened, so it leaves by itself. */
-const NOTICE_MS = 8000;
-
 const VOLUME = 'cadence-volume';
 const BOOST = 'cadence-boost';
 
@@ -25,13 +22,12 @@ const savedNumber = (key: string, fallback: number): number => {
   return typeof saved === 'number' && Number.isFinite(saved) ? saved : fallback;
 };
 
+/** An offer to go back to where a file was left, when it was not simply done. */
 export interface ResumeInfo {
   /** Seconds the saved position is at. */
   from: number;
-  /** A film is moved there. A track is only offered it, and starts at the beginning. */
-  taken: boolean;
-  /** Play from the beginning after all. */
-  startOver: () => void;
+  /** Stay here. */
+  dismiss: () => void;
   /** Go to the saved position. */
   resume: () => void;
 }
@@ -57,7 +53,7 @@ export function useSavedLevels(): void {
 /**
  * Pick a file up where it was left, and keep noting how far it has got.
  *
- * A film carries on by itself and offers the beginning. A track does not: half
+ * A film carries on by itself and says nothing of it. A track does not: half
  * of a song heard yesterday is not a request to skip that half today, and in a
  * queue every such track would jump as it arrived.
  */
@@ -84,22 +80,17 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
         ? tracks.some((track) => track.type === 'video' && track.playable)
         : entryOf(key)?.kind === 'video';
       if (!picture && duration < LONG_TRACK) return;
-      const taken = picture && currentTime < BARELY_BEGUN;
-      if (taken) seek(at);
+      if (picture && currentTime < BARELY_BEGUN) {
+        seek(at);
+        return;
+      }
       setResume({
         from: at,
-        taken,
         resume: () => {
           seek(at);
           setResume(null);
         },
-        startOver: () => {
-          if (taken) {
-            seek(0);
-            useHistoryStore.getState().rewind(key);
-          }
-          setResume(null);
-        },
+        dismiss: () => setResume(null),
       });
     };
 
@@ -132,13 +123,6 @@ export function usePlaybackMemory(key: string): ResumeInfo | null {
       note();
     };
   }, [key]);
-
-  React.useEffect(() => {
-    // An offer waits to be taken. Only the explanation expires.
-    if (!resume?.taken) return undefined;
-    const timer = window.setTimeout(() => setResume(null), NOTICE_MS);
-    return () => window.clearTimeout(timer);
-  }, [resume]);
 
   return resume;
 }

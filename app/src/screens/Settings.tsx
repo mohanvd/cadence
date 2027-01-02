@@ -14,7 +14,7 @@ import {
   Switch,
   type Choice,
 } from '@/components/settings/controls';
-import { AboutPanel, DiscordStatusLine } from '@/components/player/SettingsMenu';
+import { AboutPanel } from '@/components/player/SettingsMenu';
 import {
   CHOICES,
   DEFAULTS,
@@ -29,7 +29,6 @@ import {
   useAppearanceStore,
   type DensityId,
 } from '@/store/appearanceStore';
-import { useDiscordStore } from '@/store/discordStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useViewStore } from '@/store/viewStore';
 import { EQ_BANDS } from '@/engine/audioChain';
@@ -71,7 +70,6 @@ type SectionId =
   | 'subtitles'
   | 'library'
   | 'keyboard'
-  | 'discord'
   | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
@@ -83,7 +81,6 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
   { id: 'subtitles', label: 'Subtitles', icon: 'captions' },
   { id: 'library', label: 'Library', icon: 'folder' },
   { id: 'keyboard', label: 'Keyboard', icon: 'keyboard' },
-  { id: 'discord', label: 'Discord', icon: 'chat' },
   { id: 'about', label: 'About', icon: 'info' },
 ];
 
@@ -824,51 +821,6 @@ function KeyboardSection() {
   );
 }
 
-function DiscordSection() {
-  const discord = useDiscordStore();
-  const query = React.useContext(QueryContext);
-  return (
-    <SettingsGroup
-      title="Rich presence"
-      footnote="Album art is looked up online by artist and album. Your files are never uploaded, and nothing is sent at all while this is off."
-    >
-      {/* Not a setting, so not a search result. */}
-      {!query && (
-        <div className="py-3">
-          <DiscordStatusLine />
-        </div>
-      )}
-      <Row
-        label="Show what I am playing"
-        description="On your Discord profile, for everyone who can see it."
-        keywords="discord presence status profile"
-      >
-        <Switch label="Show what I am playing" checked={discord.enabled} onChange={discord.setEnabled} />
-      </Row>
-      <Row
-        label="Include film titles"
-        description="Off, a film shows as Watching something. Music always shows its title."
-        keywords="discord film video title privacy"
-      >
-        <Switch
-          label="Include film titles"
-          checked={discord.videoTitles}
-          disabled={!discord.enabled}
-          onChange={discord.setVideoTitles}
-        />
-      </Row>
-      <Row label="Show album art" keywords="discord album art cover">
-        <Switch
-          label="Show album art"
-          checked={discord.albumArt}
-          disabled={!discord.enabled}
-          onChange={discord.setAlbumArt}
-        />
-      </Row>
-    </SettingsGroup>
-  );
-}
-
 function AboutSection() {
   const query = React.useContext(QueryContext);
   if (!matches(query, 'about version licence license credits ffmpeg terso')) return null;
@@ -928,8 +880,6 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
         return <LibrarySection />;
       case 'keyboard':
         return <KeyboardSection />;
-      case 'discord':
-        return <DiscordSection />;
       case 'about':
         return <AboutSection />;
     }
@@ -944,7 +894,7 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
       aria-label="Settings"
       className="absolute inset-0 flex bg-base max-[899px]:flex-col"
     >
-      <aside className="scroll-slim flex w-[216px] shrink-0 flex-col gap-3 overflow-y-auto pt-2 pr-3 pb-4 pl-7 max-[899px]:w-full max-[899px]:overflow-visible max-[899px]:px-4 max-[899px]:pb-2">
+      <aside className="flex w-[216px] shrink-0 flex-col gap-3 overflow-y-auto pt-2 pr-3 pb-4 pl-7 max-[899px]:w-full max-[899px]:overflow-visible max-[899px]:px-4 max-[899px]:pb-2">
         <label className="flex h-8 shrink-0 items-center gap-2.5 rounded-[6px] bg-surface-2 px-2.5 text-fg-muted focus-within:outline-2 focus-within:outline-accent">
           <Icon name="search" size={16} className="shrink-0" />
           <input
@@ -988,7 +938,7 @@ export default function SettingsScreen({ updates }: SettingsScreenProps) {
         </nav>
       </aside>
 
-      <div ref={body} className="scroll-slim min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <QueryContext.Provider value={query.trim()}>
           <div className="group/found max-w-[760px] px-7 pt-1 pb-12 max-[899px]:px-4">
             {shown.map((item) => (

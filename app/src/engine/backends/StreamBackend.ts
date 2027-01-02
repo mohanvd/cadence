@@ -1,5 +1,5 @@
 import { streamUrl } from '@/desktop';
-import { CANNOT_PLAY } from '../BaseBackend';
+import { CANNOT_PLAY, STOPPED } from '../BaseBackend';
 import { audioChain } from '../audioChain';
 import { createVideoElement } from '../createVideoElement';
 import { ElementBackend } from '../ElementBackend';
@@ -680,14 +680,14 @@ export class StreamBackend extends ElementBackend {
          and the engine above is the one to try another way. After, it is a bad
          patch of file, and the thing to do is step over it. */
       if (refused && !this.presented) {
-        this.fail(video.error.message || 'Playback failed.', true, video.error, true);
+        this.fail(CANNOT_PLAY, true, video.error, true);
         return;
       }
       if (this.retries < MAX_STREAM_RETRIES) {
         this.recoverAt(video.currentTime + 1);
         return;
       }
-      this.fail(video.error.message || 'Playback failed.', true, video.error);
+      this.fail(this.presented ? STOPPED : CANNOT_PLAY, true, video.error);
     };
     const onRateChange = () => {
       if (Math.abs(video.playbackRate - this.rate) > 1e-3) this.applyRate();

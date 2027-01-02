@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Still } from '@/components/library/Artwork';
 import {
-  AlbumCard, CardRow, FilmMenu, Progress, ShelfCard, stillAt, useEntry, VideoCard, walk,
+  AlbumCard, CardRow, FilmMenu, Meter, ShelfCard, stillAt, useEntry, VideoCard, walk,
 } from '@/components/library/Cards';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icons';
@@ -30,6 +30,9 @@ export function Home() {
     () => addedThisWeek(sorted, albums, Date.now() / 1000),
     [sorted, albums],
   );
+  // A sleeve is square and a film is not, so they do not share a row.
+  const records = fresh.flatMap((item) => (item.kind === 'album' ? item.album : []));
+  const films = fresh.filter((item) => item.kind !== 'album');
   const lately = React.useMemo(() => playedLately(entries, albums), [entries, albums]);
 
   if (!loaded) return null;
@@ -52,11 +55,19 @@ export function Home() {
     <div className="flex flex-col gap-[22px]">
       <h1 className="sr-only">Home</h1>
       {going.length > 0 && <Continue going={going} />}
-      <CardRow title="Added this week" items={fresh} shape="wide" keyOf={(item) => item.key}>
+      <CardRow title="Added this week" items={films} shape="wide" keyOf={(item) => item.key}>
         {(item) => <FreshCard item={item} />}
       </CardRow>
+      <CardRow
+        title={films.length > 0 ? 'New music' : 'Added this week'}
+        items={records}
+        shape="square"
+        keyOf={(album) => album.id}
+      >
+        {(album) => <AlbumCard album={album} under={album.artist} />}
+      </CardRow>
       <CardRow title="Recently played" items={lately} shape="square" keyOf={(album) => album.id}>
-        {(album) => <AlbumCard album={album} />}
+        {(album) => <AlbumCard album={album} under={album.artist} />}
       </CardRow>
       {folders.length === 0 && <NoFolders />}
     </div>
@@ -156,31 +167,28 @@ function Large({ going }: { going: Going }) {
   const play = playOf(going);
   return (
     <FilmMenu path={going.path} entry={useEntry(going.path)} onPlay={play}>
-      <button
-        type="button"
-        data-card
-        onClick={play}
-        className="group relative block h-[296px] w-full overflow-hidden rounded-[8px] text-left max-[899px]:h-[220px]"
-      >
+      <button type="button" data-card onClick={play} className="group block w-full rounded-[8px] text-left">
+        {/* Nothing is written on the picture. A lesson's has words of its own,
+            and a title, a bar and a button over one is a browser's player. */}
         <Still
           path={going.path}
           version={going.version}
           at={frameOf(going)}
           width={1280}
-          className="absolute inset-0"
+          className="aspect-video max-h-[380px] w-full rounded-[8px] transition-[filter] duration-[120ms] group-hover:brightness-110"
         />
-        <span className="absolute inset-x-0 bottom-0 flex items-end gap-4 bg-linear-to-t from-black/85 to-transparent px-5 pt-18 pb-[18px] text-white">
+        <span className="mt-3.5 flex items-center gap-4">
           <span className="min-w-0 flex-1">
-            <bdi className="line-clamp-2 font-display text-[28px] leading-[1.2] font-semibold">{title}</bdi>
-            <span className="mt-1 block truncate text-white/85 tabular-nums">
-              {[going.kind !== 'film' && place, time].filter(Boolean).join(', ')}
+            <bdi className="line-clamp-2 font-display text-[22px] leading-[1.25] font-semibold text-fg">{title}</bdi>
+            <span className="mt-1 flex items-center gap-2.5 text-fg-muted tabular-nums">
+              <Meter value={share(going)} />
+              <span className="truncate">{[going.kind !== 'film' && place, time].filter(Boolean).join(', ')}</span>
             </span>
           </span>
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-colors duration-[120ms] group-hover:bg-accent-hover">
-            <Icon name="play" size={18} />
+            <Icon name="play" size={20} />
           </span>
         </span>
-        <Progress value={share(going)} height={4} />
       </button>
     </FilmMenu>
   );
@@ -199,21 +207,22 @@ function Small({ going }: { going: Going }) {
       >
         <span className="relative block h-[90px] w-40 shrink-0 overflow-hidden rounded-[6px] transition-[filter] duration-[120ms] group-hover:brightness-110">
           <Still path={going.path} version={going.version} at={frameOf(going)} className="size-full" />
-          <Progress value={share(going)} />
         </span>
         <span className="min-w-0">
           <bdi className="block truncate text-[14px] font-semibold text-fg">{title}</bdi>
           <span className="mt-[3px] block truncate text-fg-muted">{place}</span>
-          <span className="mt-0.5 block truncate text-fg-muted tabular-nums">{time}</span>
+          <span className="mt-0.5 flex items-center gap-2.5 text-fg-muted tabular-nums">
+            <Meter value={share(going)} />
+            <span className="truncate">{time}</span>
+          </span>
         </span>
       </button>
     </FilmMenu>
   );
 }
 
-function FreshCard({ item }: { item: Fresh }) {
+function FreshCard({ item }: { item: Exclude<Fresh, { kind: 'album' }> }) {
   if (item.kind === 'film') return <VideoCard video={item.video} />;
-  if (item.kind === 'album') return <AlbumCard album={item.album} wide under={item.album.artist} />;
   const { shelf, fresh } = item;
   const all = fresh.length === shelf.videos.length;
   const course = item.kind === 'course';

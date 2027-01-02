@@ -14,8 +14,7 @@ import {
   useExclusiveMenu,
 } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useDiscordStore } from '@/store/discordStore';
-import { discordStatus, openSite } from '@/desktop';
+import { openSite } from '@/desktop';
 import { cn } from '@/lib/utils';
 import { useViewStore } from '@/store/viewStore';
 import type { PlayerFeatures } from '@/features/usePlayerFeatures';
@@ -31,7 +30,7 @@ import {
   useAppearanceStore,
 } from '@/store/appearanceStore';
 
-type Panel = 'root' | 'bookmarks' | 'video' | 'audio' | 'boost' | 'timer' | 'zoom' | 'appearance' | 'discord';
+type Panel = 'root' | 'bookmarks' | 'video' | 'audio' | 'boost' | 'timer' | 'zoom' | 'appearance';
 
 /**
  * The settings popover.
@@ -74,7 +73,6 @@ export function SettingsMenu({
 }: SettingsMenuProps) {
   const { open, onOpenChange } = useExclusiveMenu('settings');
   const [panel, setPanel] = React.useState<Panel>('root');
-  const discord = useDiscordStore();
   const { canProcessAudio, boost } = useAudioProcessing();
   const { setBoost } = usePlayerActions();
 
@@ -163,12 +161,6 @@ export function SettingsMenu({
               Sleep timer
             </MenuItem>
             <MenuItem onSelect={() => setPanel('appearance')}>Appearance</MenuItem>
-            <MenuItem
-              onSelect={() => setPanel('discord')}
-              trailing={<span>{discord.enabled ? 'On' : 'Off'}</span>}
-            >
-              Discord
-            </MenuItem>
 
             <MenuSeparator />
 
@@ -393,42 +385,6 @@ export function SettingsMenu({
           </PanelFrame>
         )}
 
-        {panel === 'discord' && (
-          <PanelFrame title="Discord" onBack={() => setPanel('root')}>
-            <div className="px-2.5 pb-2 text-[12px] text-fg-muted">
-              Shows what you are playing on your profile. Everyone who can see
-              your profile can see it.
-            </div>
-            <DiscordStatusLine />
-            <MenuItem
-              active={discord.enabled}
-              trailing={<span>{discord.enabled ? 'On' : 'Off'}</span>}
-              onSelect={() => discord.setEnabled(!discord.enabled)}
-            >
-              Show what I am playing
-            </MenuItem>
-            <MenuItem
-              active={discord.videoTitles}
-              trailing={<span>{discord.videoTitles ? 'On' : 'Off'}</span>}
-              onSelect={() => discord.setVideoTitles(!discord.videoTitles)}
-            >
-              Include film titles
-            </MenuItem>
-            <MenuItem
-              active={discord.albumArt}
-              trailing={<span>{discord.albumArt ? 'On' : 'Off'}</span>}
-              onSelect={() => discord.setAlbumArt(!discord.albumArt)}
-            >
-              Show album art
-            </MenuItem>
-            <div className="px-2.5 pb-2 pt-1 text-[12px] text-fg-subtle">
-              Films show as “Watching something” unless titles are on. Album art
-              is looked up online by artist and album; your files are never
-              uploaded.
-            </div>
-          </PanelFrame>
-        )}
-
         {panel === 'appearance' && (
           <PanelFrame title="Appearance" onBack={() => setPanel('root')}>
             <AppearancePanel />
@@ -463,48 +419,6 @@ export function SettingsMenu({
   );
 }
 
-/**
- * What the presence is actually doing.
- *
- * Every failure in the presence is silent, because a player must not stop for
- * Discord. That is the right trade during a film and the wrong one at the
- * moment somebody is trying to work out why their profile is blank: a switch
- * that is on, a Discord that is closed and a card that was refused all look
- * the same from here. This asks, while the panel is open and not otherwise.
- */
-export function DiscordStatusLine() {
-  const [status, setStatus] = React.useState('off');
-
-  React.useEffect(() => {
-    let live = true;
-    const ask = () => {
-      void discordStatus().then((next) => {
-        if (live) setStatus(next);
-      });
-    };
-    ask();
-    const timer = window.setInterval(ask, 2000);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  const said: Record<string, string> = {
-    off: 'Not showing anything',
-    idle: 'On, waiting for something to play',
-    waiting: 'Discord is not running',
-    showing: 'On your profile now',
-    refused: 'Discord refused the card',
-  };
-
-  return (
-    <div className="px-2.5 pb-1.5 text-[12px] text-fg-subtle">
-      {said[status] ?? said.off}
-    </div>
-  );
-}
-
 function PanelFrame({
   title,
   onBack,
@@ -525,7 +439,7 @@ function PanelFrame({
         {title}
       </button>
       <MenuSeparator />
-      <div className="max-h-[min(60vh,26rem)] overflow-y-auto scroll-slim">{children}</div>
+      <div className="max-h-[min(60vh,26rem)] overflow-y-auto">{children}</div>
     </div>
   );
 }
