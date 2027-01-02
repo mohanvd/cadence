@@ -44,6 +44,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - New albums on Home have a row of their own, with square sleeves. They used to be
   cut to the shape of a film, and their play button fell under the picture.
 - The scrollbar is a rounded bar with no arrows.
+- **Space is always play and pause**, whatever button has the focus, in menus and
+  in Settings too. Enter presses the button. Text fields still get their spaces.
+- A film goes on from where it was left without a message about it. To start it
+  over, press 0, or right-click it and choose Play from the start.
+- The film to go on with on Home is a clean picture with its name, its progress
+  and the play button under it, and no picture has a bar drawn across it.
 - **Nothing gives away that a browser draws it.** Ctrl+A and a dragged mouse no
   longer paint the words on the screen, and Edge's shortcuts for finding, printing,
   reloading and zooming do nothing. Text fields have Terso's own menu for cut,

@@ -775,26 +775,21 @@ function ResumeNotice({ resume, className }: { resume: ResumeInfo; className: st
         className,
       )}
     >
-      {/* A film says what it did and offers to undo it. A song started at the
-          beginning, as a song should, and offers to go there instead. */}
       <span className="text-fg-muted">
-        {resume.taken ? 'Resumed from' : 'You stopped at'}{' '}
+        You stopped at{' '}
         <span className="text-fg tabular-nums">{formatTime(resume.from)}</span>
       </span>
-      <Button variant="secondary" size="sm" onClick={resume.taken ? resume.startOver : resume.resume}>
-        {resume.taken ? 'Start over' : 'Go there'}
+      <Button variant="secondary" size="sm" onClick={resume.resume}>
+        Go there
       </Button>
-      {/* The offer waits, so it needs a way out. The explanation leaves by itself. */}
-      {!resume.taken && (
-        <button
-          type="button"
-          onClick={resume.startOver}
-          aria-label="Dismiss"
-          className="flex size-7 items-center justify-center rounded-[6px] text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
-        >
-          <Icon name="close" size={13} />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={resume.dismiss}
+        aria-label="Dismiss"
+        className="flex size-7 items-center justify-center rounded-[6px] text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
+      >
+        <Icon name="close" size={13} />
+      </button>
     </div>
   );
 }

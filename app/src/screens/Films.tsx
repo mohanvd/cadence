@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CardGrid, FilmMenu, Progress, ShelfCard, stillAt, VideoCard } from '@/components/library/Cards';
+import { CardGrid, FilmMenu, Meter, ShelfCard, stillAt, VideoCard } from '@/components/library/Cards';
 import { Still } from '@/components/library/Artwork';
 import { Segmented } from '@/components/settings/controls';
 import { Button } from '@/components/ui/button';
@@ -169,13 +169,13 @@ function Row({ video, at, section }: { video: Video; at: number; section: 'serie
             at={entry && entry.position > 0 ? entry.position : stillAt(video.duration)}
             className="size-full"
           />
-          <Progress value={progress} />
         </span>
         <span className="min-w-0 flex-1">
           <bdi className={cn('block truncate text-[14px] font-semibold', seen ? 'text-fg-muted' : 'text-fg')}>
             {section === 'courses' ? lessonTitle(video.file) : titleOf(video.file)}
           </bdi>
-          <span className="mt-0.5 block text-fg-muted tabular-nums">
+          <span className="mt-0.5 flex items-center gap-2.5 text-fg-muted tabular-nums">
+            <Meter value={progress} />
             {progress > 0
               ? `${formatLength(video.duration - entry!.position)} left`
               : formatLength(video.duration)}

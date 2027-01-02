@@ -109,15 +109,16 @@ export function CardGrid<T>({
   );
 }
 
-/** How much has been watched, along the bottom of a picture. */
-export function Progress({ value, height = 3 }: { value: number; height?: number }) {
-  if (value <= 0) return null;
-  return (
-    <span className="absolute inset-x-0 bottom-0 block bg-white/25" style={{ height }}>
-      <span className="block h-full bg-accent" style={{ width: `${value * 100}%` }} />
+/**
+ * How much has been watched, beside the words that say how long it is. Never on
+ * the picture: a bar along the bottom of one is the player of a web page.
+ */
+export const Meter = ({ value }: { value: number }) =>
+  value > 0 ? (
+    <span aria-hidden className="block h-1 w-14 shrink-0 overflow-hidden rounded-full bg-fg/15">
+      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(value * 100, 7)}%` }} />
     </span>
-  );
-}
+  ) : null;
 
 /** Move the focus from card to card. */
 export function walk(event: React.KeyboardEvent<HTMLElement>, columns: number) {
@@ -230,10 +231,14 @@ function Card({
           )}
         >
           {picture}
-          <Progress value={progress} />
         </span>
         <bdi className="mt-2 block truncate font-semibold text-fg">{name}</bdi>
-        {under && <span className="block truncate text-fg-muted tabular-nums"><bdi>{under}</bdi></span>}
+        {under && (
+          <span className="flex items-center gap-2.5 text-fg-muted tabular-nums">
+            <Meter value={progress} />
+            <bdi className="min-w-0 truncate">{under}</bdi>
+          </span>
+        )}
       </button>
       {/* Over the picture and the same shape as it, so the button is in its
           corner whether the card is a sleeve or as wide as a film. Beside the
