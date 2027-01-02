@@ -54,7 +54,7 @@ Press '^k'
 Add-Type -Name M -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,uint d,int e);'
 function Mouse($x, $y, $down, $name) { [W.M]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300; [W.M]::mouse_event($down, 0, 0, 0, 0); Start-Sleep -Milliseconds 60; [W.M]::mouse_event($down * 2, 0, 0, 0, 0); Start-Sleep 1; Shot $name }
 Mouse 400 102 8 'menu'
-Mouse 440 161 2 'pasted'
+Mouse 440 185 2 'pasted'
 Press '{ESC}'
 Mouse 640 560 8 'right-press-on-the-page'
 Get-Process cadence, msedgewebview2 -ErrorAction SilentlyContinue | Group-Object Name | Format-Table Name, Count
